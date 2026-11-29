@@ -105,7 +105,7 @@ version, the source commit in its `<repository>` element, and the version of its
 moved with it (10.0.14 to 10.0.15, for net8.0, net9.0, net10.0 and .NETStandard 2.0). It declares the same MIT licence,
 copyright and project URL. The app's and the launcher's lock files hold no System.CodeDom for either version (the Windows
 Desktop runtime provides it, and restore prunes it at any 10.0 patch, as the project file says; no restore was run for
-this check, CI's locked restore does that), so they hold the same packages as before: no other row changes. The package
+this check, since CI's locked restore checks that), so they hold the same packages as before: no other row changes. The package
 holds the same files as 10.0.14, and still only the `THIRD-PARTY-NOTICES.TXT` with no licence file: that file, its
 readme (`PACKAGE.md`), its icon and its XML API documentation are byte for byte 10.0.14's. Apart from the `.nuspec` and
 NuGet's own packaging files and package signature, only the `System.Management.dll` of each target framework changed,
