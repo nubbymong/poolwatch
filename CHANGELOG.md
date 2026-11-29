@@ -14,8 +14,8 @@ What changed in each PoolWatch release, newest first, in plain words.
   PoolWatch names the one with the most starts among those no other program's starts follow more closely beyond chance,
   when it can tell what that one is.
 - **Two libraries inside PoolWatch are updated.** Microsoft.Diagnostics.Tracing.TraceEvent goes from 4.0.0 to 4.0.2
-  and System.Management from 10.0.14 to 10.0.15; the notices for both in THIRD-PARTY-NOTICES.md were checked again
-  for the new versions.
+  and System.Management from 10.0.14 to 10.0.15; their rows in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and
+  their licences were checked again for the new versions.
 
 ## 1.1.0 - 2026-11-20
 
