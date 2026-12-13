@@ -104,6 +104,9 @@ public class CheckMarkerTests
         }
         Assert.Contains("foreach ($fixture in $stableInstallers)", script);
         Assert.Contains("$rolledBackLauncherHash -eq $oldLauncherHash", script);
+        Assert.Contains("$rolledBackNoticeId.DisplayName -eq $stableNoticeId.DisplayName", script);
+        Assert.Contains("$rolledBackNoticeId.IconUri -eq $stableNoticeId.IconUri", script);
+        Assert.Contains("""$installedNoticeId.DisplayName -eq "AI Dev Companion" -and $installedNoticeId.IconUri -eq $noticeIcon""", script);
         Assert.Contains("$pendingLauncherHash -eq $oldLauncherHash", script);
         Assert.Contains("foreach ($path in $fixtureSettings, $fixtureReport)", script);
         Assert.Contains("Assert-True ($hash -eq $fixtureData[$path])", script);

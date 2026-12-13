@@ -1349,6 +1349,10 @@ foreach ($fixture in $stableInstallers) {
     $setupLog = '/LOG="{0}"' -f (Join-Path $Out "$step-install.log")
     $p = Start-Process $fixtureSetup -ArgumentList ($silent + '/SP-' + $setupLog) -Wait -PassThru
     Assert-True ($p.ExitCode -eq 0) "$step stable setup exit code 0 (got $($p.ExitCode))"
+    $stableNoticeId = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
+    $noticeIcon = Join-Path $app "poolwatch.png"
+    Assert-True ($stableNoticeId.DisplayName -eq "PoolWatch" -and $stableNoticeId.IconUri -eq $noticeIcon -and
+        (Test-Path -LiteralPath $noticeIcon -PathType Leaf)) "$step registered the stable notification name and icon"
     $original = Get-Entry
     Assert-True ($original.DisplayName -eq 'PoolWatch' -and $original.DisplayVersion -eq $fixture.Version) "$step registered PoolWatch at the pinned version"
     Assert-True (Test-OnlyPoolWatchStartEntry) "$step stable setup has one Start entry pointing to the launcher"
@@ -1384,6 +1388,9 @@ foreach ($fixture in $stableInstallers) {
     $rolledBackAppHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash }
     $rolledBackLauncherHash = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-FileHash -LiteralPath $launcher).Hash }
     Assert-True ($rolledBackAppHash -eq $oldAppHash -and $rolledBackLauncherHash -eq $oldLauncherHash -and (Test-OnlyPoolWatchStartEntry)) "$step rollback left the stable program and one usable Start entry"
+    $rolledBackNoticeId = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
+    Assert-True ($rolledBackNoticeId.DisplayName -eq $stableNoticeId.DisplayName -and $rolledBackNoticeId.IconUri -eq $stableNoticeId.IconUri -and
+        (Test-Path -LiteralPath $noticeIcon -PathType Leaf)) "$step rollback preserved the stable notification name and icon"
     Write-Host 'CHECK-RAN: stable-upgrade-rollback'
 
     # With the stable app locked, the upgrade and its retry both defer file moves to the restart.
@@ -1413,6 +1420,9 @@ foreach ($fixture in $stableInstallers) {
         $hash = if (Test-Path -LiteralPath $path -PathType Leaf) { (Get-FileHash -LiteralPath $path).Hash }
         Assert-True ($hash -eq $fixtureData[$path]) "$step preserved $(Split-Path $path -Leaf)"
     }
+    $installedNoticeId = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
+    Assert-True ($installedNoticeId.DisplayName -eq "AI Dev Companion" -and $installedNoticeId.IconUri -eq $noticeIcon -and
+        (Test-Path -LiteralPath $noticeIcon -PathType Leaf)) "$step registered the preview notification name and icon"
     Write-Host 'CHECK-RAN: stable-upgrade-installed'
 
     $code = Invoke-Installed "$step-changes" @('--changes-dump', "$Out\$step-changes.json", '--out', $Out)
