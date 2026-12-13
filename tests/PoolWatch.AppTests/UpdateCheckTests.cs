@@ -13,6 +13,8 @@ namespace PoolWatch.AppTests;
 /// </summary>
 public sealed class UpdateCheckTests : IDisposable
 {
+    private const string OldPath = "https://github.com/nubbymong/poolwatch/releases/tag/";
+    private const string NewPath = "https://github.com/nubbymong/ai-dev-companion/releases/tag/";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "pw-update-" + Guid.NewGuid().ToString("N"));
     private readonly AppPaths _paths;
     private readonly Log _log;
@@ -100,6 +102,33 @@ public sealed class UpdateCheckTests : IDisposable
     }
 
     [Fact]
+    public async Task SameVersionAfterRenameChangesOnlyThePage()
+    {
+        const string tag = "v1.1.2";
+        var github = new FakeGitHub(Body(Release(tag, OldPath + tag)), Body(Release(tag, NewPath + tag)));
+        var found = new List<UpdateRelease>();
+        using (var check = NewCheck(github))
+        {
+            check.Found += found.Add;
+            await check.CheckNow(CancellationToken.None);
+            Assert.Equal(OldPath + tag, Assert.Single(found).PageUrl);
+
+            Assert.Equal(UpdateOutcome.Newer, (await check.CheckNow(CancellationToken.None)).Outcome);
+            Assert.Single(found);
+            Assert.Equal(NewPath + tag, check.Available?.PageUrl);
+        }
+
+        var afterRestart = new FakeGitHub(Body(Release(tag, NewPath + tag)));
+        using var restart = NewCheck(afterRestart);
+        restart.Found += found.Add;
+        restart.Start();
+        Assert.Equal(new UpdateRelease("1.1.2", NewPath + tag), restart.Available);
+        Assert.Equal(new UpdateResult(_now, UpdateOutcome.Newer), restart.LastResult);
+        Assert.Empty(afterRestart.Requests);
+        Assert.Single(found);
+    }
+
+    [Fact]
     public async Task AReleaseTakenBackDoesNotAnnounceTheOlderOneAgain()
     {
         using var check = NewCheck(new FakeGitHub(Body(Release("v1.3.0")), Body(Release("v1.2.0"))));
@@ -151,6 +180,7 @@ public sealed class UpdateCheckTests : IDisposable
     [InlineData("""{"tag_name":2,"html_url":"https://github.com/nubbymong/poolwatch/releases/tag/v2.0.0"}""")]
     [InlineData("""{"tag_name":"v2.0.0"}""")]
     [InlineData("""{"tag_name":"v2.0.0+build.1","html_url":"https://github.com/nubbymong/poolwatch/releases/tag/v2.0.0+build.1"}""")] // a page the link check refuses
+    [InlineData("""{"tag_name":"v2.0.0+build.1","html_url":"https://github.com/nubbymong/ai-dev-companion/releases/tag/v2.0.0+build.1"}""")]
     [InlineData("""{"tag_name":"v2.0.0","html_url":null}""")]
     [InlineData("""{"tag_name":"v2.0.0","html_url":"https://github.com/nubbymong/poolwatch/releases/tag/v2.0.0" """)] // cut off
     public async Task AMalformedAnswerFailsQuietly(string json)
@@ -173,7 +203,12 @@ public sealed class UpdateCheckTests : IDisposable
     [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/v2.0.0?download=1")]
     [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/v2.0.0\" x")]
     [InlineData("https://github.com/nubbymong/poolwatch/releases/download/v2.0.0/PoolWatch-v2.0.0-win-x64.zip")] // a download
-    [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/v1.9.0")] // another release's page
+    [InlineData(OldPath + "v1.9.0")] // another release's page
+    [InlineData(NewPath + "v1.9.0")]
+    [InlineData(OldPath + "V2.0.0")] // same version, different tag
+    [InlineData(NewPath + "V2.0.0")]
+    [InlineData(OldPath + "2.0.0")]
+    [InlineData(NewPath + "2.0.0")]
     public async Task AReleasePageThatIsNotPoolWatchsIsRefused(string page)
     {
         using var check = NewCheck(new FakeGitHub(Body(Release("v2.0.0", page))));
@@ -457,6 +492,7 @@ public sealed class UpdateCheckTests : IDisposable
     [InlineData("""{"checked":"2026-10-28T09:00:00Z","result":"Sideways","latest":"9.0.0","page":"https://github.com/nubbymong/poolwatch/releases/tag/v9.0.0"}""")]
     [InlineData("""{"checked":"2026-10-28T09:00:00Z","result":"Newer","latest":"9.9.9","page":"https://github.com/nubbymong/poolwatch/releases/tag/v1.0.0"}""")] // another release's page
     [InlineData("""{"checked":"2026-10-28T09:00:00Z","result":"Newer","latest":"9.9.9","page":"https://github.com/nubbymong/poolwatch/releases/tag/v9.9.99"}""")]
+    [InlineData("""{"checked":"2026-10-28T09:00:00Z","result":"Newer","latest":"9.9.9","page":"https://github.com/nubbymong/ai-dev-companion/releases/tag/v9.9.99"}""")]
     public void ASavedFileWithAnythingOutOfPlaceIsIgnored(string content)
     {
         Directory.CreateDirectory(_paths.CacheDir);
@@ -471,19 +507,22 @@ public sealed class UpdateCheckTests : IDisposable
 
     /// <summary>A saved release with its own page under any tag GitHub's answer may give it ("v", "V" or nothing before the version) comes back.</summary>
     [Theory]
-    [InlineData("v9.0.0")]
-    [InlineData("V9.0.0")]
-    [InlineData("9.0.0")]
-    public void ASavedReleaseWithItsOwnPageComesBack(string tag)
+    [InlineData(OldPath + "v9.0.0")]
+    [InlineData(OldPath + "V9.0.0")]
+    [InlineData(OldPath + "9.0.0")]
+    [InlineData(NewPath + "v9.0.0")]
+    [InlineData(NewPath + "V9.0.0")]
+    [InlineData(NewPath + "9.0.0")]
+    public void ASavedReleaseWithItsOwnPageComesBack(string page)
     {
         Directory.CreateDirectory(_paths.CacheDir);
         File.WriteAllText(Path.Combine(_paths.CacheDir, UpdateCheck.StateName),
-            $$"""{"checked":"2026-10-28T09:00:00Z","result":"Newer","latest":"9.0.0","page":"{{ReleasePage.For(tag)}}"}""");
+            $$"""{"checked":"2026-10-28T09:00:00Z","result":"Newer","latest":"9.0.0","page":"{{page}}"}""");
         using var check = NewCheck(new FakeGitHub(Body(Release("v1.0.0"))));
 
         check.Start();
 
-        Assert.Equal(new UpdateRelease("9.0.0", ReleasePage.For(tag)), check.Available);
+        Assert.Equal(new UpdateRelease("9.0.0", page), check.Available);
     }
 
     /// <summary>
