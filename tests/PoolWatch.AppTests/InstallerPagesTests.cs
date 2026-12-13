@@ -79,6 +79,10 @@ public sealed class InstallerPagesTests
         Assert.Equal("AI Dev Companion", Entry("Setup", "AppName"));
         Assert.Equal("AI Dev Companion", Entry("Setup", "UninstallDisplayName"));
         Assert.Equal("{{0FAA15F3-94EF-4192-B6DF-5CECFACD2E1C}", Entry("Setup", "AppId"));
+        Assert.Equal("https://github.com/nubbymong/poolwatch", Entry("Setup", "AppPublisherURL"));
+        Assert.Equal("https://github.com/nubbymong/poolwatch/issues", Entry("Setup", "AppSupportURL"));
+        Assert.Equal(@"{autopf}\PoolWatch", Entry("Setup", "DefaultDirName"));
+        Assert.Equal("admin", Entry("Setup", "PrivilegesRequired"));
         Assert.Equal("10.0.22000", Entry("Setup", "MinVersion"));
         Assert.Equal("Welcome to AI Dev Companion", Entry("Messages", "WelcomeLabel1"));
         Assert.Equal("Keep an eye on Windows memory, spot unusual growth and clear standby memory when you need to.", Entry("Messages", "WelcomeLabel2"));
@@ -115,6 +119,8 @@ public sealed class InstallerPagesTests
         Assert.Equal("Update AI Dev Companion", Entry("CustomMessages", "UpgradeHeading"));
         Assert.Equal("AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.", Entry("CustomMessages", "UpgradeMission"));
         Assert.Equal("Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.", Entry("CustomMessages", "UpgradeSetup"));
+        Assert.Equal("Ready to update", Entry("CustomMessages", "UpgradeReadyHeading"));
+        Assert.Equal("Setup is ready to update AI Dev Companion on this PC.", Entry("CustomMessages", "UpgradeReadySummary"));
         Assert.Equal("Keep your settings", Entry("CustomMessages", "UpgradeStep"));
         Assert.Equal("Review your choices in Settings at any time.", Entry("CustomMessages", "UpgradeDetails"));
         Assert.Equal("AI Dev Companion is updated", Entry("CustomMessages", "UpgradeFinished"));
@@ -122,6 +128,10 @@ public sealed class InstallerPagesTests
         Assert.Contains("if ExistingInstall then begin WizardForm.WelcomeLabel1.Caption := CustomMessage('UpgradeHeading'); Mission.Caption := CustomMessage('UpgradeMission');", Body("LayOutWelcomePage"));
         Assert.Contains("SetupText.Caption := CustomMessage('UpgradeSetup'); SetupText.AdjustHeight;", Body("LayOutWelcomePage"));
         Assert.Contains("NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));", Body("CreateReadyPage"));
+        Assert.Empty(BlocksAround("LayOutReadyPage", "if ExistingInstall then begin WizardForm.PageNameLabel.Caption := CustomMessage('UpgradeReadyHeading'); " +
+            "WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpgradeReadySummary'); end;"));
+        Assert.Empty(BlocksAround("LayOutFinishedPage", "if WizardForm.YesRadio.Visible then Exit;"));
+        Assert.Contains("Result := not FinishAtRestart;", Body("StartsNow"));
         Assert.Contains("else if ExistingInstall then begin WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpgradeFinished'); " +
             "WizardForm.FinishedLabel.Caption := CustomMessage('UpgradeSummary') + #13#10; end else", Body("LayOutFinishedPage"));
     }

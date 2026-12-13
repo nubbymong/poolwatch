@@ -59,6 +59,9 @@ param(
     [Parameter(Mandatory)] [string]$Out
 )
 . "$PSScriptRoot\common.ps1"
+$runnerWindows = [Environment]::OSVersion.Version
+if ($runnerWindows -lt [Version]"10.0.22000") { throw "Installer CI requires Windows 11 (found $runnerWindows)" }
+Write-Host "Installer runner Windows version: $runnerWindows"
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 $app = Join-Path $env:ProgramFiles 'PoolWatch'
@@ -726,7 +729,7 @@ try {
     Assert-True ((Get-Watched 'upgrade-beta1-failed-held') -ieq $exe) "upgrade-beta1-failed-held: the second process held the new app\PoolWatch.exe ($(Get-Watched 'upgrade-beta1-failed-held'))"
     Assert-True ($failedLog -match ([regex]::Escape("Another program has $exe open (in use by ") + "[^\r\n]*process $($holder.Id), run by [^\r\n]*so it stays until the next restart, and no old file goes back before then\.")) 'upgrade-beta1-failed-held: the setup named the new file in use and what has it open'
     Assert-True ($failedLog -match [regex]::Escape("Set aside $beta1Dat until the next restart, when Windows puts it back")) 'upgrade-beta1-failed-held: the setup set 1.0.0-beta.1''s uninstaller record aside until the restart'
-    Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller removes nothing') 'upgrade-beta1-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
+    Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller removes nothing') 'upgrade-beta1-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
     Assert-True ($failedLog -match ('names every one\):(\r?\n[^\r\n]*){0,10}?\r?\n[^\r\n]{0,40}?- ' + [regex]::Escape('app\PoolWatch.exe (in use by ') + "[^\r\n]*process $($holder.Id), run by ")) 'upgrade-beta1-failed-held: the setup''s words name the file in use and what has it open, on one of the lines of their list'
     Assert-True ((Test-Path -LiteralPath $exe) -and -not (Test-Path -LiteralPath $launcher) -and -not (Test-Path -LiteralPath $beta1Dat)) 'upgrade-beta1-failed-held: until the restart the install folder has no PoolWatch.exe and no uninstaller record'
     $work = @(Get-RestartWork)
@@ -759,7 +762,7 @@ Write-Host 'CHECK-RAN: upgrade-beta1-failed-held'
 # without them. Once the record's holder lets go, before the restart, that uninstaller starts, stops at its start
 # (exit 1, before the step that starts its log) and removes nothing. Then the same with unins000.msg held too: the
 # setup sets that uninstaller's program, unins000.exe, aside instead, so the program the Uninstall entry starts is not
-# there until the restart, and says to answer No if Windows offers to remove PoolWatch from its list of apps. Then with
+# there until the restart, and says to answer No if Windows offers to remove the app from its list of apps. Then with
 # all three held: the setup can set none aside, and says not to uninstall before the restart. After each restart's
 # work every file of 1.0.0-beta.1 is back as it was, and no other.
 $beta1Msg = Join-Path $app 'unins000.msg'
@@ -782,7 +785,7 @@ foreach ($step in 'upgrade-beta1-msg-aside', 'upgrade-beta1-exe-aside', 'upgrade
         $back = @((Get-RestartWork) | Where-Object { $_.To -ne '' })
         if ($step -eq 'upgrade-beta1-msg-aside') {
             Assert-True ($failedLog -match [regex]::Escape("Set aside $beta1Msg until the next restart, when Windows puts it back")) "${step}: the setup set 1.0.0-beta.1's uninstaller messages aside until the restart"
-            Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller removes nothing') "${step}: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart"
+            Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller removes nothing') "${step}: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart"
             Assert-True ((Test-Path -LiteralPath $beta1Dat) -and -not (Test-Path -LiteralPath $beta1Msg) -and @($back | Where-Object { $_.To -ieq $beta1Msg -and $_.From -like "$beta1Msg.*.old" }).Count -eq 1) "${step}: until the restart unins000.msg is set aside, and Windows puts it back then"
             Write-Host 'CHECK-RAN: upgrade-beta1-msg-aside-set-aside'
             # The record's holder lets go. 1.0.0-beta.1's uninstaller, started before the restart as a silent uninstall
@@ -802,7 +805,7 @@ foreach ($step in 'upgrade-beta1-msg-aside', 'upgrade-beta1-exe-aside', 'upgrade
         }
         elseif ($step -eq 'upgrade-beta1-exe-aside') {
             Assert-True ($failedLog -match [regex]::Escape("Set aside $beta1Exe until the next restart, when Windows puts it back")) "${step}: the setup set 1.0.0-beta.1's uninstaller program aside until the restart"
-            Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if Windows offers to remove PoolWatch from its list of apps before then, answer No\.') "${step}: the setup said PoolWatch does not start and its uninstaller is not there to start until the restart"
+            Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller is not there to start, so it removes nothing: if Windows offers to remove the app from its list of apps before then, answer No\.') "${step}: the setup said PoolWatch does not start and its uninstaller is not there to start until the restart"
             Assert-True ((Test-Path -LiteralPath $beta1Dat) -and (Test-Path -LiteralPath $beta1Msg) -and -not (Test-Path -LiteralPath $beta1Exe) -and @($back | Where-Object { $_.To -ieq $beta1Exe -and $_.From -like "$beta1Exe.*.old" }).Count -eq 1) "${step}: until the restart unins000.exe is set aside, and Windows puts it back then"
             Write-Host 'CHECK-RAN: upgrade-beta1-exe-aside-set-aside'
             # The record's and the messages file's holders let go: the program the Uninstall entry starts is still
@@ -817,7 +820,7 @@ foreach ($step in 'upgrade-beta1-msg-aside', 'upgrade-beta1-exe-aside', 'upgrade
         }
         else {
             Assert-True ($failedLog -match [regex]::Escape("None of $beta1Dat, $beta1Msg and $beta1Exe could be set aside until the next restart")) "${step}: the setup could set none of the record, the messages and the program aside"
-            Assert-True ($failedLog -match 'Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not be kept from running until then') "${step}: the setup said not to uninstall before the restart"
+            Assert-True ($failedLog -match 'Wait for the restart before uninstalling the app: the uninstaller of the version you had could not be kept from running until then') "${step}: the setup said not to uninstall before the restart"
             Assert-True ((Test-Path -LiteralPath $beta1Dat) -and (Test-Path -LiteralPath $beta1Msg) -and (Test-Path -LiteralPath $beta1Exe) -and @($back | Where-Object { $_.To -like "$app\unins*" }).Count -eq 0) "${step}: the uninstaller's files stay as they are"
             Write-Host 'CHECK-RAN: upgrade-beta1-uninstaller-held'
         }
@@ -1064,7 +1067,7 @@ try {
         Assert-True ($setupLog -match 'Need to restart Windows\? No') "${name}: the setup asked for no restart"
         Assert-True ($setupLog -notmatch 'Found pending rename or delete that matches one of our files') "${name}: Inno Setup's own check found none of the setup's files in Windows' list"
         Assert-True ($setupLog -match ([regex]::Escape("In use, so it cannot be replaced or removed now: $dll (in use by ") + "[^\r\n]*process $($holder.Id), run by ")) "${name}: the setup named the file in use and the process that has it open (process $($holder.Id))"
-        Assert-True ($setupLog -match 'Windows puts this version of PoolWatch in place the next time it restarts') "${name}: the setup says Windows puts this version in place at the next restart"
+        Assert-True ($setupLog -match 'Windows puts this version of AI Dev Companion in place the next time it restarts') "${name}: the setup says Windows puts this version in place at the next restart"
         Write-Host 'CHECK-RAN: upgrade-file-held'
     }
     Assert-True ((Get-UninstallLog 'upgrade-file-held-again') -match 'An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it\.') 'the setup run again before the restart finishes at the restart too, after the first'
@@ -1150,7 +1153,7 @@ Write-Host 'CHECK-RAN: upgrade-failed'
 # deleted (it opens the new LICENSE as soon as the setup has set the old one aside and written the new one): the
 # rollback cannot delete that file, nor the setup move it out of the way, so it stays until the next restart, and so
 # every old file goes back only then, over it, the launcher last. Until then the install folder has no launcher and no
-# PoolWatch itself, so nothing starts PoolWatch from old and new files mixed, and the setup says so. This version's
+# PoolWatch itself, so the app can safely start from one version at a time, and the setup says so. This version's
 # uninstaller, started before the restart, starts no cleanup and removes nothing, and says to restart Windows first.
 # Then the holder lets go and this test does the restart's work: every file of the version that was there is back as
 # it was.
@@ -1164,7 +1167,7 @@ try {
     Assert-True ((Get-Watched 'upgrade-failed-held') -ieq $license) "upgrade-failed-held: the second process held the new LICENSE ($(Get-Watched 'upgrade-failed-held'))"
     Assert-True ($failedLog -match ([regex]::Escape("Another program has $license open (in use by ") + "[^\r\n]*process $($holder.Id), run by [^\r\n]*so it stays until the next restart, and no old file goes back before then\.")) 'upgrade-failed-held: the setup named the new file in use and what has it open'
     Assert-True ((Test-Path -LiteralPath $license) -and -not (Test-Path -LiteralPath $launcher) -and -not (Test-Path -LiteralPath $exe)) 'upgrade-failed-held: until the restart the install folder has no launcher and no PoolWatch itself'
-    Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller removes nothing') 'upgrade-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
+    Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller removes nothing') 'upgrade-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
     $back = @((Get-RestartWork) | Where-Object { $_.To -ne '' })
     Assert-True ($back.Count -ge 3 -and $back[-1].To -ieq $launcher -and @($back | Where-Object { $_.To -ieq $license -and $_.From -like "$license.*.old" }).Count -eq 1) "upgrade-failed-held: Windows puts every old file back at the next restart, LICENSE over the new one, the launcher last ($(@($back | ForEach-Object { $_.To }) -join ', '))"
     # This version's uninstaller, started before that restart as a silent uninstall would start it: the install folder
@@ -1236,7 +1239,7 @@ try {
     Assert-True ($asideLog -match [regex]::Escape("Put back $original under a second name of the same file: $watched is in use")) "upgrade-aside-held: the setup put $original back under a second name of the same file"
     Assert-True ($asideLog -match ([regex]::Escape("In use, so it cannot be replaced or removed now: $watched (in use by ") + "[^\r\n]*process $($holder.Id), run by ")) 'upgrade-aside-held: the setup named the file in use and the process that has it open'
     Assert-True ((Test-Path -LiteralPath $original) -and (Test-Path -LiteralPath $launcher) -and (Test-Path -LiteralPath $exe)) "upgrade-aside-held: until the restart the version that was there is in place, $original among its files"
-    Assert-True ($asideLog -match 'Windows puts this version of PoolWatch in place the next time it restarts; until then the version you had stays in place\.') 'upgrade-aside-held: the setup said the version that was there stays in place until the restart'
+    Assert-True ($asideLog -match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the version you had stays in place\.') 'upgrade-aside-held: the setup said the version that was there stays in place until the restart'
 } finally { Stop-Held $holder }
 Write-Host 'CHECK-RAN: upgrade-aside-held-before-restart'
 $filesAfter = Get-ProgramFiles
@@ -1263,7 +1266,7 @@ try {
     $deadline = (Get-Date).AddMinutes(2)
     while ((Get-CimInstance Win32_Process -Filter "Name LIKE '[_]unins%'") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
     Write-Host "  uninstall-blocked -> exit $($p.ExitCode)"
-    Assert-True ((Get-UninstallLog 'uninstall-blocked') -match 'is not there, or the launcher beside it is of another version, so PoolWatch put nothing back and the uninstaller has removed nothing') 'an uninstall whose cleanup could not be started says so'
+    Assert-True ((Get-UninstallLog 'uninstall-blocked') -match 'is not there, or the launcher beside it is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing') 'an uninstall whose cleanup could not be started says so'
     Assert-True ((Test-Path -LiteralPath (Get-Uninstaller)) -and (Test-Path "$launcher.moved") -and (Test-Path $exe) -and (Test-Path $uninstallKey)) 'an uninstall whose cleanup could not be started removed no file'
     Assert-True ((Get-StartMode $service) -eq 'Disabled') "an uninstall whose cleanup could not be started left $service as it was"
     Assert-True (Test-Path $data) 'an uninstall whose cleanup could not be started kept the data folder'
@@ -1301,7 +1304,7 @@ Assert-True ($code -eq 3010) "a setup before the uninstall's restart finishes at
 Assert-True ($setupLog -match 'Need to restart Windows\? No') 'the setup before the uninstall''s restart asked for no restart'
 Assert-True ($setupLog -notmatch 'Found pending rename or delete that matches one of our files') 'the setup before the uninstall''s restart: Inno Setup''s own check found none of its files in Windows'' list'
 Assert-True ($setupLog -match [regex]::Escape("An earlier uninstall gave Windows $(Split-Path $exe) to delete at its next restart")) 'the setup kept the app folder, which the uninstall gives Windows to delete, until its moves into it'
-Assert-True ($setupLog -match 'Windows puts this version of PoolWatch in place the next time it restarts; until then PoolWatch is not installed: an earlier uninstall removed it') 'the setup before the uninstall''s restart said PoolWatch is not installed until then'
+Assert-True ($setupLog -match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the app is no longer installed: an earlier uninstall removed it') 'the setup before the uninstall''s restart said PoolWatch is not installed until then'
 Write-Host 'CHECK-RAN: reinstall-before-restart'
 $notDone = @(Complete-RestartWork)
 foreach ($f in $launcher, $exe, (Join-Path $app 'app\amd64\KernelTraceControl.dll'), (Get-Uninstaller), $startMenu) {
@@ -1314,5 +1317,97 @@ Write-Host 'CHECK-RAN: reinstall-before-restart-after-restart'
 Uninstall 'uninstall-4'
 Assert-True (-not (Test-Path $app)) 'the install folder is gone after the last uninstall'
 if (Test-Path $app) { Show-InstallFolder 'uninstall-4' }
+
+# These signed stable fixtures exercise the in-place rebrand. The earlier beta covers the pre-launcher layout.
+$stableInstallers = @(
+    @{ Version = '1.1.1'; Sha256 = '5f072e455c2457f3d186844bd1ba4508f0934b147d29ea3df7f4c061f6cc7f09' }
+    @{ Version = '1.1.2'; Sha256 = '33827b1bebbc4ae53fdc771ae82af1bbf08af8ae190b26f1af4bcca37594d84e' }
+)
+
+function Test-OnlyPoolWatchStartEntry {
+    $folders = @((Split-Path $startMenu), [Environment]::GetFolderPath('Programs'))
+    $entries = @($folders | Select-Object -Unique | ForEach-Object {
+        foreach ($name in 'PoolWatch.lnk', 'AI Dev Companion.lnk') {
+            $path = Join-Path $_ $name
+            if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+        }
+    })
+    if ($entries.Count -ne 1 -or $entries[0] -ne $startMenu) { return $false }
+    $target = (New-Object -ComObject WScript.Shell).CreateShortcut($startMenu).TargetPath
+    return $target -eq $launcher -and (Test-Path -LiteralPath $launcher -PathType Leaf)
+}
+
+foreach ($fixture in $stableInstallers) {
+    $step = "stable-$($fixture.Version)"
+    Write-Host "--- Upgrade from PoolWatch $($fixture.Version)"
+    $file = "PoolWatch-v$($fixture.Version)-setup-win-x64.exe"
+    $fixtureSetup = Join-Path $Out $file
+    Invoke-WebRequest -Uri "https://github.com/nubbymong/poolwatch/releases/download/v$($fixture.Version)/$file" -OutFile $fixtureSetup
+    if ((Get-FileHash -LiteralPath $fixtureSetup -Algorithm SHA256).Hash -ne $fixture.Sha256) {
+        throw "$file does not match the pinned SHA-256"
+    }
+    $setupLog = '/LOG="{0}"' -f (Join-Path $Out "$step-install.log")
+    $p = Start-Process $fixtureSetup -ArgumentList ($silent + '/SP-' + $setupLog) -Wait -PassThru
+    Assert-True ($p.ExitCode -eq 0) "$step stable setup exit code 0 (got $($p.ExitCode))"
+    $original = Get-Entry
+    Assert-True ($original.DisplayName -eq 'PoolWatch' -and $original.DisplayVersion -eq $fixture.Version) "$step registered PoolWatch at the pinned version"
+    Assert-True (Test-OnlyPoolWatchStartEntry) "$step stable setup has one Start entry pointing to the launcher"
+    $oldAppHash = (Get-FileHash -LiteralPath $exe).Hash
+
+    $code = Invoke-Installed "$step-service-off" @('--service-off', $service)
+    Assert-True ($code -eq 0 -and (Get-StartMode $service) -eq 'Disabled') "$step recorded a reversible service change"
+    $stableTask = @{
+        TaskName = 'PoolWatch'
+        TaskPath = '\'
+        Action = New-ScheduledTaskAction -Execute $launcher -Argument '--tray'
+        Trigger = New-ScheduledTaskTrigger -AtLogOn -User $account
+        Principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Highest
+    }
+    Register-ScheduledTask @stableTask -Force | Out-Null
+    Disable-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' | Out-Null
+
+    $code = Invoke-SetupThatFails "$step-rollback"
+    $rolledBack = Get-Entry
+    Assert-True ($code -ne 0 -and $code -ne 3010) "$step denied Uninstall entry causes rollback (exit $code)"
+    Assert-True ($rolledBack.DisplayName -eq $original.DisplayName -and $rolledBack.DisplayVersion -eq $original.DisplayVersion) "$step rollback preserved the stable registered identity"
+    Assert-True ((Get-FileHash -LiteralPath $exe).Hash -eq $oldAppHash -and (Test-OnlyPoolWatchStartEntry)) "$step rollback left the stable program and one usable Start entry"
+    Write-Host 'CHECK-RAN: stable-upgrade-rollback'
+
+    # With the stable app locked, the upgrade and its retry both defer file moves to the restart.
+    $holder = Start-Holder $exe
+    try {
+        foreach ($attempt in "$step-locked", "$step-retry") {
+            $code = Invoke-Setup $attempt $silent
+            Assert-True ($code -eq 3010 -and (Get-FileHash -LiteralPath $exe).Hash -eq $oldAppHash) "$attempt leaves the stable app in place until restart (exit $code)"
+            Assert-True (Test-OnlyPoolWatchStartEntry) "$attempt leaves one Start entry pointing to the installed launcher"
+        }
+        Write-Host 'CHECK-RAN: stable-upgrade-retry'
+    } finally { Stop-Held $holder }
+    $notDone = @(Complete-RestartWork)
+    $installed = Get-Entry
+    $task = Get-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' -ErrorAction SilentlyContinue
+    Assert-True ($installed.DisplayName -eq 'AI Dev Companion' -and $installed.DisplayVersion -ne $original.DisplayVersion) "$step upgrade registered AI Dev Companion"
+    Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0 -and (Test-OnlyPoolWatchStartEntry)) "$step restart finished and left one Start entry"
+    Assert-True ((Get-FileHash -LiteralPath $exe).Hash -ne $oldAppHash -and (Get-Item $launcher).VersionInfo.ProductVersion -eq (Get-Item $exe).VersionInfo.ProductVersion) "$step new launcher and app are both in place"
+    Assert-True ($null -ne $task -and $task.State -eq 'Disabled' -and $task.Actions.Execute -eq $launcher) "$step sign-in task stays disabled and still points to the launcher"
+    Write-Host 'CHECK-RAN: stable-upgrade-installed'
+
+    $code = Invoke-Installed "$step-changes" @('--changes-dump', "$Out\$step-changes.json")
+    $changes = @(Get-Content -LiteralPath "$Out\$step-changes.json" -Raw | ConvertFrom-Json)
+    Assert-True ($code -eq 0 -and @($changes | Where-Object { $_.id -eq "service:$($service.ToLowerInvariant())" }).Count -eq 1) "$step upgraded app can still read the stable service change"
+    Uninstall "$step-uninstall-keep" @('/KEEPCHANGES')
+    Assert-True ((Get-StartMode $service) -eq 'Disabled' -and (Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath $startMenu)) "$step keep removes the Start entry and preserves the change and its data"
+    Write-Host 'CHECK-RAN: stable-upgrade-keep'
+    Install "$step-reinstall"
+    Uninstall "$step-uninstall-restore" @('/DELETEDATA')
+    Assert-True ((Get-StartMode $service) -eq $before -and -not (Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath $startMenu)) "$step normal removal restores the stable change and removes its Start entry and requested data"
+    Write-Host 'CHECK-RAN: stable-upgrade-restore'
+    if ($fixture.Version -eq '1.1.1') {
+        Write-Host 'CHECK-RAN: stable-upgrade-from-1-1-1'
+    }
+    if ($fixture.Version -eq '1.1.2') {
+        Write-Host 'CHECK-RAN: stable-upgrade-from-1-1-2'
+    }
+}
 
 Complete-Assertions 'Installer e2e'

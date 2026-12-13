@@ -163,6 +163,8 @@ WelcomeSetup=Setup installs AI Dev Companion {#AppVersion}. A short guide helps 
 UpgradeHeading=Update AI Dev Companion
 UpgradeMission=AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.
 UpgradeSetup=Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.
+UpgradeReadyHeading=Ready to update
+UpgradeReadySummary=Setup is ready to update AI Dev Companion on this PC.
 UpgradeStep=Keep your settings
 UpgradeDetails=Review your choices in Settings at any time.
 UpgradeFinished=AI Dev Companion is updated
@@ -510,7 +512,7 @@ function InitializeSetup: Boolean;
 begin
   { Shown only to someone at the setup: a silent install must never wait for a click. }
   if IsArm64 and not WizardSilent then
-    MsgBox('PoolWatch is built for x64 PCs. Windows on Arm runs it through its x64 emulation, where PoolWatch has not been tested yet.',
+    MsgBox('Windows on Arm runs AI Dev Companion through x64 emulation. This setup installs the x64 build.',
       mbInformation, MB_OK);
   Result := True;
 end;
@@ -1399,7 +1401,7 @@ var
   Starter: String;
 begin
   if DeletedAtRestart(App) then
-    Result := 'PoolWatch is not installed: an earlier uninstall removed it, and Windows deletes what is left ' +
+    Result := 'the app is no longer installed: an earlier uninstall removed it, and Windows deletes what is left ' +
       'of it at that restart'
   else
   begin
@@ -1408,12 +1410,12 @@ begin
        not DeletedAtRestart(LauncherFile(App)) and not LeftNewHas(LauncherFile(App)) then
       Starter := LauncherFile(App);
     if Starter = '' then
-      Result := 'PoolWatch does not start: no file that starts it is in place'
+      Result := 'the launcher is missing, so the app cannot start'
     else if DeletedAtRestart(Starter) then
-      Result := 'what starts PoolWatch starts a launcher and a program that another program keeps from ' +
+      Result := 'the launcher opens a copy of the app that another program keeps from ' +
         'being taken back, without the other files of their version: Windows deletes that launcher at that restart'
     else if LeftNewHas(Starter) then
-      Result := 'what starts PoolWatch starts a launcher and a program that another program keeps from ' +
+      Result := 'the launcher opens a copy of the app that another program keeps from ' +
         'being taken back, without the other files of their version, and Windows would not take that launcher to ' +
         'delete at that restart, so it stays after it'
     else
@@ -1611,7 +1613,7 @@ begin
       begin
         if Late and (LeftNew <> '') and ((Pass = 2) or KeepAll) then
           Log('A new file stays after the next restart, so ' + AsideTargets[I] + ' stays set aside as ' + AsideNames[I] +
-            ' then too, so that nothing starts PoolWatch from old and new files mixed.')
+            ' then too, so that the app can safely start from one version at a time.')
         else if Late then
           MoveBackAtRestart(AsideTargets[I], AsideNames[I])
         else if not PutBack(AsideTargets[I], AsideNames[I]) then
@@ -2086,7 +2088,7 @@ end;
   1.0.0-beta.1's released setup made it, or when Setup is started with /DETACHEDMSG (CreateUninstallMsgFile);
   otherwise the messages are bound to the program. When neither can be set aside, its program (unins???.exe) is set
   aside in their place (UninstallerProgramHeld), so that nothing can start that uninstaller until the restart, and the
-  setup then says to answer No if Windows offers to remove PoolWatch from its list of apps before then. When none of
+  setup then says to answer No if Windows offers to remove the app from its list of apps before then. When none of
   them can be set aside (another program has each open without letting it be renamed, or Windows would not take them
   to put back at the restart), that uninstaller can start before the restart (once that program lets go of them, or
   at once when it was Windows that would not take them), and the setup says not to start it before then
@@ -2258,12 +2260,12 @@ begin
     Held := True;
     if OldUninstaller then
       Held := HoldOldUninstaller(App);
-    Text := 'Setup did not finish, and another program has some of PoolWatch''s files open, so Setup could not put ' +
+    Text := 'Setup did not finish, and another program has some of the app files open, so Setup could not put ' +
       'every file of the version you had back now';
     if LauncherLeftNew(App) then
-      Text := Text + ', and a new file that starts PoolWatch stays after the next restart too, as Windows would not ' +
-        'take it to delete then: so that nothing starts PoolWatch from old and new files mixed, every file of the ' +
-        'version you had stays under the name Setup set it aside under (Setup''s log names each), and PoolWatch may ' +
+      Text := Text + ', and a new launcher file stays after the next restart too, as Windows would not ' +
+        'take it to delete then: to stop the app from starting with files from both versions, every file of the ' +
+        'version you had stays under the name Setup set it aside under (Setup''s log names each), and the app may ' +
         'not start after that restart until the setup has run again'
     else
     begin
@@ -2271,7 +2273,7 @@ begin
       if Refused > 0 then
         Text := Text + ', but for what it would not take for that restart: any old file it would not take to put ' +
           'back stays under the name Setup set it aside under, and any new file it would not take to delete stays ' +
-          'after the restart (Setup''s log names each), so PoolWatch may not start after that restart until the ' +
+          'after the restart (Setup''s log names each), so the app may not start after that restart until the ' +
           'setup has run again';
       if LeftNew <> '' then
         Text := Text + '. As a new file stays after the restart under its own name, the files that start the version ' +
@@ -2279,19 +2281,19 @@ begin
     end;
     Text := Text + '. Until that restart ' + UntilRestart(App) + '.';
     if not Held then
-      Text := Text + ' Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not ' +
+      Text := Text + ' Wait for the restart before uninstalling the app: the uninstaller of the version you had could not ' +
         'be kept from running until then (Setup''s log says why), and it would not wait for the restart. It would ' +
-        'remove PoolWatch''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' +
+        'remove the app''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' +
         'puts back at the restart would then have no entry.'
     else if UninstallerProgramHeld then
-      Text := Text + ' Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' +
-        'Windows offers to remove PoolWatch from its list of apps before then, answer No.'
+      Text := Text + ' Until that restart the uninstaller is not there to start, so it removes nothing: if ' +
+        'Windows offers to remove the app from its list of apps before then, answer No.'
     else if OldUninstaller or (Refused = 0) then
-      Text := Text + ' Until that restart PoolWatch''s uninstaller removes nothing.';
+      Text := Text + ' Until that restart the uninstaller removes nothing.';
     if Refused > 0 then
-      Text := Text + ' Run the setup again before you uninstall PoolWatch.'
+      Text := Text + ' Run Setup again before uninstalling the app.'
     else
-      Text := Text + ' Uninstall PoolWatch, if you want to, after the restart.';
+      Text := Text + ' You can uninstall the app after the restart.';
     Text := Text + ' Setup does not restart Windows: restart it when it suits you.';
     if HeldFiles(App, True) > 0 then
       Text := Text + ' The files in use now, each with what has it open (Setup''s log, ' + ExpandConstant('{log}') +
@@ -2525,7 +2527,7 @@ begin
   App := ExpandConstant('{app}');
   if CompareText(App, ExpandConstant('{autopf}\PoolWatch')) <> 0 then
   begin
-    Result := 'PoolWatch installs only to ' + ExpandConstant('{autopf}\PoolWatch') + '. Run the setup without /DIR.';
+    Result := 'AI Dev Companion installs only to ' + ExpandConstant('{autopf}\PoolWatch') + '. Run the setup without /DIR.';
     Exit;
   end;
   if FileExists(LauncherFile(App)) or HasLauncher(App) then
@@ -2907,9 +2909,9 @@ end;
 function FinishHeading: String;
 begin
   if NotScheduled > 0 then
-    Result := 'PoolWatch is not fully updated'
+    Result := 'Setup could not finish'
   else
-    Result := 'PoolWatch updates when Windows restarts';
+    Result := 'AI Dev Companion will be ready after Windows restarts';
 end;
 
 function FinishText: String;
@@ -2936,23 +2938,23 @@ begin
         Result := Result + Format(' Setup set %d files of the version you had aside now (listed below), as it could ' +
           'keep no copy of them, so that the restart does not replace them.', [TakenOut]);
       if LauncherKept > 0 then
-        Result := Result + ' Another program also keeps one of the files that start PoolWatch from being set aside, ' +
+        Result := Result + ' Another program also keeps one of the launcher files from being set aside, ' +
           'and Windows would not take it to set aside at that restart either (listed below), so after that restart ' +
-          'PoolWatch may start from old and new files mixed until the setup has run again.'
+          'the app may start with files from both versions until the setup has run again.'
       else
-        Result := Result + ' So that PoolWatch never starts from old and new files mixed, Setup set aside the files ' +
-          'that start it, now or, where another program has one open, at that restart: after that restart PoolWatch ' +
+        Result := Result + ' To keep the app from starting with files from both versions, Setup set aside the files ' +
+          'that start it, now or, where another program has one open, at that restart: after that restart the app ' +
           'does not start until the setup has run again.';
     end;
     if Refused > 0 then
       Result := Result + ' Windows would not take every old file Setup could not put back now to put back at that ' +
-        'restart either, so PoolWatch may not start after it until the setup has run again.';
+        'restart either, so the app may not start after it until the setup has run again.';
     Result := Result + ' Until the setup has run again, Apps > Installed apps shows this version''s number. Restart Windows, ' +
       'then run the setup again: it then puts the whole version in place. Its log says what happened.' + #13#10#13#10 +
       FinishReason;
   end
   else
-    Result := 'Windows puts this version of PoolWatch in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
+    Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
       'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;
 end;
 
@@ -3374,6 +3376,11 @@ procedure LayOutReadyPage;
 var
   I, Bottom: Integer;
 begin
+  if ExistingInstall then
+  begin
+    WizardForm.PageNameLabel.Caption := CustomMessage('UpgradeReadyHeading');
+    WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpgradeReadySummary');
+  end;
   WizardForm.ReadyMemo.Visible := False;
   StepTexts[0].Caption := FmtMessage(CustomMessage('ReadyInstallText'), [WizardDirValue]);
   Bottom := 0;
@@ -3532,55 +3539,55 @@ end;
 function NotRemovedText(Code: Integer): String;
 begin
   if Code = ExitStillRunning then
-    Result := 'PoolWatch is still running, so it put nothing back and the uninstaller has removed nothing. Close it ' +
+    Result := 'AI Dev Companion is still running, so it put nothing back and the uninstaller has removed nothing. Close it ' +
       'from its tray icon (right-click it, choose Exit), or wait a minute, then click Retry.'
   else if Code = -1 then
-    Result := 'PoolWatch could not be started for its cleanup, so it put nothing back and the uninstaller has removed ' +
-      'nothing. Click Retry to try again. If this keeps happening, run PoolWatch''s setup again to repair it, then ' +
+    Result := 'AI Dev Companion could not be started for its cleanup, so it put nothing back and the uninstaller has removed ' +
+      'nothing. Click Retry to try again. If this keeps happening, run AI Dev Companion''s setup again to repair it, then ' +
       'uninstall it.'
   else if Code = NotInPlace then
   begin
     if RestartWorkPending(ExpandConstant('{app}')) then
-      Result := 'An update of PoolWatch, a setup of it that did not finish, or an earlier uninstall finishes when Windows ' +
-        'next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed ' +
-        'nothing. Restart Windows, then uninstall PoolWatch.'
+      Result := 'An update of AI Dev Companion, a setup of it that did not finish, or an earlier uninstall finishes when Windows ' +
+        'next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed ' +
+        'nothing. Restart Windows, then uninstall AI Dev Companion.'
     else
-      Result := 'PoolWatch''s program, ' + ProgramPath(ExpandConstant('{app}')) + ', is not there, or the launcher beside it ' +
-        'is of another version, so PoolWatch put nothing back and the uninstaller has removed nothing. Run PoolWatch''s ' +
+      Result := 'AI Dev Companion''s program, ' + ProgramPath(ExpandConstant('{app}')) + ', is not there, or the launcher beside it ' +
+        'is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing. Run AI Dev Companion''s ' +
         'setup again to repair it, then uninstall it.';
   end
   else if Code = ExitNotStarted then
-    Result := 'PoolWatch''s launcher could not start PoolWatch for its cleanup (error 10), so it put nothing back and ' +
-      'the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, run PoolWatch''s setup ' +
+    Result := 'AI Dev Companion''s launcher could not start AI Dev Companion for its cleanup (error 10), so it put nothing back and ' +
+      'the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, run AI Dev Companion''s setup ' +
       'again to repair it, then uninstall it.'
   else if Code = ExitRefused then
-    Result := 'PoolWatch refused to start its cleanup (error 11: it was started without administrator rights, or with ' +
+    Result := 'AI Dev Companion refused to start its cleanup (error 11: it was started without administrator rights, or with ' +
       '.NET''s start-up variables set), so it put nothing back and the uninstaller has removed nothing. Click Retry to ' +
-      'try again. If this keeps happening, run PoolWatch''s setup again to repair it, then uninstall it.'
+      'try again. If this keeps happening, run AI Dev Companion''s setup again to repair it, then uninstall it.'
   else if Code = ExitBadCommandLine then
-    Result := 'PoolWatch did not take the command line of its cleanup (error 2), so it put nothing back and the ' +
-      'uninstaller has removed nothing. Click Cancel, run PoolWatch''s setup again to repair it, then uninstall it.'
+    Result := 'AI Dev Companion did not take the command line of its cleanup (error 2), so it put nothing back and the ' +
+      'uninstaller has removed nothing. Click Cancel, run AI Dev Companion''s setup again to repair it, then uninstall it.'
   else if Code = ExitNotInAdminFolder then
-    Result := 'PoolWatch did not run its cleanup, because someone who is not an administrator could change its program, ' +
+    Result := 'AI Dev Companion did not run its cleanup, because someone who is not an administrator could change its program, ' +
       'its launcher or a folder they are in (error 5), so it put nothing back and the uninstaller has removed nothing. ' +
       'Click Cancel, make sure only administrators can change ' + ExpandConstant('{app}') + ' and the files in it, then ' +
-      'uninstall PoolWatch again.'
+      'uninstall AI Dev Companion again.'
   else if Code = ExitDataNotSafe then
-    Result := 'PoolWatch could not make its data folder (' + ExpandConstant('{commonappdata}\PoolWatch') + ') safe to ' +
+    Result := 'AI Dev Companion could not make its data folder (' + ExpandConstant('{commonappdata}\PoolWatch') + ') safe to ' +
       'use, so it put nothing back and the uninstaller has removed nothing. Close any program that may have that folder ' +
-      'open, then click Retry. If this keeps happening, restart Windows, then uninstall PoolWatch again.'
+      'open, then click Retry. If this keeps happening, restart Windows, then uninstall AI Dev Companion again.'
   else if Code = ExitNamesNotSafe then
-    Result := 'PoolWatch could not open its private names, so it could not ask a running PoolWatch to exit: it put ' +
+    Result := 'AI Dev Companion could not open its private names, so it could not ask a running AI Dev Companion to exit: it put ' +
       'nothing back and the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, restart ' +
-      'Windows, then uninstall PoolWatch again.'
+      'Windows, then uninstall AI Dev Companion again.'
   else if Code = ExitFailed then
-    Result := 'An error stopped PoolWatch''s cleanup (error 1). It may have put back some of its changes, and the ' +
+    Result := 'An error stopped AI Dev Companion''s cleanup (error 1). It may have put back some of its changes, and the ' +
       'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' +
-      'PoolWatch''s setup again to repair it, then uninstall it.'
+      'AI Dev Companion''s setup again to repair it, then uninstall it.'
   else
-    Result := Format('PoolWatch''s cleanup failed (error %d). It may have put back some of its changes, and the ' +
+    Result := Format('AI Dev Companion''s cleanup failed (error %d). It may have put back some of its changes, and the ' +
       'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' +
-      'PoolWatch''s setup again to repair it, then uninstall it.', [Code]);
+      'AI Dev Companion''s setup again to repair it, then uninstall it.', [Code]);
 end;
 
 { What the uninstaller does with what PoolWatch changed. /KEEPCHANGES keeps it; a silent uninstall (/SILENT,

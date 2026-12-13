@@ -2238,7 +2238,7 @@ public sealed class UninstallerTests
                   begin
                     if Late and (LeftNew <> '') and ((Pass = 2) or KeepAll) then
                       Log('A new file stays after the next restart, so ' + AsideTargets[I] + ' stays set aside as ' + AsideNames[I] +
-                        ' then too, so that nothing starts PoolWatch from old and new files mixed.')
+                        ' then too, so that the app can safely start from one version at a time.')
                     else if Late then
                       MoveBackAtRestart(AsideTargets[I], AsideNames[I])
                     else if not PutBack(AsideTargets[I], AsideNames[I]) then
@@ -2440,12 +2440,12 @@ public sealed class UninstallerTests
                 Held := True;
                 if OldUninstaller then
                   Held := HoldOldUninstaller(App);
-                Text := 'Setup did not finish, and another program has some of PoolWatch''s files open, so Setup could not put ' +
+                Text := 'Setup did not finish, and another program has some of the app files open, so Setup could not put ' +
                   'every file of the version you had back now';
                 if LauncherLeftNew(App) then
-                  Text := Text + ', and a new file that starts PoolWatch stays after the next restart too, as Windows would not ' +
-                    'take it to delete then: so that nothing starts PoolWatch from old and new files mixed, every file of the ' +
-                    'version you had stays under the name Setup set it aside under (Setup''s log names each), and PoolWatch may ' +
+                  Text := Text + ', and a new launcher file stays after the next restart too, as Windows would not ' +
+                    'take it to delete then: to stop the app from starting with files from both versions, every file of the ' +
+                    'version you had stays under the name Setup set it aside under (Setup''s log names each), and the app may ' +
                     'not start after that restart until the setup has run again'
                 else
                 begin
@@ -2453,7 +2453,7 @@ public sealed class UninstallerTests
                   if Refused > 0 then
                     Text := Text + ', but for what it would not take for that restart: any old file it would not take to put ' +
                       'back stays under the name Setup set it aside under, and any new file it would not take to delete stays ' +
-                      'after the restart (Setup''s log names each), so PoolWatch may not start after that restart until the ' +
+                      'after the restart (Setup''s log names each), so the app may not start after that restart until the ' +
                       'setup has run again';
                   if LeftNew <> '' then
                     Text := Text + '. As a new file stays after the restart under its own name, the files that start the version ' +
@@ -2461,19 +2461,19 @@ public sealed class UninstallerTests
                 end;
                 Text := Text + '. Until that restart ' + UntilRestart(App) + '.';
                 if not Held then
-                  Text := Text + ' Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not ' +
+                  Text := Text + ' Wait for the restart before uninstalling the app: the uninstaller of the version you had could not ' +
                     'be kept from running until then (Setup''s log says why), and it would not wait for the restart. It would ' +
-                    'remove PoolWatch''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' +
+                    'remove the app''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' +
                     'puts back at the restart would then have no entry.'
                 else if UninstallerProgramHeld then
-                  Text := Text + ' Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' +
-                    'Windows offers to remove PoolWatch from its list of apps before then, answer No.'
+                  Text := Text + ' Until that restart the uninstaller is not there to start, so it removes nothing: if ' +
+                    'Windows offers to remove the app from its list of apps before then, answer No.'
                 else if OldUninstaller or (Refused = 0) then
-                  Text := Text + ' Until that restart PoolWatch''s uninstaller removes nothing.';
+                  Text := Text + ' Until that restart the uninstaller removes nothing.';
                 if Refused > 0 then
-                  Text := Text + ' Run the setup again before you uninstall PoolWatch.'
+                  Text := Text + ' Run Setup again before uninstalling the app.'
                 else
-                  Text := Text + ' Uninstall PoolWatch, if you want to, after the restart.';
+                  Text := Text + ' You can uninstall the app after the restart.';
                 Text := Text + ' Setup does not restart Windows: restart it when it suits you.';
                 if HeldFiles(App, True) > 0 then
                   Text := Text + ' The files in use now, each with what has it open (Setup''s log, ' + ExpandConstant('{log}') +
@@ -2629,7 +2629,7 @@ public sealed class UninstallerTests
               App := ExpandConstant('{app}');
               if CompareText(App, ExpandConstant('{autopf}\PoolWatch')) <> 0 then
               begin
-                Result := 'PoolWatch installs only to ' + ExpandConstant('{autopf}\PoolWatch') + '. Run the setup without /DIR.';
+                Result := 'AI Dev Companion installs only to ' + ExpandConstant('{autopf}\PoolWatch') + '. Run the setup without /DIR.';
                 Exit;
               end;
               if FileExists(LauncherFile(App)) or HasLauncher(App) then
@@ -2777,9 +2777,9 @@ public sealed class UninstallerTests
             function FinishHeading: String;
             begin
               if NotScheduled > 0 then
-                Result := 'PoolWatch is not fully updated'
+                Result := 'Setup could not finish'
               else
-                Result := 'PoolWatch updates when Windows restarts';
+                Result := 'AI Dev Companion will be ready after Windows restarts';
             end;
             """), Whole("FinishHeading"));
         Assert.Equal(OneLine("""
@@ -2807,23 +2807,23 @@ public sealed class UninstallerTests
                     Result := Result + Format(' Setup set %d files of the version you had aside now (listed below), as it could ' +
                       'keep no copy of them, so that the restart does not replace them.', [TakenOut]);
                   if LauncherKept > 0 then
-                    Result := Result + ' Another program also keeps one of the files that start PoolWatch from being set aside, ' +
+                    Result := Result + ' Another program also keeps one of the launcher files from being set aside, ' +
                       'and Windows would not take it to set aside at that restart either (listed below), so after that restart ' +
-                      'PoolWatch may start from old and new files mixed until the setup has run again.'
+                      'the app may start with files from both versions until the setup has run again.'
                   else
-                    Result := Result + ' So that PoolWatch never starts from old and new files mixed, Setup set aside the files ' +
-                      'that start it, now or, where another program has one open, at that restart: after that restart PoolWatch ' +
+                    Result := Result + ' To keep the app from starting with files from both versions, Setup set aside the files ' +
+                      'that start it, now or, where another program has one open, at that restart: after that restart the app ' +
                       'does not start until the setup has run again.';
                 end;
                 if Refused > 0 then
                   Result := Result + ' Windows would not take every old file Setup could not put back now to put back at that ' +
-                    'restart either, so PoolWatch may not start after it until the setup has run again.';
+                    'restart either, so the app may not start after it until the setup has run again.';
                 Result := Result + ' Until the setup has run again, Apps > Installed apps shows this version''s number. Restart Windows, ' +
                   'then run the setup again: it then puts the whole version in place. Its log says what happened.' + #13#10#13#10 +
                   FinishReason;
               end
               else
-                Result := 'Windows puts this version of PoolWatch in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
+                Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
                   'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;
             end;
             """), Whole("FinishText"));
@@ -2929,55 +2929,55 @@ public sealed class UninstallerTests
             function NotRemovedText(Code: Integer): String;
             begin
               if Code = ExitStillRunning then
-                Result := 'PoolWatch is still running, so it put nothing back and the uninstaller has removed nothing. Close it ' +
+                Result := 'AI Dev Companion is still running, so it put nothing back and the uninstaller has removed nothing. Close it ' +
                   'from its tray icon (right-click it, choose Exit), or wait a minute, then click Retry.'
               else if Code = -1 then
-                Result := 'PoolWatch could not be started for its cleanup, so it put nothing back and the uninstaller has removed ' +
-                  'nothing. Click Retry to try again. If this keeps happening, run PoolWatch''s setup again to repair it, then ' +
+                Result := 'AI Dev Companion could not be started for its cleanup, so it put nothing back and the uninstaller has removed ' +
+                  'nothing. Click Retry to try again. If this keeps happening, run AI Dev Companion''s setup again to repair it, then ' +
                   'uninstall it.'
               else if Code = NotInPlace then
               begin
                 if RestartWorkPending(ExpandConstant('{app}')) then
-                  Result := 'An update of PoolWatch, a setup of it that did not finish, or an earlier uninstall finishes when Windows ' +
-                    'next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed ' +
-                    'nothing. Restart Windows, then uninstall PoolWatch.'
+                  Result := 'An update of AI Dev Companion, a setup of it that did not finish, or an earlier uninstall finishes when Windows ' +
+                    'next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed ' +
+                    'nothing. Restart Windows, then uninstall AI Dev Companion.'
                 else
-                  Result := 'PoolWatch''s program, ' + ProgramPath(ExpandConstant('{app}')) + ', is not there, or the launcher beside it ' +
-                    'is of another version, so PoolWatch put nothing back and the uninstaller has removed nothing. Run PoolWatch''s ' +
+                  Result := 'AI Dev Companion''s program, ' + ProgramPath(ExpandConstant('{app}')) + ', is not there, or the launcher beside it ' +
+                    'is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing. Run AI Dev Companion''s ' +
                     'setup again to repair it, then uninstall it.';
               end
               else if Code = ExitNotStarted then
-                Result := 'PoolWatch''s launcher could not start PoolWatch for its cleanup (error 10), so it put nothing back and ' +
-                  'the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, run PoolWatch''s setup ' +
+                Result := 'AI Dev Companion''s launcher could not start AI Dev Companion for its cleanup (error 10), so it put nothing back and ' +
+                  'the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, run AI Dev Companion''s setup ' +
                   'again to repair it, then uninstall it.'
               else if Code = ExitRefused then
-                Result := 'PoolWatch refused to start its cleanup (error 11: it was started without administrator rights, or with ' +
+                Result := 'AI Dev Companion refused to start its cleanup (error 11: it was started without administrator rights, or with ' +
                   '.NET''s start-up variables set), so it put nothing back and the uninstaller has removed nothing. Click Retry to ' +
-                  'try again. If this keeps happening, run PoolWatch''s setup again to repair it, then uninstall it.'
+                  'try again. If this keeps happening, run AI Dev Companion''s setup again to repair it, then uninstall it.'
               else if Code = ExitBadCommandLine then
-                Result := 'PoolWatch did not take the command line of its cleanup (error 2), so it put nothing back and the ' +
-                  'uninstaller has removed nothing. Click Cancel, run PoolWatch''s setup again to repair it, then uninstall it.'
+                Result := 'AI Dev Companion did not take the command line of its cleanup (error 2), so it put nothing back and the ' +
+                  'uninstaller has removed nothing. Click Cancel, run AI Dev Companion''s setup again to repair it, then uninstall it.'
               else if Code = ExitNotInAdminFolder then
-                Result := 'PoolWatch did not run its cleanup, because someone who is not an administrator could change its program, ' +
+                Result := 'AI Dev Companion did not run its cleanup, because someone who is not an administrator could change its program, ' +
                   'its launcher or a folder they are in (error 5), so it put nothing back and the uninstaller has removed nothing. ' +
                   'Click Cancel, make sure only administrators can change ' + ExpandConstant('{app}') + ' and the files in it, then ' +
-                  'uninstall PoolWatch again.'
+                  'uninstall AI Dev Companion again.'
               else if Code = ExitDataNotSafe then
-                Result := 'PoolWatch could not make its data folder (' + ExpandConstant('{commonappdata}\PoolWatch') + ') safe to ' +
+                Result := 'AI Dev Companion could not make its data folder (' + ExpandConstant('{commonappdata}\PoolWatch') + ') safe to ' +
                   'use, so it put nothing back and the uninstaller has removed nothing. Close any program that may have that folder ' +
-                  'open, then click Retry. If this keeps happening, restart Windows, then uninstall PoolWatch again.'
+                  'open, then click Retry. If this keeps happening, restart Windows, then uninstall AI Dev Companion again.'
               else if Code = ExitNamesNotSafe then
-                Result := 'PoolWatch could not open its private names, so it could not ask a running PoolWatch to exit: it put ' +
+                Result := 'AI Dev Companion could not open its private names, so it could not ask a running AI Dev Companion to exit: it put ' +
                   'nothing back and the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, restart ' +
-                  'Windows, then uninstall PoolWatch again.'
+                  'Windows, then uninstall AI Dev Companion again.'
               else if Code = ExitFailed then
-                Result := 'An error stopped PoolWatch''s cleanup (error 1). It may have put back some of its changes, and the ' +
+                Result := 'An error stopped AI Dev Companion''s cleanup (error 1). It may have put back some of its changes, and the ' +
                   'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' +
-                  'PoolWatch''s setup again to repair it, then uninstall it.'
+                  'AI Dev Companion''s setup again to repair it, then uninstall it.'
               else
-                Result := Format('PoolWatch''s cleanup failed (error %d). It may have put back some of its changes, and the ' +
+                Result := Format('AI Dev Companion''s cleanup failed (error %d). It may have put back some of its changes, and the ' +
                   'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' +
-                  'PoolWatch''s setup again to repair it, then uninstall it.', [Code]);
+                  'AI Dev Companion''s setup again to repair it, then uninstall it.', [Code]);
             end;
             """), Whole("NotRemovedText"));
         Assert.Equal(OneLine("""
@@ -3813,7 +3813,7 @@ public sealed class UninstallerTests
               Starter: String;
             begin
               if DeletedAtRestart(App) then
-                Result := 'PoolWatch is not installed: an earlier uninstall removed it, and Windows deletes what is left ' +
+                Result := 'the app is no longer installed: an earlier uninstall removed it, and Windows deletes what is left ' +
                   'of it at that restart'
               else
               begin
@@ -3822,12 +3822,12 @@ public sealed class UninstallerTests
                    not DeletedAtRestart(LauncherFile(App)) and not LeftNewHas(LauncherFile(App)) then
                   Starter := LauncherFile(App);
                 if Starter = '' then
-                  Result := 'PoolWatch does not start: no file that starts it is in place'
+                  Result := 'the launcher is missing, so the app cannot start'
                 else if DeletedAtRestart(Starter) then
-                  Result := 'what starts PoolWatch starts a launcher and a program that another program keeps from ' +
+                  Result := 'the launcher opens a copy of the app that another program keeps from ' +
                     'being taken back, without the other files of their version: Windows deletes that launcher at that restart'
                 else if LeftNewHas(Starter) then
-                  Result := 'what starts PoolWatch starts a launcher and a program that another program keeps from ' +
+                  Result := 'the launcher opens a copy of the app that another program keeps from ' +
                     'being taken back, without the other files of their version, and Windows would not take that launcher to ' +
                     'delete at that restart, so it stays after it'
                 else
@@ -4188,7 +4188,7 @@ public sealed class UninstallerTests
         string prepare = Body("PrepareToInstall");
         Assert.EndsWith("WaitForApp(App, RunningWait); finally HideWaitPage; end; end; WhenToReplace(App); end;", Whole("PrepareToInstall"));
         Assert.Single(Regex.Matches(prepare, @"\bResult := '[^']")); // the one stop: /DIR
-        Assert.Contains("Result := 'PoolWatch installs only to ' + ExpandConstant('{autopf}\\PoolWatch') + '. Run the setup without /DIR.';", prepare);
+        Assert.Contains("Result := 'AI Dev Companion installs only to ' + ExpandConstant('{autopf}\\PoolWatch') + '. Run the setup without /DIR.';", prepare);
         // The wait ends once no file is in use, and then counts no process: whatever its last look at the list found
         // (a helper it ended, say) runs no file of PoolWatch's any more.
         string wait = Whole("WaitForApp");
@@ -4395,7 +4395,7 @@ public sealed class UninstallerTests
         Assert.Contains("Late := Later and (GetArrayLength(AsideTargets) > 0); KeepAll := LauncherLeftNew(ExpandConstant('{app}')); Back := 0; for Pass := 1 to 2 do " +
                         "for I := 0 to GetArrayLength(AsideTargets) - 1 do if StartsPoolWatch(AsideTargets[I]) = (Pass = 2) then begin " +
                         "if Late and (LeftNew <> '') and ((Pass = 2) or KeepAll) then Log('A new file stays after the next restart, so ' + AsideTargets[I] + " +
-                        "' stays set aside as ' + AsideNames[I] + ' then too, so that nothing starts PoolWatch from old and new files mixed.') " +
+                        "' stays set aside as ' + AsideNames[I] + ' then too, so that the app can safely start from one version at a time.') " +
                         "else if Late then MoveBackAtRestart(AsideTargets[I], AsideNames[I]) " +
                         "else if not PutBack(AsideTargets[I], AsideNames[I]) then Late := True else if Pass = 2 then Back := Back + 1; end;", all);
         Assert.Equal("function LauncherLeftNew(const App: String): Boolean; begin Result := LeftNewHas(App + '\\' + PoolWatchName) or " +
@@ -4411,7 +4411,7 @@ public sealed class UninstallerTests
         Assert.Contains("else if LeftNew <> '' then Log(", all);
         Assert.Contains("else if Back = 0 then Log(", all);
         // The box says which: every file of the version that was there set aside when a new launcher stays.
-        Assert.Contains("if LauncherLeftNew(App) then Text := Text + ', and a new file that starts PoolWatch stays", Whole("DeinitializeSetup"));
+        Assert.Contains("if LauncherLeftNew(App) then Text := Text + ', and a new launcher file stays", Whole("DeinitializeSetup"));
         Assert.Single(Regex.Matches(Code(), @"\bOldAtRestart := True;"));
         Assert.DoesNotContain("LauncherAtRestart", Code());
         Assert.EndsWith("SetArrayLength(AsideTargets, 0); SetArrayLength(AsideNames, 0); end;", all);
@@ -4529,14 +4529,14 @@ public sealed class UninstallerTests
         // (its program set aside, with what to answer Windows), or that it removes nothing (only when that is sure: one
         // made before the launcher that was held, or this version's while Windows took every move back); then, apart from
         // them, what to do after the restart.
-        Assert.Contains("if not Held then Text := Text + ' Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not ' + " +
+        Assert.Contains("if not Held then Text := Text + ' Wait for the restart before uninstalling the app: the uninstaller of the version you had could not ' + " +
                         "'be kept from running until then (Setup''s log says why), and it would not wait for the restart. It would ' + " +
-                        "'remove PoolWatch''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' + " +
+                        "'remove the app''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' + " +
                         "'puts back at the restart would then have no entry.' else if UninstallerProgramHeld then Text := Text + ' Until that restart " +
-                        "PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove PoolWatch from its list of apps " +
+                        "PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove the app from its list of apps " +
                         "before then, answer No.' else if OldUninstaller or (Refused = 0) then Text := Text + ' Until that restart " +
-                        "PoolWatch''s uninstaller removes nothing.'; if Refused > 0 then Text := Text + ' Run the setup again before you uninstall PoolWatch.' " +
-                        "else Text := Text + ' Uninstall PoolWatch, if you want to, after the restart.';", deinit);
+                        "PoolWatch''s uninstaller removes nothing.'; if Refused > 0 then Text := Text + ' Run Setup again before uninstalling the app.' " +
+                        "else Text := Text + ' You can uninstall the app after the restart.';", deinit);
         Assert.Contains("Log(Text); if not WizardSilent then MsgBox(Text, mbInformation, MB_OK); end; end;", deinit);
         Assert.Single(Regex.Matches(Code(), @"\bUninstallerProgramHeld := True;"));
         string hold = Whole("HoldOldUninstaller");
@@ -4589,7 +4589,7 @@ public sealed class UninstallerTests
         Assert.Contains("if FindFirst(App + '\\' + Name + '.*.old', Find) then", name);
         Assert.Contains("if ((Find.Attributes and AttrFolder) = 0) and MovesAtRestart(App + '\\' + Find.Name) then Result := True;", name);
         Assert.Contains("Aside := Path + '.' + RunStamp + '.old';", Whole("SetAsideIn")); // the name it was set aside under
-        Assert.Contains("if RestartWorkPending(ExpandConstant('{app}')) then Result := 'An update of PoolWatch, a setup of it that did not finish,", Body("NotRemovedText"));
+        Assert.Contains("if RestartWorkPending(ExpandConstant('{app}')) then Result := 'An update of AI Dev Companion, a setup of it that did not finish,", Body("NotRemovedText"));
         // The script's reading of Windows' list (MovesAtRestart, held whole by EachFunctionThatDecidesWhenFilesGoIsHeldWhole):
         // the pairs ReadRestartWork reads, each the path it moves, then where to ("!" first when it may replace a file),
         // or an empty string for a delete; Inno Setup gives the strings with #0 between them and drops the empty ones a
@@ -4793,9 +4793,9 @@ public sealed class UninstallerTests
             function FinishHeading: String;
             begin
               if NotScheduled > 0 then
-                Result := 'PoolWatch is not fully updated'
+                Result := 'Setup could not finish'
               else
-                Result := 'PoolWatch updates when Windows restarts';
+                Result := 'AI Dev Companion will be ready after Windows restarts';
             end;
             """), Whole("FinishHeading"));
         string text = Whole("FinishText");
@@ -4804,7 +4804,7 @@ public sealed class UninstallerTests
         int rest = text.IndexOf("Result := Result + ' Until the setup has run again, Apps > Installed apps shows this version''s number. Restart Windows, ' + " +
                                 "'then run the setup again: it then puts the whole version in place. Its log says what happened.' + #13#10#13#10 + " +
                                 "FinishReason; end", StringComparison.Ordinal);
-        int done = text.IndexOf("else Result := 'Windows puts this version of PoolWatch in place the next time it restarts; ' + Meanwhile + '. Setup does ' + " +
+        int done = text.IndexOf("else Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' + " +
                                 "'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;", StringComparison.Ordinal);
         Assert.True(failed > 0 && rest > failed && done > rest, text);
         // What starts PoolWatch until the restart is read from the install folder (UntilRestart, the next test), so the
@@ -4900,16 +4900,16 @@ public sealed class UninstallerTests
         // that did not finish read it from the folder and Windows' list, in that order of cases, once this run has done
         // what it does now: never from what this run did alone.
         string until = Whole("UntilRestart");
-        int gone = until.IndexOf("if DeletedAtRestart(App) then Result := 'PoolWatch is not installed: an earlier uninstall removed it, and Windows deletes " +
+        int gone = until.IndexOf("if DeletedAtRestart(App) then Result := 'the app is no longer installed: an earlier uninstall removed it, and Windows deletes " +
                                  "what is left ' + 'of it at that restart'", StringComparison.Ordinal);
         int starter = until.IndexOf("Starter := LauncherPath(App); if (Starter = '') and not HasLauncher(App) and FileExists(LauncherFile(App)) and " +
                                     "not DeletedAtRestart(LauncherFile(App)) and not LeftNewHas(LauncherFile(App)) then Starter := LauncherFile(App);",
                                     StringComparison.Ordinal);
-        int none = until.IndexOf("if Starter = '' then Result := 'PoolWatch does not start: no file that starts it is in place'", StringComparison.Ordinal);
-        int held = until.IndexOf("else if DeletedAtRestart(Starter) then Result := 'what starts PoolWatch starts a launcher and a program that another " +
+        int none = until.IndexOf("if Starter = '' then Result := 'the launcher is missing, so the app cannot start'", StringComparison.Ordinal);
+        int held = until.IndexOf("else if DeletedAtRestart(Starter) then Result := 'the launcher opens a copy of the app that another " +
                                  "program keeps from ' + 'being taken back, without the other files of their version: Windows deletes that launcher at that " +
                                  "restart'", StringComparison.Ordinal);
-        int left = until.IndexOf("else if LeftNewHas(Starter) then Result := 'what starts PoolWatch starts a launcher and a program that another program " +
+        int left = until.IndexOf("else if LeftNewHas(Starter) then Result := 'the launcher opens a copy of the app that another program " +
                                  "keeps from ' + 'being taken back, without the other files of their version, and Windows would not take that launcher to ' + " +
                                  "'delete at that restart, so it stays after it'", StringComparison.Ordinal);
         // A launcher's name that goes back only then is said to start nothing only while it holds no file now: one that
@@ -5012,7 +5012,7 @@ public sealed class UninstallerTests
         // move there and the one there now are renamed aside now (a rename needs nothing from that list), and a name
         // whose file another program keeps from being renamed is given to Windows to rename aside at the restart, after
         // every move to it, while the file at that name is still there; only one Windows will not take that for is
-        // counted and named (LauncherKept), and the page then says PoolWatch may start from old and new files mixed.
+        // counted and named (LauncherKept), and the page then says the app may start with files from both versions.
         string moves = Whole("ScheduleMoves");
         int keep = moves.IndexOf("KeepFolder(Target);", StringComparison.Ordinal);
         int file = moves.IndexOf("RestartReplace(Dir + '\\' + Name, Target + '\\' + Name);", StringComparison.Ordinal);
@@ -5105,10 +5105,10 @@ public sealed class UninstallerTests
                         "'copy of it, so that the restart does not replace it.' " +
                         "else if TakenOut > 1 then Result := Result + Format(' Setup set %d files of the version you had aside now (listed below), as it could ' + " +
                         "'keep no copy of them, so that the restart does not replace them.', [TakenOut]); " +
-                        "if LauncherKept > 0 then Result := Result + ' Another program also keeps one of the files that start PoolWatch from being set aside, ' + " +
+                        "if LauncherKept > 0 then Result := Result + ' Another program also keeps one of the launcher files from being set aside, ' + " +
                         "'and Windows would not take it to set aside at that restart either (listed below), so after that restart ' + 'PoolWatch may start from old " +
-                        "and new files mixed until the setup has run again.' else Result := Result + ' So that PoolWatch never starts from old and new files mixed, " +
-                        "Setup set aside the files ' + 'that start it, now or, where another program has one open, at that restart: after that restart PoolWatch ' + " +
+                        "and new files mixed until the setup has run again.' else Result := Result + ' To keep the app from starting with files from both versions, " +
+                        "Setup set aside the files ' + 'that start it, now or, where another program has one open, at that restart: after that restart the app ' + " +
                         "'does not start until the setup has run again.'; end;", text);
         Assert.DoesNotContain("would not take back the moves", text);
         Assert.Contains("Name := Copy(Name, 2, Length(Name) - 1); Unstage(Dir + '\\' + Name, Target + '\\' + Name);", unstage);
@@ -5286,7 +5286,7 @@ public sealed class UninstallerTests
             (Number("ExitDataNotSafe"), Number("ExitStillRunning"), Number("ExitNotAllPutBack"), Number("ExitNamesNotSafe")));
         Assert.Contains("else Result := Format('PoolWatch''s cleanup failed (error %d). It may have put back some of its changes, and the ' + " +
                         "'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' + " +
-                        "'PoolWatch''s setup again to repair it, then uninstall it.', [Code]);", Body("NotRemovedText"));
+                        "'AI Dev Companion''s setup again to repair it, then uninstall it.', [Code]);", Body("NotRemovedText"));
         Assert.DoesNotContain("could not put back its changes", Script());
         // The loop: while the cleanup failed, a silent uninstall ends there with nothing removed; one started by hand says
         // why and offers Retry, which runs the cleanup again. Nothing goes past it before the cleanup did what it was asked.
@@ -5396,8 +5396,8 @@ public sealed class UninstallerTests
         Assert.Contains("Launcher := LauncherPath(ExpandConstant('{app}')); if (Launcher = '') or not Exec(Launcher, '--changes-dump \"' + ListFile + '\"'", Body("ReadChangeList"));
         Assert.Contains("else if Code = NotInPlace then begin if RestartWorkPending(ExpandConstant('{app}')) then Result := 'An update of PoolWatch, a setup of it " +
                         "that did not finish, or an earlier uninstall finishes when Windows next restarts", Joined(Body("NotRemovedText")));
-        Assert.Contains("is not there, or the launcher beside it is of another version, so PoolWatch put nothing back and the uninstaller has removed nothing. " +
-                        "Run PoolWatch's setup again to repair it, then uninstall it.", Joined(Body("NotRemovedText")));
+        Assert.Contains("is not there, or the launcher beside it is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing. " +
+                        "Run AI Dev Companion's setup again to repair it, then uninstall it.", Joined(Body("NotRemovedText")));
         Assert.False(Whole("CleanupDone").Contains("NotInPlace", StringComparison.Ordinal)); // a failure: nothing is removed
         Assert.Equal(-2, int.Parse(Regex.Match(script, @"(?m)^\s*NotInPlace = (-\d+);").Groups[1].Value));
 
@@ -5726,16 +5726,16 @@ public sealed class UninstallerTests
         Assert.Contains("try RestartReplace(Moved, ''); Log('Windows deletes ' + Moved + ' at its next restart.'); except Refused := Refused + 1;", take);
         Assert.Equal(4, Regex.Matches(Code(), @"\bRefused := Refused \+ 1;").Count);
         string deinit = Whole("DeinitializeSetup");
-        Assert.Contains("'every file of the version you had back now'; if LauncherLeftNew(App) then Text := Text + ', and a new file that starts PoolWatch stays " +
-                        "after the next restart too, as Windows would not ' + 'take it to delete then: so that nothing starts PoolWatch from old and new files mixed, " +
-                        "every file of the ' + 'version you had stays under the name Setup set it aside under (Setup''s log names each), and PoolWatch may ' + " +
+        Assert.Contains("'every file of the version you had back now'; if LauncherLeftNew(App) then Text := Text + ', and a new launcher file stays " +
+                        "after the next restart too, as Windows would not ' + 'take it to delete then: so that the app can safely start from one version at a time, " +
+                        "every file of the ' + 'version you had stays under the name Setup set it aside under (Setup''s log names each), and the app may ' + " +
                         "'not start after that restart until the setup has run again' else begin Text := Text + ': Windows puts back the rest when it next restarts'; " +
                         "if Refused > 0 then Text := Text + ', but for what it would not take for that restart: any old file it would not take to put ' + " +
                         "'back stays under the name Setup set it aside under, and any new file it would not take to delete stays ' + 'after the restart " +
-                        "(Setup''s log names each), so PoolWatch may not start after that restart until the ' + 'setup has run again'; if LeftNew <> '' then " +
+                        "(Setup''s log names each), so the app may not start after that restart until the ' + 'setup has run again'; if LeftNew <> '' then " +
                         "Text := Text + '. As a new file stays after the restart under its own name, the files that start the version ' + 'you had stay set aside " +
                         "then too, so that they start nothing from old and new files mixed'; end; Text := Text + '. Until that restart ' + UntilRestart(App) + '.';", deinit);
-        Assert.Contains("if Refused > 0 then Text := Text + ' Run the setup again before you uninstall PoolWatch.'", deinit);
+        Assert.Contains("if Refused > 0 then Text := Text + ' Run Setup again before uninstalling the app.'", deinit);
         // What the uninstaller would do comes whether or not Windows refused something (it is said before that advice).
         Assert.True(deinit.IndexOf("if not Held then Text := Text + ' Do not uninstall", StringComparison.Ordinal) <
                     deinit.IndexOf("if Refused > 0 then Text := Text + ' Run the setup again", StringComparison.Ordinal), deinit);
@@ -5743,7 +5743,7 @@ public sealed class UninstallerTests
         Assert.Contains("Count := Count + 1; if Count <= MaxShown then List := List + #13#10 + '- ' + Shorten(Line, MaxLineShown);", Body("AddShown"));
         Assert.Contains("if Count > MaxShown then Result := #13#10 + Format('And %d more.', [Count - MaxShown])", Body("MoreLine"));
         Assert.Contains("if Refused > 0 then Result := Result + ' Windows would not take every old file Setup could not put back now to put back at that ' + " +
-                        "'restart either, so PoolWatch may not start after it until the setup has run again.';", Whole("FinishText"));
+                        "'restart either, so the app may not start after it until the setup has run again.';", Whole("FinishText"));
         // Each file in use, from a logged look after the put-back (HeldFiles logs each with what has it open).
         Assert.Contains("Text := Text + ' Setup does not restart Windows: restart it when it suits you.'; if HeldFiles(App, True) > 0 then Text := Text + " +
                         "' The files in use now, each with what has it open (Setup''s log, ' + ExpandConstant('{log}') + ', names every one):' + HeldList + MoreLine(HeldCount)", deinit);
@@ -5833,7 +5833,7 @@ public sealed class UninstallerTests
         Assert.Contains("else if Code = ExitDataNotSafe then Result := 'PoolWatch could not make its data folder (' + ExpandConstant('{commonappdata}\\PoolWatch') + ') safe to ' + " +
                         "'use, so it put nothing back and the uninstaller has removed nothing. Close any program that may have that folder ' + " +
                         "'open, then click Retry. If this keeps happening, restart Windows, then uninstall PoolWatch again.'", text);
-        Assert.Contains("else if Code = ExitNamesNotSafe then Result := 'PoolWatch could not open its private names, so it could not ask a running PoolWatch to exit: it put ' + " +
+        Assert.Contains("else if Code = ExitNamesNotSafe then Result := 'AI Dev Companion could not open its private names, so it could not ask a running AI Dev Companion to exit: it put ' + " +
                         "'nothing back and the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, restart ' + " +
                         "'Windows, then uninstall PoolWatch again.'", text);
         // The launcher's own codes (10: PoolWatch could not be started; 11: the start was refused) mean PoolWatch did not
@@ -6107,7 +6107,7 @@ public sealed class UninstallerTests
             begin
               { Shown only to someone at the setup: a silent install must never wait for a click. }
               if IsArm64 and not WizardSilent then
-                MsgBox('PoolWatch is built for x64 PCs. Windows on Arm runs it through its x64 emulation, where PoolWatch has not been tested yet.',
+                MsgBox('Windows on Arm runs AI Dev Companion through x64 emulation. This setup installs the x64 build.',
                   mbInformation, MB_OK);
               Result := True;
             end;
@@ -6276,6 +6276,11 @@ public sealed class UninstallerTests
             var
               I, Bottom: Integer;
             begin
+              if ExistingInstall then
+              begin
+                WizardForm.PageNameLabel.Caption := CustomMessage('UpgradeReadyHeading');
+                WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpgradeReadySummary');
+              end;
               WizardForm.ReadyMemo.Visible := False;
               StepTexts[0].Caption := FmtMessage(CustomMessage('ReadyInstallText'), [WizardDirValue]);
               Bottom := 0;
@@ -6547,14 +6552,14 @@ public sealed class UninstallerTests
                      "PoolWatch still runs from the install folder: ",
                      "In use, so Setup writes its uninstaller in a folder of its own: ",
                      "An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it.",
-                     "Windows puts this version of PoolWatch in place the next time it restarts",
-                     "is not there, or the launcher beside it is of another version, so PoolWatch put nothing back and the uninstaller has removed nothing",
-                     "finishes when Windows next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed nothing",
+                     "Windows puts this version of AI Dev Companion in place the next time it restarts",
+                     "is not there, or the launcher beside it is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing",
+                     "finishes when Windows next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed nothing",
                      " (in use by ",
-                     "PoolWatch is not installed: an earlier uninstall removed it",
-                     "PoolWatch does not start: no file that starts it is in place",
+                     "the app is no longer installed: an earlier uninstall removed it",
+                     "the launcher is missing, so the app cannot start",
                      "the version you had stays in place",
-                     "Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not be kept from running until then",
+                     "Wait for the restart before uninstalling the app: the uninstaller of the version you had could not be kept from running until then",
                  })
         {
             Assert.Contains(line, code);
@@ -6563,7 +6568,7 @@ public sealed class UninstallerTests
         }
         // The words of what starts PoolWatch until the restart (UntilRestart) follow these, which the test looks for with them.
         Assert.Contains("Text := Text + '. Until that restart ' + UntilRestart(App) + '.';", Code());
-        Assert.Contains("else if OldUninstaller or (Refused = 0) then Text := Text + ' Until that restart PoolWatch''s uninstaller removes nothing.';", Code());
+        Assert.Contains("else if OldUninstaller or (Refused = 0) then Text := Text + ' Until that restart the uninstaller removes nothing.';", Code());
         // 1.0.0-beta.1's uninstaller held by its messages file, by its program, and by none of them: the lines the script
         // logs about them, and the box's words when its program is set aside.
         Assert.Contains("Log('Set aside ' + Path + ' until the next restart, when Windows puts it back.');", Whole("HoldUntilRestart"));
@@ -6571,15 +6576,15 @@ public sealed class UninstallerTests
         InE2e("[regex]::Escape(\"Set aside $beta1Exe until the next restart, when Windows puts it back\")");
         Assert.Contains("Log('None of ' + Path + ', ' + MsgFile + ' and ' + ExeFile + ' could be set aside until the next restart, ' +", Code());
         InE2e("[regex]::Escape(\"None of $beta1Dat, $beta1Msg and $beta1Exe could be set aside until the next restart\")");
-        Assert.Contains("' Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove PoolWatch " +
+        Assert.Contains("' Until that restart the uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove PoolWatch " +
                         "from its list of apps before then, answer No.'", Code());
-        InE2e("Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if Windows offers to remove PoolWatch from its " +
+        InE2e("Until that restart the uninstaller is not there to start, so it removes nothing: if Windows offers to remove PoolWatch from its " +
                         "list of apps before then, answer No\\.'");
-        InE2e("-match 'Until that restart PoolWatch does not start: no file that starts it is in place\\. Until that restart PoolWatch''s uninstaller removes nothing'");
+        InE2e("-match 'Until that restart the launcher is missing, so the app cannot start\\. Until that restart the uninstaller removes nothing'");
         Assert.Contains("Meanwhile := 'until then ' + UntilRestart(ExpandConstant('{app}'));", Code());
-        Assert.Contains("else Result := 'Windows puts this version of PoolWatch in place the next time it restarts; ' + Meanwhile + '.", Code());
-        InE2e("-match 'Windows puts this version of PoolWatch in place the next time it restarts; until then PoolWatch is not installed: an earlier uninstall removed it'");
-        InE2e("-match 'Windows puts this version of PoolWatch in place the next time it restarts; until then the version you had stays in place\\.'");
+        Assert.Contains("else Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '.", Code());
+        InE2e("-match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the app is no longer installed: an earlier uninstall removed it'");
+        InE2e("-match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the version you had stays in place\\.'");
         // The box of a setup that did not finish names the first MaxShown files in use, each with what has it open, on lines
         // of their own after these words (Inno Setup's log indents each line after the first); the test finds the held
         // file on any of the first ten lines, whichever files sort before it.
@@ -6959,7 +6964,7 @@ public sealed class UninstallerTests
                 Assert-True ((Get-Watched 'upgrade-beta1-failed-held') -ieq $exe) "upgrade-beta1-failed-held: the second process held the new app\PoolWatch.exe ($(Get-Watched 'upgrade-beta1-failed-held'))"
                 Assert-True ($failedLog -match ([regex]::Escape("Another program has $exe open (in use by ") + "[^\r\n]*process $($holder.Id), run by [^\r\n]*so it stays until the next restart, and no old file goes back before then\.")) 'upgrade-beta1-failed-held: the setup named the new file in use and what has it open'
                 Assert-True ($failedLog -match [regex]::Escape("Set aside $beta1Dat until the next restart, when Windows puts it back")) 'upgrade-beta1-failed-held: the setup set 1.0.0-beta.1''s uninstaller record aside until the restart'
-                Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller removes nothing') 'upgrade-beta1-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
+                Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller removes nothing') 'upgrade-beta1-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
                 Assert-True ($failedLog -match ('names every one\):(\r?\n[^\r\n]*){0,10}?\r?\n[^\r\n]{0,40}?- ' + [regex]::Escape('app\PoolWatch.exe (in use by ') + "[^\r\n]*process $($holder.Id), run by ")) 'upgrade-beta1-failed-held: the setup''s words name the file in use and what has it open, on one of the lines of their list'
                 Assert-True ((Test-Path -LiteralPath $exe) -and -not (Test-Path -LiteralPath $launcher) -and -not (Test-Path -LiteralPath $beta1Dat)) 'upgrade-beta1-failed-held: until the restart the install folder has no PoolWatch.exe and no uninstaller record'
                 $work = @(Get-RestartWork)
@@ -7008,7 +7013,7 @@ public sealed class UninstallerTests
                     $back = @((Get-RestartWork) | Where-Object { $_.To -ne '' })
                     if ($step -eq 'upgrade-beta1-msg-aside') {
                         Assert-True ($failedLog -match [regex]::Escape("Set aside $beta1Msg until the next restart, when Windows puts it back")) "${step}: the setup set 1.0.0-beta.1's uninstaller messages aside until the restart"
-                        Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller removes nothing') "${step}: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart"
+                        Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller removes nothing') "${step}: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart"
                         Assert-True ((Test-Path -LiteralPath $beta1Dat) -and -not (Test-Path -LiteralPath $beta1Msg) -and @($back | Where-Object { $_.To -ieq $beta1Msg -and $_.From -like "$beta1Msg.*.old" }).Count -eq 1) "${step}: until the restart unins000.msg is set aside, and Windows puts it back then"
                         Write-Host 'CHECK-RAN: upgrade-beta1-msg-aside-set-aside'
                         # The record's holder lets go. 1.0.0-beta.1's uninstaller, started before the restart as a silent uninstall
@@ -7028,7 +7033,7 @@ public sealed class UninstallerTests
                     }
                     elseif ($step -eq 'upgrade-beta1-exe-aside') {
                         Assert-True ($failedLog -match [regex]::Escape("Set aside $beta1Exe until the next restart, when Windows puts it back")) "${step}: the setup set 1.0.0-beta.1's uninstaller program aside until the restart"
-                        Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if Windows offers to remove PoolWatch from its list of apps before then, answer No\.') "${step}: the setup said PoolWatch does not start and its uninstaller is not there to start until the restart"
+                        Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller is not there to start, so it removes nothing: if Windows offers to remove the app from its list of apps before then, answer No\.') "${step}: the setup said PoolWatch does not start and its uninstaller is not there to start until the restart"
                         Assert-True ((Test-Path -LiteralPath $beta1Dat) -and (Test-Path -LiteralPath $beta1Msg) -and -not (Test-Path -LiteralPath $beta1Exe) -and @($back | Where-Object { $_.To -ieq $beta1Exe -and $_.From -like "$beta1Exe.*.old" }).Count -eq 1) "${step}: until the restart unins000.exe is set aside, and Windows puts it back then"
                         Write-Host 'CHECK-RAN: upgrade-beta1-exe-aside-set-aside'
                         # The record's and the messages file's holders let go: the program the Uninstall entry starts is still
@@ -7043,7 +7048,7 @@ public sealed class UninstallerTests
                     }
                     else {
                         Assert-True ($failedLog -match [regex]::Escape("None of $beta1Dat, $beta1Msg and $beta1Exe could be set aside until the next restart")) "${step}: the setup could set none of the record, the messages and the program aside"
-                        Assert-True ($failedLog -match 'Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not be kept from running until then') "${step}: the setup said not to uninstall before the restart"
+                        Assert-True ($failedLog -match 'Wait for the restart before uninstalling the app: the uninstaller of the version you had could not be kept from running until then') "${step}: the setup said not to uninstall before the restart"
                         Assert-True ((Test-Path -LiteralPath $beta1Dat) -and (Test-Path -LiteralPath $beta1Msg) -and (Test-Path -LiteralPath $beta1Exe) -and @($back | Where-Object { $_.To -like "$app\unins*" }).Count -eq 0) "${step}: the uninstaller's files stay as they are"
                         Write-Host 'CHECK-RAN: upgrade-beta1-uninstaller-held'
                     }
@@ -7073,7 +7078,7 @@ public sealed class UninstallerTests
                 Assert-True ((Get-Watched 'upgrade-failed-held') -ieq $license) "upgrade-failed-held: the second process held the new LICENSE ($(Get-Watched 'upgrade-failed-held'))"
                 Assert-True ($failedLog -match ([regex]::Escape("Another program has $license open (in use by ") + "[^\r\n]*process $($holder.Id), run by [^\r\n]*so it stays until the next restart, and no old file goes back before then\.")) 'upgrade-failed-held: the setup named the new file in use and what has it open'
                 Assert-True ((Test-Path -LiteralPath $license) -and -not (Test-Path -LiteralPath $launcher) -and -not (Test-Path -LiteralPath $exe)) 'upgrade-failed-held: until the restart the install folder has no launcher and no PoolWatch itself'
-                Assert-True ($failedLog -match 'Until that restart PoolWatch does not start: no file that starts it is in place\. Until that restart PoolWatch''s uninstaller removes nothing') 'upgrade-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
+                Assert-True ($failedLog -match 'Until that restart the launcher is missing, so the app cannot start\. Until that restart the uninstaller removes nothing') 'upgrade-failed-held: the setup said PoolWatch does not start and its uninstaller removes nothing until the restart'
                 $back = @((Get-RestartWork) | Where-Object { $_.To -ne '' })
                 Assert-True ($back.Count -ge 3 -and $back[-1].To -ieq $launcher -and @($back | Where-Object { $_.To -ieq $license -and $_.From -like "$license.*.old" }).Count -eq 1) "upgrade-failed-held: Windows puts every old file back at the next restart, LICENSE over the new one, the launcher last ($(@($back | ForEach-Object { $_.To }) -join ', '))"
                 # This version's uninstaller, started before that restart as a silent uninstall would start it: the install folder
@@ -7084,7 +7089,7 @@ public sealed class UninstallerTests
                 while ((Get-CimInstance Win32_Process -Filter "Name LIKE '[_]unins%'") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
                 $filesAfter = Get-ProgramFiles
                 $changed = @($filesHeld.Keys | Where-Object { $filesAfter[$_] -ne $filesHeld[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesHeld.ContainsKey($_) })
-                Assert-True ($changed.Count -eq 0 -and (Get-UninstallLog 'uninstall-failed-held-before-restart') -match 'finishes when Windows next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed nothing') "upgrade-failed-held: this version's uninstaller, started before the restart, removed nothing and said to restart Windows first (exit $($p.ExitCode); $($changed -join ', '))"
+                Assert-True ($changed.Count -eq 0 -and (Get-UninstallLog 'uninstall-failed-held-before-restart') -match 'finishes when Windows next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed nothing') "upgrade-failed-held: this version's uninstaller, started before the restart, removed nothing and said to restart Windows first (exit $($p.ExitCode); $($changed -join ', '))"
                 Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion' -and (Get-StartMode $service) -eq 'Disabled') "upgrade-failed-held: after that uninstall the Start menu entry, the Uninstall entry and the change to $service are as they were"
             } finally { Stop-Held $holder }
             Write-Host 'CHECK-RAN: upgrade-failed-held-before-restart'
@@ -7135,7 +7140,7 @@ public sealed class UninstallerTests
                 Assert-True ($asideLog -match [regex]::Escape("Put back $original under a second name of the same file: $watched is in use")) "upgrade-aside-held: the setup put $original back under a second name of the same file"
                 Assert-True ($asideLog -match ([regex]::Escape("In use, so it cannot be replaced or removed now: $watched (in use by ") + "[^\r\n]*process $($holder.Id), run by ")) 'upgrade-aside-held: the setup named the file in use and the process that has it open'
                 Assert-True ((Test-Path -LiteralPath $original) -and (Test-Path -LiteralPath $launcher) -and (Test-Path -LiteralPath $exe)) "upgrade-aside-held: until the restart the version that was there is in place, $original among its files"
-                Assert-True ($asideLog -match 'Windows puts this version of PoolWatch in place the next time it restarts; until then the version you had stays in place\.') 'upgrade-aside-held: the setup said the version that was there stays in place until the restart'
+                Assert-True ($asideLog -match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the version you had stays in place\.') 'upgrade-aside-held: the setup said the version that was there stays in place until the restart'
             } finally { Stop-Held $holder }
             Write-Host 'CHECK-RAN: upgrade-aside-held-before-restart'
             $filesAfter = Get-ProgramFiles
@@ -7494,7 +7499,7 @@ public sealed class UninstallerTests
         Assert.Contains("it then leaves no file that starts PoolWatch at the launcher's names after the restart, unless Windows refuses that too,", security);
         Assert.DoesNotContain("when the setup can set neither aside", security);
         // What it says of the held program is what the setup's box says.
-        Assert.Contains("'Windows offers to remove PoolWatch from its list of apps before then, answer No.'", CodeSection());
+        Assert.Contains("'Windows offers to remove the app from its list of apps before then, answer No.'", CodeSection());
         string code = OneLine(CodeSection());
         Assert.Contains("and deleted what an earlier setup left in its own folder for a restart that has happened since, WhenToReplace: nothing a step " +
                         "puts back; it closes no program, CloseApplications being off)", code);
