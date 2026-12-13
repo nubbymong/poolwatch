@@ -2545,7 +2545,9 @@ copy made at `ssInstall`; so are the uninstaller's program and messages, which I
 can still fail (`SaveUninstallerBefore`), and the Apps and Features entry, which Inno Setup deletes and writes anew after
 the files and its rollback then deletes, or, when it fails part way through writing it, leaves part written
 (`SaveEntryBefore`, `PutEntryBack`, which writes the old one back whenever it is not as it was, and deletes what was
-written of one where there was none before). Every file this
+written of one where there was none before). Setup also saves the notification registration's `DisplayName` and
+`IconUri` separately in memory. On failure it restores a saved string when the current value is missing or a different
+string. It removes an initially absent value only when the registry holds the string this setup writes. Every file this
 version has that is still there after the rollback is a new one it could not delete (another program opened it, or
 runs it), whether or not an old file was in its place, and is taken back first: renamed out of the way and deleted
 (`TakeBack`). Windows renames or deletes no file that another program has open without `FILE_SHARE_DELETE`

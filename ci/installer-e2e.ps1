@@ -721,10 +721,12 @@ Register-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' -Action (New-Schedule
 # made is gone.
 $beta1Files = Get-ProgramFiles
 $beta1Dat = Join-Path $app 'unins000.dat'
+$beta1NoticeBefore = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
 $holder = Start-Watcher 'upgrade-beta1-failed-held' 'LICENSE.*.old' $exe 'Read'
 try {
     $code = Invoke-SetupThatFails 'upgrade-beta1-failed-held'
     $failedLog = Get-UninstallLog 'upgrade-beta1-failed-held'
+    $beta1NoticeAfter = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
     Assert-True ($code -ne 0 -and $code -ne 3010) "upgrade-beta1-failed-held: the upgrade fails (exit $code)"
     Assert-True ((Get-Watched 'upgrade-beta1-failed-held') -ieq $exe) "upgrade-beta1-failed-held: the second process held the new app\PoolWatch.exe ($(Get-Watched 'upgrade-beta1-failed-held'))"
     Assert-True ($failedLog -match ([regex]::Escape("Another program has $exe open (in use by ") + "[^\r\n]*process $($holder.Id), run by [^\r\n]*so it stays until the next restart, and no old file goes back before then\.")) 'upgrade-beta1-failed-held: the setup named the new file in use and what has it open'
@@ -747,6 +749,8 @@ try {
     $changed = @($filesHeld.Keys | Where-Object { $filesAfter[$_] -ne $filesHeld[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesHeld.ContainsKey($_) })
     Assert-True ($exited -and $p.ExitCode -eq 1 -and -not (Test-Path -LiteralPath "$Out\uninstall-beta1-before-restart.log") -and $changed.Count -eq 0) "upgrade-beta1-failed-held: 1.0.0-beta.1's uninstaller, started before the restart, stopped at its start and removed nothing (exited: $exited, exit $(if ($p.HasExited) { $p.ExitCode } else { 'none' }); $($changed -join ', '))"
     Assert-True ((Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch' -and $null -ne (Get-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' -ErrorAction SilentlyContinue)) 'upgrade-beta1-failed-held: the Uninstall entry and the logon task are still there'
+    Assert-True ($null -eq $beta1NoticeBefore.DisplayName -and $null -eq $beta1NoticeBefore.IconUri -and
+        $null -eq $beta1NoticeAfter.DisplayName -and $null -eq $beta1NoticeAfter.IconUri) "upgrade-beta1-failed-held: rollback left no new notification name or icon URI"
 } finally { Stop-Held $holder }
 Write-Host 'CHECK-RAN: upgrade-beta1-failed-held-before-restart'
 $notDone = @(Complete-RestartWork)
@@ -1389,8 +1393,9 @@ foreach ($fixture in $stableInstallers) {
     $rolledBackLauncherHash = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-FileHash -LiteralPath $launcher).Hash }
     Assert-True ($rolledBackAppHash -eq $oldAppHash -and $rolledBackLauncherHash -eq $oldLauncherHash -and (Test-OnlyPoolWatchStartEntry)) "$step rollback left the stable program and one usable Start entry"
     $rolledBackNoticeId = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
-    Assert-True ($rolledBackNoticeId.DisplayName -eq $stableNoticeId.DisplayName -and $rolledBackNoticeId.IconUri -eq $stableNoticeId.IconUri -and
-        (Test-Path -LiteralPath $noticeIcon -PathType Leaf)) "$step rollback preserved the stable notification name and icon"
+    Assert-True ($rolledBackNoticeId.DisplayName -eq $stableNoticeId.DisplayName) "$step rollback preserved the stable notification name (expected '$($stableNoticeId.DisplayName)', got '$($rolledBackNoticeId.DisplayName)')"
+    Assert-True ($rolledBackNoticeId.IconUri -eq $stableNoticeId.IconUri) "$step rollback preserved the stable notification icon URI (expected '$($stableNoticeId.IconUri)', got '$($rolledBackNoticeId.IconUri)')"
+    Assert-True (Test-Path -LiteralPath $noticeIcon -PathType Leaf) "$step rollback left the stable notification PNG in place ($noticeIcon)"
     Write-Host 'CHECK-RAN: stable-upgrade-rollback'
 
     # With the stable app locked, the upgrade and its retry both defer file moves to the restart.

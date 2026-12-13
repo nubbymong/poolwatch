@@ -2429,6 +2429,7 @@ public sealed class UninstallerTests
                 DropNewFolders(App, Later);
               PutUninstallerBack;
               PutEntryBack;
+              PutNoticeBack;
               Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
               if (LinkBefore <> '') and not FileExists(Link) then
                 if FileCopy(LinkBefore, Link, True) then
@@ -2878,6 +2879,7 @@ public sealed class UninstallerTests
                 OldUninstaller := LauncherPath(App) = '';
                 SaveLinkBefore;
                 SaveEntryBefore;
+                SaveNoticeBefore;
                 SetAllAside(App);
                 SaveUninstallerBefore(App);
               end
@@ -3430,6 +3432,72 @@ public sealed class UninstallerTests
                 Log('Could not put back every value of the Apps and Features entry, ' + UninstallEntryKey + '.');
             end;
             """), Whole("PutEntryBack"));
+        Assert.Equal(OneLine("""
+            function RegGetValueW(Key: THandle; SubKey, Name: String; Flags: DWORD;
+              var ValueType: DWORD; Data: THandle; var Size: DWORD): Longint;
+              external 'RegGetValueW@advapi32.dll stdcall';
+            """), Whole("RegGetValueW"));
+        Assert.Equal(OneLine("""
+            function ReadNoticeValue(const Name: String; var Text: String): Integer;
+            var
+              Code: Longint;
+              ValueType, Size: DWORD;
+            begin
+              Text := '';
+              Size := 0;
+              Code := RegGetValueW(NativeHklm, NoticeIdKey, Name, NoticeReadFlags, ValueType, 0, Size);
+              if (Code = ErrorFileNotFound) or (Code = ErrorPathNotFound) then
+                Result := NoticeAbsent
+              else if (Code = 0) and (ValueType = NoticeStringType) and RegQueryStringValue(HKLM64, NoticeIdKey, Name, Text) then
+                Result := NoticePresent
+              else
+                Result := NoticeUnreadable;
+            end;
+            """), Whole("ReadNoticeValue"));
+        Assert.Equal(OneLine("""
+            procedure SaveNoticeBefore;
+            begin
+              NoticeNameState := ReadNoticeValue('DisplayName', NoticeNameBefore);
+              if NoticeNameState = NoticeUnreadable then
+                Log('Could not save the notification DisplayName before setup.');
+              NoticeIconState := ReadNoticeValue('IconUri', NoticeIconBefore);
+              if NoticeIconState = NoticeUnreadable then
+                Log('Could not save the notification IconUri before setup.');
+            end;
+            """), Whole("SaveNoticeBefore"));
+        Assert.Equal(OneLine("""
+            procedure PutNoticeValueBack(const Name: String; State: Integer; const Saved, Written: String);
+            var
+              Current: String;
+              CurrentState: Integer;
+            begin
+              if State = NoticeUnreadable then
+                Exit;
+              CurrentState := ReadNoticeValue(Name, Current);
+              if CurrentState = NoticeUnreadable then
+              begin
+                Log('Could not read the notification ' + Name + ' after setup failed.');
+                Exit;
+              end;
+              if State = NoticePresent then
+              begin
+                if (CurrentState = NoticePresent) and (Current = Saved) then
+                  Exit;
+                if not RegWriteStringValue(HKLM64, NoticeIdKey, Name, Saved) then
+                  Log('Could not restore the notification ' + Name + ' after setup failed.');
+              end
+              else if (State = NoticeAbsent) and (CurrentState = NoticePresent) and (Current = Written) then
+                if not RegDeleteValue(HKLM64, NoticeIdKey, Name) then
+                  Log('Could not remove the notification ' + Name + ' after setup failed.');
+            end;
+            """), Whole("PutNoticeValueBack"));
+        Assert.Equal(OneLine("""
+            procedure PutNoticeBack;
+            begin
+              PutNoticeValueBack('DisplayName', NoticeNameState, NoticeNameBefore, 'AI Dev Companion');
+              PutNoticeValueBack('IconUri', NoticeIconState, NoticeIconBefore, ExpandConstant('{app}\poolwatch.png'));
+            end;
+            """), Whole("PutNoticeBack"));
         Assert.Equal(OneLine("""
             procedure SaveUninstallerBefore(const App: String);
             var
@@ -4300,7 +4368,7 @@ public sealed class UninstallerTests
         Assert.Contains("N := GetArrayLength(Found); SetArrayLength(Found, N + 1); if (Find.Attributes and AttrFolder) <> 0 then Found[N] := '\\' + Name else Found[N] := Name;", aside);
         Assert.EndsWith("I := I + 1; end; end;", aside);
         string step = Whole("CurStepChanged");
-        Assert.Contains("if CurStep = ssInstall then begin InstallBegun := True; OldUninstaller := LauncherPath(App) = ''; SaveLinkBefore; SaveEntryBefore; SetAllAside(App); SaveUninstallerBefore(App); end", step);
+        Assert.Contains("if CurStep = ssInstall then begin InstallBegun := True; OldUninstaller := LauncherPath(App) = ''; SaveLinkBefore; SaveEntryBefore; SaveNoticeBefore; SetAllAside(App); SaveUninstallerBefore(App); end", step);
         // The old files go only once every new one is in place (ssPostInstall): each whose new file is there is deleted.
         Assert.Contains("else if CurStep = ssPostInstall then begin InstallDone := True; if FinishAtRestart then", step);
         Assert.Contains("else begin DropAside; RemoveOldLayout(App, False);", step);
@@ -4339,7 +4407,7 @@ public sealed class UninstallerTests
         Assert.StartsWith("procedure DeinitializeSetup; var I: Integer; Later, Held: Boolean; App, Link, Text: String; begin if InstallDone or not InstallBegun then Exit; " +
                           "App := ExpandConstant('{app}'); Later := False; " +
                           "if not FinishAtRestart then for I := 0 to GetArrayLength(Shipped) - 1 do if not TakeBack(Shipped[I]) then Later := True; " +
-                          "PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); PutUninstallerBack; PutEntryBack;", deinit);
+                          "PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); PutUninstallerBack; PutEntryBack; PutNoticeBack;", deinit);
         Assert.Contains("if (LinkBefore <> '') and not FileExists(Link) then if FileCopy(LinkBefore, Link, True) then", deinit);
         string back = Whole("PutBack");
         Assert.Contains("Result := True; if FileExists(Target) or not FileExists(Aside) then Exit; if RenameFile(Aside, Target) then begin " +
@@ -4686,8 +4754,33 @@ public sealed class UninstallerTests
         Assert.Contains("Path := App + '\\' + UninstallerBefore[I]; Saved := ExpandConstant('{tmp}\\uninstaller-before\\') + UninstallerBefore[I];", back);
         Assert.Contains("Saved := ExpandConstant('{tmp}\\uninstaller-before\\') + Find.Name;", saveUninstaller);
         // Copied after SetAllAside, which may send the setup to the restart and so its uninstaller to a folder of its own.
-        Assert.Contains("SaveLinkBefore; SaveEntryBefore; SetAllAside(App); SaveUninstallerBefore(App);", Whole("CurStepChanged"));
-        Assert.Contains("PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); PutUninstallerBack; PutEntryBack;", Whole("DeinitializeSetup"));
+        Assert.Contains("SaveLinkBefore; SaveEntryBefore; SaveNoticeBefore; SetAllAside(App); SaveUninstallerBefore(App);", Whole("CurStepChanged"));
+        Assert.Contains("PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); PutUninstallerBack; PutEntryBack; PutNoticeBack;", Whole("DeinitializeSetup"));
+    }
+
+    [Fact]
+    public void FailedSetupRestoresOnlyTheTwoNotificationValues()
+    {
+        Assert.Equal(@"Software\Classes\AppUserModelId\PoolWatch.Monitor", Constant("NoticeIdKey"));
+        Assert.Contains("NativeHklm = $80000002; NoticeReadFlags = $10010002;", Code());
+        Assert.Equal(1, Number("NoticeStringType"));
+        Assert.Equal(2, Number("ErrorFileNotFound"));
+        Assert.Equal(3, Number("ErrorPathNotFound"));
+        Assert.Equal(0, Number("NoticeUnreadable"));
+        Assert.Equal(1, Number("NoticeAbsent"));
+        Assert.Equal(2, Number("NoticePresent"));
+        Assert.Contains("NoticeNameState, NoticeIconState: Integer; NoticeNameBefore, NoticeIconBefore: String;", Code());
+        var registry = Section("Registry");
+        Assert.Contains(@"Root: HKLM; Subkey: """ + Constant("NoticeIdKey") + @"""; ValueType: string; ValueName: ""DisplayName""; ValueData: ""AI Dev Companion"";", registry);
+        Assert.Contains(@"Root: HKLM; Subkey: """ + Constant("NoticeIdKey") + @"""; ValueType: string; ValueName: ""IconUri""; ValueData: ""{app}\poolwatch.png"";", registry);
+
+        // The two calls occur only once each, before files or entries are written and inside the existing rollback guard.
+        Assert.Single(Regex.Matches(Code(), @"(?<!procedure )\bSaveNoticeBefore;"));
+        Assert.Single(Regex.Matches(Code(), @"(?<!procedure )\bPutNoticeBack;"));
+        Assert.Contains("SaveEntryBefore; SaveNoticeBefore; SetAllAside(App);", Whole("CurStepChanged"));
+        string rollback = Whole("DeinitializeSetup");
+        Assert.Contains("begin if InstallDone or not InstallBegun then Exit;", rollback);
+        Assert.Contains("PutUninstallerBack; PutEntryBack; PutNoticeBack; Link :=", rollback);
     }
 
     [Fact]
@@ -6956,10 +7049,12 @@ public sealed class UninstallerTests
         Step("""
             $beta1Files = Get-ProgramFiles
             $beta1Dat = Join-Path $app 'unins000.dat'
+            $beta1NoticeBefore = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
             $holder = Start-Watcher 'upgrade-beta1-failed-held' 'LICENSE.*.old' $exe 'Read'
             try {
                 $code = Invoke-SetupThatFails 'upgrade-beta1-failed-held'
                 $failedLog = Get-UninstallLog 'upgrade-beta1-failed-held'
+                $beta1NoticeAfter = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
                 Assert-True ($code -ne 0 -and $code -ne 3010) "upgrade-beta1-failed-held: the upgrade fails (exit $code)"
                 Assert-True ((Get-Watched 'upgrade-beta1-failed-held') -ieq $exe) "upgrade-beta1-failed-held: the second process held the new app\PoolWatch.exe ($(Get-Watched 'upgrade-beta1-failed-held'))"
                 Assert-True ($failedLog -match ([regex]::Escape("Another program has $exe open (in use by ") + "[^\r\n]*process $($holder.Id), run by [^\r\n]*so it stays until the next restart, and no old file goes back before then\.")) 'upgrade-beta1-failed-held: the setup named the new file in use and what has it open'
@@ -6982,6 +7077,8 @@ public sealed class UninstallerTests
                 $changed = @($filesHeld.Keys | Where-Object { $filesAfter[$_] -ne $filesHeld[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesHeld.ContainsKey($_) })
                 Assert-True ($exited -and $p.ExitCode -eq 1 -and -not (Test-Path -LiteralPath "$Out\uninstall-beta1-before-restart.log") -and $changed.Count -eq 0) "upgrade-beta1-failed-held: 1.0.0-beta.1's uninstaller, started before the restart, stopped at its start and removed nothing (exited: $exited, exit $(if ($p.HasExited) { $p.ExitCode } else { 'none' }); $($changed -join ', '))"
                 Assert-True ((Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch' -and $null -ne (Get-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' -ErrorAction SilentlyContinue)) 'upgrade-beta1-failed-held: the Uninstall entry and the logon task are still there'
+                Assert-True ($null -eq $beta1NoticeBefore.DisplayName -and $null -eq $beta1NoticeBefore.IconUri -and
+                    $null -eq $beta1NoticeAfter.DisplayName -and $null -eq $beta1NoticeAfter.IconUri) "upgrade-beta1-failed-held: rollback left no new notification name or icon URI"
             } finally { Stop-Held $holder }
             Write-Host 'CHECK-RAN: upgrade-beta1-failed-held-before-restart'
             $notDone = @(Complete-RestartWork)

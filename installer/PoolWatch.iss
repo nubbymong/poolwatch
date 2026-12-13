@@ -296,6 +296,18 @@ const
   { PoolWatch's Apps and Features entry, under HKLM (in its 64-bit view, as the setup runs in 64-bit mode): where Inno
     Setup writes it, from AppId. }
   UninstallEntryKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0FAA15F3-94EF-4192-B6DF-5CECFACD2E1C}_is1';
+  { The two notification values written by [Registry], in the 64-bit HKLM view. RegGetValueW uses the native HKLM
+    handle and flags RRF_SUBKEY_WOW6464KEY, RRF_RT_REG_SZ and RRF_NOEXPAND to distinguish a missing value from a
+    failed read and to accept only literal strings. }
+  NoticeIdKey = 'Software\Classes\AppUserModelId\PoolWatch.Monitor';
+  NativeHklm = $80000002;
+  NoticeReadFlags = $10010002;
+  NoticeStringType = 1;
+  ErrorFileNotFound = 2;
+  ErrorPathNotFound = 3;
+  NoticeUnreadable = 0;
+  NoticeAbsent = 1;
+  NoticePresent = 2;
   { The attributes of a found file (TFindRec) that this script reads: a folder, and a link (a reparse point), which it
     never follows. }
   AttrFolder = $10;
@@ -431,6 +443,9 @@ var
   EntryIsNumber: array of Boolean;
   EntrySaved, EntryNew: Boolean;
   EntryCount: Integer;
+  { The two notification values seen before [Registry] runs, kept independently in memory for a failed setup. }
+  NoticeNameState, NoticeIconState: Integer;
+  NoticeNameBefore, NoticeIconBefore: String;
   UninstallerBefore: TArrayOfString;
   { The files a setup that finishes at the next restart left in folders its files move into then (KeepFolder), for
     Windows to delete after the moves. }
@@ -528,6 +543,9 @@ function TerminateProcess(Process: THandle; Code: DWORD): BOOL;
   external 'TerminateProcess@kernel32.dll stdcall';
 function CloseHandle(Opened: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+function RegGetValueW(Key: THandle; SubKey, Name: String; Flags: DWORD;
+  var ValueType: DWORD; Data: THandle; var Size: DWORD): Longint;
+  external 'RegGetValueW@advapi32.dll stdcall';
 { For StopBeforeLauncher: the exit signal of a PoolWatch installed before the launcher, set by the setup itself. }
 function OpenEvent(DesiredAccess: DWORD; InheritHandle: BOOL; Name: String): THandle;
   external 'OpenEventW@kernel32.dll stdcall';
@@ -1866,6 +1884,66 @@ begin
     Log('Could not put back every value of the Apps and Features entry, ' + UninstallEntryKey + '.');
 end;
 
+{ Read one literal string. The native probe distinguishes missing keys or values from access and type errors. }
+function ReadNoticeValue(const Name: String; var Text: String): Integer;
+var
+  Code: Longint;
+  ValueType, Size: DWORD;
+begin
+  Text := '';
+  Size := 0;
+  Code := RegGetValueW(NativeHklm, NoticeIdKey, Name, NoticeReadFlags, ValueType, 0, Size);
+  if (Code = ErrorFileNotFound) or (Code = ErrorPathNotFound) then
+    Result := NoticeAbsent
+  else if (Code = 0) and (ValueType = NoticeStringType) and RegQueryStringValue(HKLM64, NoticeIdKey, Name, Text) then
+    Result := NoticePresent
+  else
+    Result := NoticeUnreadable;
+end;
+
+procedure SaveNoticeBefore;
+begin
+  NoticeNameState := ReadNoticeValue('DisplayName', NoticeNameBefore);
+  if NoticeNameState = NoticeUnreadable then
+    Log('Could not save the notification DisplayName before setup.');
+  NoticeIconState := ReadNoticeValue('IconUri', NoticeIconBefore);
+  if NoticeIconState = NoticeUnreadable then
+    Log('Could not save the notification IconUri before setup.');
+end;
+
+{ Restore a saved string after Inno Setup's rollback. A value that was absent can be removed only if it is the string
+  this setup writes. Leave a value whose earlier state was unreadable alone. }
+procedure PutNoticeValueBack(const Name: String; State: Integer; const Saved, Written: String);
+var
+  Current: String;
+  CurrentState: Integer;
+begin
+  if State = NoticeUnreadable then
+    Exit;
+  CurrentState := ReadNoticeValue(Name, Current);
+  if CurrentState = NoticeUnreadable then
+  begin
+    Log('Could not read the notification ' + Name + ' after setup failed.');
+    Exit;
+  end;
+  if State = NoticePresent then
+  begin
+    if (CurrentState = NoticePresent) and (Current = Saved) then
+      Exit;
+    if not RegWriteStringValue(HKLM64, NoticeIdKey, Name, Saved) then
+      Log('Could not restore the notification ' + Name + ' after setup failed.');
+  end
+  else if (State = NoticeAbsent) and (CurrentState = NoticePresent) and (Current = Written) then
+    if not RegDeleteValue(HKLM64, NoticeIdKey, Name) then
+      Log('Could not remove the notification ' + Name + ' after setup failed.');
+end;
+
+procedure PutNoticeBack;
+begin
+  PutNoticeValueBack('DisplayName', NoticeNameState, NoticeNameBefore, 'AI Dev Companion');
+  PutNoticeValueBack('IconUri', NoticeIconState, NoticeIconBefore, ExpandConstant('{app}\poolwatch.png'));
+end;
+
 { At ssInstall, when this run writes its uninstaller in the install folder App itself (UninstallDir): Inno Setup
   replaces the uninstaller's program there (unins???.exe), and its messages (unins???.msg), before it writes the Apps
   and Features entry, a step that can still fail, and its rollback leaves what it replaced. So each of those files there
@@ -2217,8 +2295,8 @@ end;
   new file to delete at the restart either and it stays at its own name (LeftNew), the launcher's names stay set aside
   after the restart too, and when it is at one of the launcher's names (LauncherLeftNew), every old file does. The
   folders only new files were in go (DropNewFolders). The uninstaller's program it replaced (PutUninstallerBack), the
-  Apps and Features entry (PutEntryBack) and the Start menu entry, which the rollback deletes (LinkBefore), are put back
-  as they were. When an old file goes back only at the restart, or stays set aside (OldAtRestart), an uninstaller made
+  Apps and Features entry (PutEntryBack), notification values (PutNoticeBack) and Start menu entry (LinkBefore) are put
+  back as they were. When an old file goes back only at the restart, or stays set aside (OldAtRestart), an uninstaller made
   before the launcher is held until then when it can be (HoldOldUninstaller; this version's uninstaller starts no
   cleanup until then of itself, unless Windows refused some of this work: RunCleanup), and the log, and a box when
   someone is at the setup, say so: what starts PoolWatch until then, read from the folder (UntilRestart), what Windows
@@ -2249,6 +2327,7 @@ begin
     DropNewFolders(App, Later);
   PutUninstallerBack;
   PutEntryBack;
+  PutNoticeBack;
   Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
   if (LinkBefore <> '') and not FileExists(Link) then
     if FileCopy(LinkBefore, Link, True) then
@@ -3103,9 +3182,9 @@ end;
 
 { At ssInstall: that the setup got there is noted first (InstallBegun, for DeinitializeSetup), then whether the install
   folder has a launcher of its program's version (OldUninstaller), and the Start menu entry and the Apps and Features
-  entry are copied (SaveLinkBefore, SaveEntryBefore); when the setup replaces the files now, every old file is set
-  aside (SetAllAside); then, once it is known where this run writes its uninstaller, the one it replaces in the install
-  folder is copied (SaveUninstallerBefore). At ssPostInstall, once the files are in place: a setup that finishes at the
+  entry and notification values are saved (SaveLinkBefore, SaveEntryBefore, SaveNoticeBefore). When the setup replaces
+  the files now, every old file is set aside (SetAllAside). Once it is known where this run writes its uninstaller,
+  the one it replaces in the install folder is copied (SaveUninstallerBefore). At ssPostInstall, once the files are in place: a setup that finishes at the
   next restart first gives Windows its files to move then (SwapAtRestart), and the earlier layout's files to delete
   after that (RemoveOldLayout, which also deletes one set aside to go back then), unless Windows could not be given
   them all (the restart then puts in place only a file another program keeps from being taken back whose move could not
@@ -3125,6 +3204,7 @@ begin
     OldUninstaller := LauncherPath(App) = '';
     SaveLinkBefore;
     SaveEntryBefore;
+    SaveNoticeBefore;
     SetAllAside(App);
     SaveUninstallerBefore(App);
   end
