@@ -436,6 +436,50 @@ public sealed class CommandLineTests
 
     private static readonly string[] Helper = ["--token-leak-test", "64", @"C:\ProgramData\PoolWatch\cache\token-test-1.json"];
 
+
+    public static TheoryData<string, string[], bool, bool> WindowsFloorModes => new()
+    {
+        { "desktop", [], false, false },
+        { "framework-dependent ZIP", ["--out", "portable-fd"], false, false },
+        { "self-contained ZIP", ["--out", "portable-sc"], false, false },
+        { "tray", ["--tray"], false, false },
+        { "token helper", Helper, false, false },
+        { "console", ["--headless"], true, false },
+        { "stop", ["--stop-running"], true, true },
+        { "cleanup", ["--uninstall-cleanup"], true, true },
+        { "changes dump", ["--changes-dump", "changes.json"], true, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(WindowsFloorModes))]
+    public void WindowsFloorPreservesRecovery(string mode, string[] args, bool consoleMode, bool recovery)
+    {
+        var opt = CommandLineOptions.Parse(args);
+        Assert.Empty(opt.Errors);
+        // The existing draft has no callable floor check. Look up the check here so it can fail on that draft.
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var floor = typeof(Program).GetMethod("MeetsWindowsFloor", flags, [typeof(Version), typeof(CommandLineOptions)]);
+        Assert.NotNull(floor);
+        var meetsWindowsFloor = floor.CreateDelegate<Func<Version, CommandLineOptions, bool>>();
+        Assert.Equal(recovery, meetsWindowsFloor(new Version(10, 0, 21999), opt));
+        Assert.True(meetsWindowsFloor(new Version(10, 0, 22000), opt), mode);
+        Assert.True(meetsWindowsFloor(new Version(10, 0, 26100), opt), mode);
+
+        if (recovery) return;
+        var refusal = typeof(Program).GetMethod("RefuseUnsupportedWindows", flags, [typeof(CommandLineOptions), typeof(Program.Telling)]);
+        Assert.NotNull(refusal);
+        var said = new Said();
+        var refuseUnsupportedWindows = refusal.CreateDelegate<Func<CommandLineOptions, Program.Telling, int>>();
+        Assert.Equal(ExitCodes.Failed, refuseUnsupportedWindows(opt, said.Telling(Program.ShowsBoxes(opt, consoleMode))));
+        Assert.Equal(["AI Dev Companion requires Windows 11 or later."], said.Console);
+        Assert.Empty(said.Log); // The unsupported startup has no installed data or log to prepare.
+        if (consoleMode || opt.Tray || opt.TokenLeakTest is not null)
+            Assert.Empty(said.Boxes);
+        else
+            Assert.Equal([("AI Dev Companion requires Windows 11 or later.", "AI Dev Companion", MessageBoxIcon.Information)], said.Boxes);
+    }
+
+
     [Fact]
     public void AStartThatCannotGoOnSaysWhyInTheLogOnTheConsoleAndInTheTrayAppsBox()
     {
@@ -497,6 +541,12 @@ public sealed class CommandLineTests
             if (File.Exists(Path.Combine(dir.FullName, "PoolWatch.slnx")))
                 program = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Path.Combine(dir.FullName, "src", "PoolWatch", "Program.cs")), @"\s+", " ");
         Assert.Contains("var tell = TellingFor(opt, consoleMode); try {", program);
+
+        int launch = program.IndexOf("Engine.LaunchGate.Check(args,", StringComparison.Ordinal);
+        int floor = program.IndexOf("if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);", StringComparison.Ordinal);
+        int paths = program.IndexOf("opt.ResolvePaths(", StringComparison.Ordinal);
+        int installation = program.IndexOf("Engine.InstallGuard.RefuseElevatedFromUserWritable", StringComparison.Ordinal);
+        Assert.True(launch >= 0 && launch < floor && floor < paths && paths < installation);
         Assert.Contains("message => TellNotStarted(tell, message)); }", program);
         Assert.Contains("catch (Exception ex) { return Failed(tell, ex); } }", program);
         Assert.Contains("Console.Error.WriteLine(ex.Shown); tell.Box?.Invoke(ex.Shown, \"PoolWatch: data folder cannot be used\", MessageBoxIcon.Warning); " +
