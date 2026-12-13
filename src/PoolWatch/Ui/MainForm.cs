@@ -666,11 +666,11 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>
-    /// The window hid: what only it shows and its first refresh after it shows again works out anew is dropped, and
-    /// PoolWatch's own memory is given back at the next sample. That is, on every page: the tag rankings, the Pool causes
-    /// rows and their report texts; the graph's points and clears, which both views draw, and its RAM columns, which only
-    /// the Advanced view draws (with Show RAM on), read again by that refresh, which reads the graph and the header even
-    /// without a new sample; and the Tasks and startup apps rows with
+    /// The window hid. It drops the data it can work out again, and PoolWatch's own memory is given back at the next
+    /// sample. This includes the tag rankings, the Pool causes rows and their report texts, and the graph's points,
+    /// clears and RAM columns (with Show RAM on in the Advanced view). The first refresh with the graph visible reads
+    /// its data again, even without a new sample. The first refresh after showing the window also reads the header.
+    /// The window drops the Tasks and startup apps rows with
     /// what each costs, the list's own rows and the detail panel's text, all worked out again from the tasks and startup
     /// apps as read when that tab next shows (a read that ends while the window is hidden works out none). What a refresh
     /// does not rebuild stays: the Services list (read again only after a change, Refresh or a change of PoolWatch's record,

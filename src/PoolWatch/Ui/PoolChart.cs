@@ -424,8 +424,8 @@ internal sealed class PoolChart : Control
     internal (int Clears, int Ram, int Targets) Held => (_clears.Count, _ram.Count, _markHits.Count + _ramHits.Count);
 
     /// <summary>
-    /// The window hid: the pool's points, the clears, the RAM columns and the pointing targets placed from them are
-    /// dropped. The window's first refresh after it shows again sets them anew (MainForm.ReleaseWhileHidden).
+    /// When the window or graph hides, the pool's points, clears, RAM columns and their pointing targets are dropped.
+    /// The first refresh with the graph visible restores its data, even without a new sample.
     /// </summary>
     public void Release()
     {
