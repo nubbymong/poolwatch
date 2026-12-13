@@ -90,11 +90,11 @@ public static class ChangeWords
     // ---------------------------------------------------------------- the Active changes window
 
     public const string WindowTitle = "Active changes";
-    public const string Lead = "What PoolWatch has changed on this PC and is still in effect.";
+    public const string Lead = "Changes made by the app that are still in effect.";
     public const string FeaturesHeading = "Features you turned on";
-    public const string TurnedOffHeading = "Turned off by PoolWatch";
-    public const string OtherHeading = "Other changes PoolWatch made";
-    public const string NothingActive = "PoolWatch has not changed anything on this PC that is still in effect.";
+    public const string TurnedOffHeading = "Turned off by the app";
+    public const string OtherHeading = "Other changes made by the app";
+    public const string NothingActive = "There are no recorded changes still in effect.";
     public const string PutAllBack = "Put all back";
     /// <summary>A row's button: a feature is turned off, the shortcut removed, anything else put back.</summary>
     public const string TurnOff = "Turn off", Remove = "Remove", PutBack = "Put back";
@@ -145,28 +145,28 @@ public static class ChangeWords
         return $"{(done ? past : "Not " + past.ToLowerInvariant())} in Active changes: {name}. {message}";
     }
 
-    public const string LogonTaskTitle = "Start PoolWatch when you sign in";
+    public const string LogonTaskTitle = "Start AI Dev Companion when you sign in";
     /// <summary>
     /// Not the approved design's "set up by the installer": the installer never makes this task, PoolWatch does when you
     /// say yes (the setup guide, Settings), so the row says what it does instead.
     /// </summary>
-    public const string LogonTaskDetail = "PoolWatch starts in the tray each time you sign in";
+    public const string LogonTaskDetail = "The app starts in the tray each time you sign in";
     /// <summary>The row's detail line for a logon task that is turned off.</summary>
-    public const string LogonTaskOffDetail = "It is turned off in Task Scheduler, so PoolWatch does not start when you sign in";
+    public const string LogonTaskOffDetail = "It is turned off in Task Scheduler, so the app does not start when you sign in";
     /// <summary>The row's detail line for a logon task whose sign-in triggers are turned off.</summary>
-    public const string LogonTaskTriggerOffDetail = "Its sign-in trigger is turned off in Task Scheduler, so PoolWatch does not start when you sign in";
+    public const string LogonTaskTriggerOffDetail = "Its sign-in trigger is turned off in Task Scheduler, so the app does not start when you sign in";
     /// <summary>The row's detail line for a logon task without a sign-in trigger.</summary>
-    public const string LogonTaskNoTriggerDetail = "It has no sign-in trigger in Task Scheduler, so PoolWatch does not start when you sign in";
+    public const string LogonTaskNoTriggerDetail = "It has no sign-in trigger in Task Scheduler, so the app does not start when you sign in";
     /// <summary>The row's detail line for a logon task that runs without highest privileges where PoolWatch needs them.</summary>
-    public const string LogonTaskNotHighestDetail = "It runs without highest privileges, so it cannot start PoolWatch when you sign in";
+    public const string LogonTaskNotHighestDetail = "It runs without highest privileges, so it cannot start the app when you sign in";
     /// <summary>The note for a logon task whose state is not known (<see cref="Setup.SignInState.NotKnown"/>).</summary>
-    public const string LogonTaskStateNotRead = "PoolWatch could not read all of this task's settings. Remove, Put all back and uninstalling delete it all the same.";
+    public const string LogonTaskStateNotRead = "The app could not read all of this task's settings. Remove, Put all back and uninstalling delete it all the same.";
     /// <summary>The detail line for a logon task that could not be read, or that the check at start asks about.</summary>
     public const string LogonTaskThereDetail = "A scheduled task named PoolWatch, in Task Scheduler";
     /// <summary>The note for a logon task that the check at start asks about.</summary>
-    public const string LogonTaskAskedAbout = "PoolWatch asks about this task at each start (its question and its log say why). Remove deletes it.";
+    public const string LogonTaskAskedAbout = "The app asks about this task at each start (its question and its log say why). Remove deletes it.";
     /// <summary>What Remove says when it deleted a logon task that did not start PoolWatch when you signed in.</summary>
-    public const string LogonTaskRemoved = "PoolWatch's sign-in task is deleted.";
+    public const string LogonTaskRemoved = "The app's sign-in task is deleted.";
     public const string AutoClearTitle = "Empty the standby cache";
     public const string TokenGuardTitle = "Token-leak guard";
     public const string TokenGuardSettingTitle = "Token-leak guard's Windows setting";

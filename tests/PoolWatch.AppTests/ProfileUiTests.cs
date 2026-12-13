@@ -21,14 +21,14 @@ public class ProfileTextTests
         Assert.Equal("Agentic coding PC (built-in, read-only): ticks the 1 service that is not off yet. 3 ticked now.",
             ProfileText.Summary(new(ProfileKind.BuiltIn, "Agentic coding PC"), Set, ["a"], 3, false));
         // It describes the profile, not the PC: how many of its services are on now is said apart.
-        Assert.Equal("Build box: keeps 2 services off. Applied when PoolWatch starts, after 3 minutes.",
+        Assert.Equal("Build box: keeps 2 services off. Applied when the app starts, after 3 minutes.",
             ProfileText.Summary(new(ProfileKind.User, "Build box"), Set, ["SysMain", "MapsBroker"], 2, true));
-        Assert.Equal("Build box: keeps 2 services off; 1 of them is on now. Applied when PoolWatch starts, after 3 minutes.",
+        Assert.Equal("Build box: keeps 2 services off; 1 of them is on now. Applied when the app starts, after 3 minutes.",
             ProfileText.Summary(new(ProfileKind.User, "Build box"), Set, ["SysMain", "MapsBroker"], 2, true, onNow: 1));
         Assert.Equal("Quiet evening: keeps 1 service off; 9 of them are on now. Applied only when you press Turn off. 14 ticked now.",
             ProfileText.Summary(new(ProfileKind.User, "Quiet evening"), Set, ["DiagTrack"], 14, false, onNow: 9));
         var oneMinute = new ServiceProfileSet { Profiles = Set.Profiles, AtStart = "Build box", DelayMinutes = 1 };
-        Assert.Equal("Build box: keeps 2 services off. Applied when PoolWatch starts, after 1 minute.",
+        Assert.Equal("Build box: keeps 2 services off. Applied when the app starts, after 1 minute.",
             ProfileText.Summary(new(ProfileKind.User, "Build box"), oneMinute, ["SysMain", "MapsBroker"], 2, true));
         // A built-in with nothing left to tick says so.
         Assert.Equal("Telemetry only (built-in, read-only): all of its services are already off.", ProfileText.Summary(new(ProfileKind.BuiltIn, "Telemetry only"), Set, [], 0, true));
@@ -37,24 +37,24 @@ public class ProfileTextTests
     [Fact]
     public void SavingAProfileAppliedAtStartOffersToTurnItsServicesOffNow()
     {
-        Assert.Equal("9 of Build box's services are on now. PoolWatch turns them off 3 minutes after it next starts. Turn them off now?", ProfileText.TurnOffNow("Build box", 9, 3));
-        Assert.Equal("1 of Build box's services is on now. PoolWatch turns it off 1 minute after it next starts. Turn it off now?", ProfileText.TurnOffNow("Build box", 1, 1));
+        Assert.Equal("9 of Build box's services are on now. The app turns them off 3 minutes after it next starts. Turn them off now?", ProfileText.TurnOffNow("Build box", 9, 3));
+        Assert.Equal("1 of Build box's services is on now. The app turns it off 1 minute after it next starts. Turn it off now?", ProfileText.TurnOffNow("Build box", 1, 1));
         // While the run at this start still waits to apply this profile, it turns off what the profile listed then, whatever
         // the answer (ProfileAtStart.Narrowed): one sentence says so.
-        Assert.Equal("9 of Build box's services are on now. PoolWatch turns them off 3 minutes after it next starts. It is still waiting to apply Build box " +
+        Assert.Equal("9 of Build box's services are on now. The app turns them off 3 minutes after it next starts. It is still waiting to apply Build box " +
                      "from this start, so those it listed then go off when that wait ends, whatever you answer. Turn them off now?",
             ProfileText.TurnOffNow("Build box", 9, 3, waiting: true));
-        Assert.Equal("Save the ticked services as a profile, or change one of yours: its services, and whether PoolWatch applies it when it starts.", ProfileText.SaveTip);
+        Assert.Equal("Save the ticked services as a profile, or change one of yours: its services, and whether the app applies it when it starts.", ProfileText.SaveTip);
     }
 
     [Fact]
     public void RestoreSaysTheProfileAppliedAtStartWouldTurnTheServiceOffAgain()
     {
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns SysMain off again then. Put back also takes it out of Build box, so it stays on.",
+        Assert.Equal("Build box, the profile applied when the app starts, turns SysMain off again then. Put back also takes it out of Build box, so it stays on.",
             ProfileText.RestoreKeepsOn(Set, ["SysMain"]));
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns 2 of these services off again then: SysMain, MapsBroker. Put all back also takes " +
+        Assert.Equal("Build box, the profile applied when the app starts, turns 2 of these services off again then: SysMain, MapsBroker. Put all back also takes " +
                      "them out of Build box, so they stay on.", ProfileText.RestoreKeepsOn(Set, ["Fax", "MapsBroker", "SysMain"], all: true));
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns 1 of these services off again then: SysMain. Put all back also takes it out of " +
+        Assert.Equal("Build box, the profile applied when the app starts, turns 1 of these services off again then: SysMain. Put all back also takes it out of " +
                      "Build box, so it stays on.", ProfileText.RestoreKeepsOn(Set, ["SysMain"], all: true));
         Assert.Null(ProfileText.RestoreKeepsOn(Set, ["DiagTrack"])); // only in a profile not applied at start
     }
@@ -95,8 +95,8 @@ public class ProfileTextTests
         Assert.Equal("Keeps the 1 ticked service off and leaves the others as they are.", ProfileText.SaveWhat(1));
         Assert.Equal("Tick the services this profile keeps off first.", ProfileText.SaveWhat(0));
         Assert.Equal("", ProfileText.NotKept(0));
-        Assert.Equal("1 ticked service is not kept: a profile holds only services PoolWatch recognises.", ProfileText.NotKept(1));
-        Assert.Equal("2 ticked services are not kept: a profile holds only services PoolWatch recognises.", ProfileText.NotKept(2));
+        Assert.Equal("1 ticked service is not kept: a profile holds only services the app recognises.", ProfileText.NotKept(1));
+        Assert.Equal("2 ticked services are not kept: a profile holds only services the app recognises.", ProfileText.NotKept(2));
         Assert.Equal("At each start it turns off any of this profile's services that are on, for example after a Windows update. It never touches a protected service.", ProfileText.AtStartNote);
         Assert.Equal("Saving this stops Build box being applied at start.", ProfileText.StopsOther(true, "Quiet evening", Set));
         Assert.Equal("", ProfileText.StopsOther(false, "Quiet evening", Set));
@@ -115,9 +115,8 @@ public class ProfileTextTests
     [Fact]
     public void TheDeleteQuestionAndTheTitles()
     {
-        Assert.Equal("Delete the profile Build box? The services stay as they are now; Put back turns back on the ones PoolWatch turned off.", ProfileText.DeleteQuestion("Build box"));
-        Assert.Equal("Delete the profile Build box? The services stay as they are now; Put back turns back on the ones PoolWatch turned off. PoolWatch then no " +
-                     "longer applies it when it starts.", ProfileText.DeleteQuestion("Build box", atStart: true));
+        Assert.Equal("Delete the profile Build box? The services stay as they are now; Put back turns back on the ones the app turned off.", ProfileText.DeleteQuestion("Build box"));
+        Assert.Equal("Delete the profile Build box? The services stay as they are now; Put back turns back on the ones the app turned off. The app stops applying this profile at startup.", ProfileText.DeleteQuestion("Build box", atStart: true));
         Assert.Equal(("AI Dev Companion: save profile", "AI Dev Companion: rename profile", "AI Dev Companion: delete profile"), (ProfileText.SaveTitle, ProfileText.RenameTitle, ProfileText.DeleteTitle));
     }
 }
@@ -176,7 +175,7 @@ public class ProfileDialogTests
     {
         using var d = new SaveProfileDialog(new SaveRequest("New", false, 3, 0, 2, Set));
         Assert.Equal("Tick the services this profile keeps off first.", d.What.Text);
-        Assert.Equal("2 ticked services are not kept: a profile holds only services PoolWatch recognises.", d.NotKeptNote.Text);
+        Assert.Equal("2 ticked services are not kept: a profile holds only services the app recognises.", d.NotKeptNote.Text);
         Assert.False(d.Save.Enabled);
     }
 
@@ -381,7 +380,7 @@ public sealed class ProfilePickerTests : IDisposable
         Pick("Build box (at start)");
         Assert.Equal(["SysMain", "Fax"], _list.Ticked);
         // SysMain is Automatic and Fax Manual on this PC: both on now.
-        Assert.Equal("Build box: keeps 2 services off; 2 of them are on now. Applied when PoolWatch starts, after 4 minutes.", _summary.Text);
+        Assert.Equal("Build box: keeps 2 services off; 2 of them are on now. Applied when the app starts, after 4 minutes.", _summary.Text);
         Assert.True(_rename.Enabled && _delete.Enabled);
         Assert.Equal("profile Build box", picker.Via);
         _list.SetTicks(["SysMain"]);
@@ -437,7 +436,7 @@ public sealed class ProfilePickerTests : IDisposable
         _ask.Save = new SaveAnswer("Build box", AtStart: true, 3);
         _ask.Yes = false;
         picker.SaveAs();
-        Assert.Equal(["AI Dev Companion: save profile: 1 of Build box's services is on now. PoolWatch turns it off 3 minutes after it next starts. Turn it off now?"], _ask.Questions);
+        Assert.Equal(["AI Dev Companion: save profile: 1 of Build box's services is on now. The app turns it off 3 minutes after it next starts. Turn it off now?"], _ask.Questions);
         Assert.Empty(applied);
         _ask.Yes = true;
         picker.SaveAs();
@@ -470,7 +469,7 @@ public sealed class ProfilePickerTests : IDisposable
         _ask.Save = new SaveAnswer("Build box", AtStart: true, 3);
         picker.SaveAs();
         string still = said ? " It is still waiting to apply Build box from this start, so those it listed then go off when that wait ends, whatever you answer." : "";
-        Assert.Equal([$"AI Dev Companion: save profile: 1 of Build box's services is on now. PoolWatch turns it off 3 minutes after it next starts.{still} Turn it off now?"],
+        Assert.Equal([$"AI Dev Companion: save profile: 1 of Build box's services is on now. The app turns it off 3 minutes after it next starts.{still} Turn it off now?"],
             _ask.Questions);
     }
 
@@ -485,7 +484,7 @@ public sealed class ProfilePickerTests : IDisposable
         _store.KeepOn(["SysMain"]);
         picker.TurnedOn(["sysmain"]);
         Assert.Equal(["Fax"], _list.Ticked);
-        Assert.Equal("Build box: keeps 1 service off; 1 of them is on now. Applied when PoolWatch starts, after 3 minutes.", _summary.Text);
+        Assert.Equal("Build box: keeps 1 service off; 1 of them is on now. Applied when the app starts, after 3 minutes.", _summary.Text);
         Assert.Equal("profile Build box", picker.Via);
         // Ticks made by hand under Custom lose it too.
         Pick("Custom (tick by hand)");
@@ -517,7 +516,7 @@ public sealed class ProfilePickerTests : IDisposable
         Assert.Equal(["SysMain"], saved.Services);
         Assert.True(_store.Current.IsAtStart("Build box"));
         Assert.Equal("Build box", picker.Selected.Name);
-        Assert.Equal("Build box: keeps 1 service off; 1 of them is on now. Applied when PoolWatch starts, after 5 minutes. 2 ticked now.", _summary.Text);
+        Assert.Equal("Build box: keeps 1 service off; 1 of them is on now. Applied when the app starts, after 5 minutes. 2 ticked now.", _summary.Text);
         Assert.Equal(["SysMain", "SomeVendorSvc"], _list.Ticked); // saving changes no tick
 
         picker.SaveAs();                                            // the selected profile of the owner's opens filled in
@@ -585,7 +584,7 @@ public sealed class ProfilePickerTests : IDisposable
         Directory.CreateDirectory(_paths.SettingsFile + ".tmp");
         _ask.Save = new SaveAnswer("Build box", false, 3);
         picker.SaveAs();
-        Assert.StartsWith("PoolWatch could not save the profile: ", Assert.Single(_ask.Told));
+        Assert.StartsWith("Could not save the profile: ", Assert.Single(_ask.Told));
         Assert.Empty(_store.Current.Profiles);
         Assert.Equal(ProfileChoice.Custom, picker.Selected);
     }

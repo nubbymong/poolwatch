@@ -52,7 +52,7 @@ public sealed class RecommendationActionsTests : IDisposable
     {
         var (ok, message) = await Run(RecommendationId.StartAtSignIn);
         Assert.True(ok);
-        Assert.Equal("PoolWatch starts when you sign in.", message);
+        Assert.Equal("The app starts when you sign in.", message);
         Assert.Equal(["register logon task", "rescan"], _system.Calls);
         Assert.Contains("(turned on from the setup guide)", Assert.Single(_system.TimelineLines));
 
@@ -72,13 +72,13 @@ public sealed class RecommendationActionsTests : IDisposable
         Assert.Equal((true, 1.0), (_live.Running.AutoClearEnabled, _live.Running.AutoClearEveryHours));
         Assert.True(_f.Saved().AutoClearEnabled);
         // The urgent clear is on by default, so the click turned it on too, and what it says says so.
-        Assert.Equal("PoolWatch clears the cache every hour, and at once while the non-paged pool is over its limit and rising.", said);
+        Assert.Equal("The app clears the cache every hour, and at once while the non-paged pool is over its limit and rising.", said);
         Assert.Equal("Automatic cache clearing turned on, every hour, and at once while the non-paged pool is over its limit and rising (from the setup guide).",
             _system.TimelineLines[^1]);
         // With it turned off, only the hour.
         _live.Apply("the urgent clear off", s => { s.AutoClearUrgent = false; s.AutoClearEnabled = false; });
         (ok, said) = await Run(RecommendationId.HourlyCacheClear);
-        Assert.Equal((true, "PoolWatch clears the cache every hour."), (ok, said));
+        Assert.Equal((true, "The app clears the cache every hour."), (ok, said));
         Assert.Equal("Automatic cache clearing turned on, every hour (from the setup guide).", _system.TimelineLines[^1]);
         _live.Apply("the urgent clear on", s => s.AutoClearUrgent = true);
 
@@ -90,7 +90,7 @@ public sealed class RecommendationActionsTests : IDisposable
         _system.OwnClearTask = false;
         _system.Elevated = false;
         (ok, message) = await Run(RecommendationId.HourlyCacheClear);
-        Assert.Equal((false, "Clearing the cache needs PoolWatch to run as administrator."), (ok, message));
+        Assert.Equal((false, "Clearing the cache needs administrator rights."), (ok, message));
         Assert.False(_live.Running.AutoClearEnabled);
     }
 
@@ -106,13 +106,13 @@ public sealed class RecommendationActionsTests : IDisposable
         _live.Apply("as an upgrade reads it", s => { s.AutoClearEnabled = false; s.AutoClearUrgent = false; s.AutoClearUrgentAsk = true; });
         var (ok, said) = await Run(RecommendationId.HourlyCacheClear);
         Assert.True(ok);
-        Assert.Equal("PoolWatch clears the cache every hour, and at once while the non-paged pool is over its limit and rising.", said);
+        Assert.Equal("The app clears the cache every hour, and at once while the non-paged pool is over its limit and rising.", said);
         Assert.Equal((true, true, false), (_live.Running.AutoClearEnabled, _live.Running.AutoClearUrgent, _live.Running.AutoClearUrgentAsk));
         Assert.Equal((true, false), (_f.Saved().AutoClearUrgent, _f.Saved().UrgentClearToAsk()));
         // Turned off by its owner (Leave off, Settings): the click turns on the hour alone.
         _live.Apply("left off", s => { s.AutoClearEnabled = false; s.AutoClearUrgent = false; s.AutoClearUrgentAsk = false; });
         (ok, said) = await Run(RecommendationId.HourlyCacheClear);
-        Assert.Equal((true, "PoolWatch clears the cache every hour."), (ok, said));
+        Assert.Equal((true, "The app clears the cache every hour."), (ok, said));
         Assert.Equal((true, false), (_live.Running.AutoClearEnabled, _live.Running.AutoClearUrgent));
     }
 
@@ -122,7 +122,7 @@ public sealed class RecommendationActionsTests : IDisposable
         _system.Removed = [new CacheHelper.LegacyTaskInfo(@"\Empty standby list", "SYSTEM", "RAMMap64.exe -Ew", "hourly", true)];
         var (ok, message) = await Run(RecommendationId.ReplaceClearTask);
         Assert.True(ok);
-        Assert.Equal("Replaced your clear task \"Empty standby list\". PoolWatch now clears the cache every hour, and at once while the non-paged pool is over its limit and rising.", message);
+        Assert.Equal("Replaced your clear task \"Empty standby list\". The app now clears the cache every hour, and at once while the non-paged pool is over its limit and rising.", message);
         Assert.Equal("Replaced your own clear task with PoolWatch's hourly cache clear, and at once while the non-paged pool is over its limit and rising (from the setup guide).",
             _system.TimelineLines[^1]);
         Assert.Equal(["replace clear tasks via the setup guide", "refresh clear status", "rescan"], _system.Calls);
@@ -190,7 +190,7 @@ public sealed class RecommendationActionsTests : IDisposable
         // The leak it found is offered as a card (which says what you will notice and how to undo it).
         var offer = RecommendationRules.Current(Watching() with { LeakTestNow = actions.LeakTestNow }).Single();
         Assert.Equal(RecommendationId.TokenLeakGuard, offer.Id);
-        Assert.StartsWith("PoolWatch's check found that this Windows build leaks", offer.Why);
+        Assert.StartsWith("The check found that this Windows build leaks", offer.Why);
         // Once a verdict is in for this session, nothing more is checked.
         Assert.Null(actions.WatchTokenLeak(Watching() with { LeakTestNow = actions.LeakTestNow }));
         Assert.Single(_system.Calls);
@@ -409,7 +409,7 @@ public sealed class RecommendationActionsTests : IDisposable
     {
         var noneRead = Facts() with { VolumesNotRead = true };
         var oneUnread = Facts(Ntfs) with { UnreadVolumes = [@"D:\"] };
-        var signIn = new Recommendation(RecommendationId.StartAtSignIn, "Start PoolWatch when you sign in", "So it watches.", "Turn on", RecommendationAction.Apply, 40);
+        var signIn = new Recommendation(RecommendationId.StartAtSignIn, "Start AI Dev Companion when you sign in", "So it watches.", "Turn on", RecommendationAction.Apply, 40);
         foreach (var (facts, said) in new[] { (noneRead, "AI Dev Companion could not read this PC's drives."), (oneUnread, "AI Dev Companion could not read D:.") })
         {
             Assert.True(facts.VolumesNotAllRead);
@@ -430,8 +430,8 @@ public sealed class RecommendationActionsTests : IDisposable
     [Fact]
     public void TheSimpleViewSuggestsTheHourlyClearOnlyWhereItHelps()
     {
-        var signIn = new Recommendation(RecommendationId.StartAtSignIn, "Start PoolWatch when you sign in", "So it watches.", "Turn on", RecommendationAction.Apply, 40);
-        var report = new Recommendation(RecommendationId.ReportIncident, "Report what PoolWatch found", "It grew.", "Report", RecommendationAction.ReportIssue, 50);
+        var signIn = new Recommendation(RecommendationId.StartAtSignIn, "Start AI Dev Companion when you sign in", "So it watches.", "Turn on", RecommendationAction.Apply, 40);
+        var report = new Recommendation(RecommendationId.ReportIncident, "Report what the app found", "It grew.", "Report", RecommendationAction.ReportIssue, 50);
         var services = new Recommendation(RecommendationId.ReviewServices, "Review the background services", "Busy.", "Review", RecommendationAction.OpenServices, 60);
         IReadOnlyList<Recommendation> current = [Hourly(), signIn, report, services];
 
@@ -555,7 +555,7 @@ public sealed class RecommendationActionsTests : IDisposable
     public void TheGuardsOfferSaysItIsTurnedOnAgainEachTimePoolWatchStarts()
     {
         // The guard is applied each time the tray app starts (from the sign-in task or by hand), not at a sign-in as such.
-        Assert.Contains("PoolWatch turns it back on each time it starts", TokenGuardWords.Undo);
+        Assert.Contains("the app turns it back on each time it starts", TokenGuardWords.Undo);
         Assert.DoesNotContain("sign in", TokenGuardWords.Undo.Replace("until you sign out", ""));
     }
 

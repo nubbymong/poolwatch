@@ -193,7 +193,7 @@ internal sealed class ProfilePicker
             kept.Count, ticked.Count - kept.Count, set);
         if (_ask.AskSave(request) is not { } answer) return;
         try { _store.Save(answer.Name, kept, answer.AtStart, answer.DelayMinutes); }
-        catch (Exception ex) { _ask.Tell("PoolWatch could not save the profile: " + ex.Message); return; }
+        catch (Exception ex) { _ask.Tell("Could not save the profile: " + ex.Message); return; }
         Fill(answer.Name);
         // Applied at start, it would turn its services that are on off at the next start, without Apply's question: it
         // offers to do that now, through Turn off, for exactly those services (not the other ticks, nor the ones off already).
@@ -208,7 +208,7 @@ internal sealed class ProfilePicker
         if (Selected is not { Kind: ProfileKind.User } choice) return;
         if (_ask.AskRename(choice.Name, _store.Current) is not { Length: > 0 } name) return;
         try { _store.Rename(choice.Name, name); }
-        catch (Exception ex) { _ask.Tell("PoolWatch could not rename the profile: " + ex.Message); return; }
+        catch (Exception ex) { _ask.Tell("Could not rename the profile: " + ex.Message); return; }
         Fill(name);
     }
 
@@ -216,7 +216,7 @@ internal sealed class ProfilePicker
     {
         if (Selected is not { Kind: ProfileKind.User } choice || !_ask.AskDelete(choice.Name, _store.Current.IsAtStart(choice.Name))) return;
         try { _store.Delete(choice.Name); }
-        catch (Exception ex) { _ask.Tell("PoolWatch could not delete the profile: " + ex.Message); return; }
+        catch (Exception ex) { _ask.Tell("Could not delete the profile: " + ex.Message); return; }
         Fill(null);
     }
 }

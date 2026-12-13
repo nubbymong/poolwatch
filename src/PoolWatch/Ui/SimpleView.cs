@@ -17,7 +17,7 @@ internal sealed class SimpleView : UserControl
     public const int MaxCards = 3;
     /// <summary>The graph's least height (logical pixels): cards that do not fit above it wait for a larger window.</summary>
     public const int MinGraph = 120;
-    public const string Heading = "GET MORE FROM POOLWATCH";
+    public const string Heading = "GET MORE FROM AI DEV COMPANION";
     /// <summary>A button's answer stays this long, also after its card has gone (the change it made usually takes the card away).</summary>
     private static readonly TimeSpan AnswerFor = TimeSpan.FromMinutes(1);
     private readonly StatTiles _tiles = new() { Dock = DockStyle.Top };

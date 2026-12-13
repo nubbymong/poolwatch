@@ -236,7 +236,7 @@ public sealed class AgentWindowsTests : IDisposable
         Assert.False(model.Ready);
         Assert.Equal(AgentPromptText.RedactionGaveUp, model.Preview);
         model.Failed(new InvalidOperationException("The service control manager is not available."));
-        Assert.Equal("PoolWatch could not read what runs on this PC, so it made no prompt: The service control manager is not available. " +
+        Assert.Equal("Could not read what runs on this PC, so no prompt was made: The service control manager is not available. " +
                      "Close this window and try again.", model.Preview);
         Assert.Empty(model.FileBytes);
     }
@@ -248,7 +248,7 @@ public sealed class AgentWindowsTests : IDisposable
         [
             ("Save the prompt", "A file with what runs on this PC and what to ask you."),
             ("Give it to your agent", "Claude Code, Codex or any other: \"Read poolwatch-services.md and follow it.\""),
-            ("Import its answer", "Your agent saves a file. PoolWatch shows every suggestion before it changes anything."),
+            ("Import its answer", "Your agent saves a file. The app shows every suggestion before it changes anything."),
         ], AgentPromptText.Steps);
         Assert.Equal("What your agent will see", AgentPromptText.SharedHeading);
         Assert.Equal("Only what is in this file: the names and publishers of the services, scheduled tasks and startup apps below, what each " +
@@ -371,7 +371,7 @@ public sealed class AgentWindowsTests : IDisposable
         Assert.Equal("Apply 4 changes", review.ApplyText);
         Assert.Equal("Nothing has changed yet. This is exactly what Apply changes on this PC, and what it leaves as it is.", review.Lead);
         var s = review.Sections;
-        Assert.Equal(["Will be turned off (4)", "PoolWatch will not turn these off (3)", "Left as they are (4)"], s.Select(x => x.Heading));
+        Assert.Equal(["Will be turned off (4)", "Will not be turned off (3)", "Left as they are (4)"], s.Select(x => x.Heading));
         Assert.Equal(
         [
             new("Downloaded Maps Manager (MapsBroker)", "service · stopped and set to not start", "Your agent: You said you never use offline maps."),
@@ -381,8 +381,8 @@ public sealed class AgentWindowsTests : IDisposable
         ], s[0].Rows);
         Assert.Equal(["Microsoft Defender Antivirus Service (WinDefend)", "NoSuchService", "OneDrive"], s[1].Rows.Select(r => r.Name));
         Assert.Equal(["service", "service", "startup app"], s[1].Rows.Select(r => r.What));
-        Assert.StartsWith("PoolWatch never changes it. It is a protected service", s[1].Rows[0].Note);
-        Assert.Equal("It is not a service on this PC now, so PoolWatch left it out.", s[1].Rows[1].Note);
+        Assert.StartsWith("Protected service", s[1].Rows[0].Note);
+        Assert.Equal("It is not a service on this PC now, so the app left it out.", s[1].Rows[1].Note);
         Assert.Contains("Microsoft's are left alone", s[1].Rows[2].Note);
         Assert.Equal(
         [
@@ -461,7 +461,7 @@ public sealed class AgentWindowsTests : IDisposable
     {
         var review = AgentReview.Of(_pc.Plan());
         Assert.Equal(["ExampleVendorSvc"], review.Unknown.Select(u => u.Option.Service.Name));
-        Assert.Equal("This service is from other apps, and PoolWatch does not recognise it:\n\n  Example Device Service (ExampleVendorSvc)\n\n" +
+        Assert.Equal("This service is from other apps, and the app does not recognise it:\n\n  Example Device Service (ExampleVendorSvc)\n\n" +
                      "Yes turns it off with the rest. No leaves it as it is.", review.UnknownQuestion);
         Assert.Equal(["MapsBroker", "ExampleVendorSvc"], review.ServicesToApply(withUnknown: true));
         Assert.Equal(["MapsBroker"], review.ServicesToApply(withUnknown: false));
@@ -485,7 +485,7 @@ public sealed class AgentWindowsTests : IDisposable
         Assert.Null(review.Plan);
         Assert.False(review.CanApply);
         Assert.Empty(review.Sections);
-        Assert.Equal("Nothing was changed. The answer has a field PoolWatch does not know: \"run\". It reads only version, turnOff, keep and why.", review.Lead);
+        Assert.Equal("Nothing was changed. The answer has an unknown field: \"run\". It reads only version, turnOff, keep and why.", review.Lead);
         // The file is read bounded: one byte more than an answer may be, so a larger one is refused for its size.
         Assert.Equal((@"C:\answers\poolwatch-services-answer.json", AgentAnswer.MaxBytes + 1), Assert.Single(_files.Reads));
 
@@ -698,9 +698,9 @@ public sealed class AgentWindowsTests : IDisposable
         var review = AgentReview.Of(_pc.Plan($$"""{ "version": 1, "turnOff": { "services": [{{gone}}] }, "keep": { "services": [{{away}}] } }"""));
 
         var refused = review.Sections[0];
-        Assert.Equal("PoolWatch will not turn these off (60)", refused.Heading);
+        Assert.Equal("Will not be turned off (60)", refused.Heading);
         Assert.Equal(Enumerable.Range(0, 60).Select(i => $"Gone{i:00}"), refused.Rows.Select(r => r.Name));
-        Assert.All(refused.Rows, r => Assert.Equal("It is not a service on this PC now, so PoolWatch left it out.", r.Note));
+        Assert.All(refused.Rows, r => Assert.Equal("It is not a service on this PC now, so the app left it out.", r.Note));
         Assert.Null(refused.MoreText);
 
         var left = review.Sections[1];
@@ -756,7 +756,7 @@ public sealed class AgentWindowsTests : IDisposable
         Assert.Equal(20, review.Unknown.Count);
 
         var lines = review.UnknownQuestion.Split('\n');
-        Assert.Equal("These services are from other apps, and PoolWatch does not recognise them:", lines[0]);
+        Assert.Equal("These services are from other apps, and the app does not recognise them:", lines[0]);
         Assert.Equal(Enumerable.Range(0, 15).Select(i => $"  Vendor Service {i:00} (Vendor{i:00}Svc)").Append("  and 5 more (listed under Will be turned off)"),
             lines.Skip(2).Take(16));
         Assert.Equal(["", "Yes turns them off with the rest. No leaves them as they are."], lines.Skip(18));
@@ -787,7 +787,7 @@ public sealed class AgentWindowsTests : IDisposable
             var words = Words(form);
             Assert.Equal("WILL BE TURNED OFF (4)", words[0]);
             Assert.Contains("Downloaded Maps Manager (MapsBroker)", words);
-            Assert.Contains("PoolWatch never changes it. It is a protected service: Windows security.", words);
+            Assert.Contains("Protected service: Windows security.", words);
             Assert.Contains("LEFT AS THEY ARE (4)", words);
             // The list is one control that draws its lines; a screen reader reads each line whole.
             Assert.Empty(form.List.Controls);
@@ -880,7 +880,7 @@ public sealed class AgentWindowsTests : IDisposable
         try
         {
             form.Start();
-            Assert.Equal("Nothing was changed. PoolWatch could not read what runs on this PC: Task Scheduler is not available.", form.Lead.Text);
+            Assert.Equal("Nothing was changed. Could not read what runs on this PC: Task Scheduler is not available.", form.Lead.Text);
             Assert.False(form.ApplyButton.Enabled);
         }
         finally { form.Dispose(); }

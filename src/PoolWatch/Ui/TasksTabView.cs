@@ -49,7 +49,7 @@ internal sealed class TasksTabView
         Search.AccessibleName = "Find a startup app or task";
         ShowNotRunning.Margin = ShowMicrosoft.Margin = Px(0, 7, 12, 0);
         tips.SetToolTip(ShowNotRunning, "Also list the startup apps and scheduled tasks whose program is not running now.");
-        tips.SetToolTip(ShowMicrosoft, "Also list Microsoft's own startup apps. PoolWatch leaves them alone.");
+        tips.SetToolTip(ShowMicrosoft, "Also list Microsoft's own startup apps. The app leaves them alone.");
         Refresh = ListTabStyle.Style(new Button { Text = "Refresh", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = Px(8, 1, 8, 1), Margin = Px(0, 3, 0, 3) },
             ListTabStyle.Kind.Plain);
         var toolbar = new RightEndBar { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = Px(0, 2, 0, 4) };

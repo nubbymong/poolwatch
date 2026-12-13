@@ -18,11 +18,11 @@ internal static class PromptDialog
     /// <summary>App name and minutes per phase; null when cancelled.</summary>
     public static (string app, double minutes)? AskExperiment(double defaultMinutes)
     {
-        using var form = Dialog("PoolWatch experiment", 230);
+        using var form = Dialog("AI Dev Companion experiment", 230);
         var lbl = new Label
         {
             Left = 12, Top = 10, Width = 410, Height = 60,
-            Text = "Three phases: a baseline with the app closed, then you start it, then you close it. PoolWatch prompts you at each step " +
+            Text = "Three phases: a baseline with the app closed, then you start it, then you close it. The experiment prompts you at each step " +
                    "and compares every pool tag, commit and handles between the phases.",
         };
         var appLabel = new Label { Text = "App (as in its exe name, e.g. ChatGPT, Codex, StreamDeck):", AutoSize = true, Left = 12, Top = 76 };

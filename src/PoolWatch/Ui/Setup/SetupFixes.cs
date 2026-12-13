@@ -113,7 +113,7 @@ internal static class FixRows
         : f.InstalledInProgramFiles ? new(Fix.SignIn, SetupIcon.Power, "Start when you sign in",
             RecommendationRules.ReplacedWhy(f.SignIn) is { } why ? why + " " + RecommendationRules.Replaces("With this on, finishing") : "So it watches from the moment you sign in.",
             FixInput.Toggle)
-        : new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", "This needs AI Dev Companion installed with its installer; it runs from another folder now.", FixInput.None);
+        : new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", "Start at sign-in needs the app in Program Files. This copy runs from another folder.", FixInput.None);
 
     private static FixRow Shortcut(bool made, bool launcher)
     {

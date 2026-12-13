@@ -183,9 +183,9 @@ public class ActiveChangesWordsTests
         Assert.Equal("Uninstalling puts each of these back, or says why it could not.", ChangeWords.UninstallPutsAllBack);
         Assert.Equal("Uninstalling puts each of these back, except where marked, or says why it could not.", ChangeWords.UninstallPutsBackTheOthers);
         Assert.Equal("Active changes", ChangeWords.WindowTitle);
-        Assert.Equal("What PoolWatch has changed on this PC and is still in effect.", ChangeWords.Lead);
+        Assert.Equal("Changes made by the app that are still in effect.", ChangeWords.Lead);
         Assert.Equal("Features you turned on", ChangeWords.FeaturesHeading);
-        Assert.Equal("Turned off by PoolWatch", ChangeWords.TurnedOffHeading);
+        Assert.Equal("Turned off by the app", ChangeWords.TurnedOffHeading);
         Assert.Equal("Put all back", ChangeWords.PutAllBack);
     }
 

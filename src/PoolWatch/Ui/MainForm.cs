@@ -300,7 +300,7 @@ internal sealed class MainForm : Form
 
     /// <summary>
     /// Shows the Advanced view (the graph with its 1 h / 6 h / 24 h choice and stats above the tabs, Clear now and Settings)
-    /// or the Simple view (the tiles, the graph and the cards, Clear now only), moving the one graph between them, with
+    /// or the Simple view (the tiles, the graph, the cards, Clear now and Settings), moving the one graph between them, with
     /// the view's header, in one layout of the window (<see cref="ArrangeView"/>), then reads the view's contents at once
     /// (<see cref="ReadView"/>). The Advanced view opens on the tab selected now; <see cref="ViewSwitch.ShowAdvanced"/>
     /// opens it on a chosen one.

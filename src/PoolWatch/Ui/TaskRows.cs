@@ -179,7 +179,7 @@ internal static class TaskRows
     {
         if (shown > 0) return null;
         string again = readError is null ? "" : $"{readError.Trim().TrimEnd('.')}. Refresh tries again.";
-        if (!loaded) return readError is not null ? ("PoolWatch could not read the startup apps and scheduled tasks.", again) : ("Reading the startup apps and scheduled tasks…", "");
+        if (!loaded) return readError is not null ? ("Could not read the startup apps and scheduled tasks.", again) : ("Reading the startup apps and scheduled tasks…", "");
         string search = filter.Search.Trim();
         (string Title, string Line) why = search.Length > 0 ? ($"Nothing here matches \"{search}\".", filter.ShowNotRunning ? "" : "Tick Show not running to look through them all.")
             : filter.ShowNotRunning ? ("Nothing to list here.", "") : ("Nothing here is running now.", "Tick Show not running to see them all.");
@@ -207,8 +207,8 @@ internal static class TaskRows
             _ => "Turn this task back on",
         };
         string end = canEnd ? " \"End it now\" closes it until it next starts, and can't be undone."
-            : r.Cost.Running && !e.Microsoft ? " PoolWatch can't tell for sure which running program is this one, so it does not offer to end it." : "";
-        string explain = e.Microsoft ? "PoolWatch leaves Microsoft's own startup apps alone: Task Manager's Startup apps can switch them."
+            : r.Cost.Running && !e.Microsoft ? " The app can't tell for sure which running program is this one, so it does not offer to end it." : "";
+        string explain = e.Microsoft ? "The app leaves Microsoft's own startup apps alone: Task Manager's Startup apps can switch them."
             : e.Kind == TaskKind.Busy ? (canEnd ? "\"End it now\" closes it until it next starts, and can't be undone. Unsaved work in it is lost." : "")
             : e.Kind == TaskKind.StartupApp
                 ? (e.Enabled == false
@@ -227,11 +227,11 @@ internal static class TaskRows
         if (!c.Measurable)
         {
             string launcher = r.Entry.Exe is { } x ? Path.GetFileName(x) : "a launcher";
-            return $"PoolWatch cannot tell what it uses: it runs through {launcher}, and every other program that does would be counted too.";
+            return $"The app cannot tell what it uses: it runs through {launcher}, and every other program that does would be counted too.";
         }
         if (!c.Running) return "Not running now.";
         string processes = c.Processes == 1 ? "1 process" : $"{c.Processes.ToString(CultureInfo.InvariantCulture)} processes";
-        if (!c.Measured) return $"Running ({processes}). PoolWatch is still measuring what it uses.";
+        if (!c.Measured) return $"Running ({processes}). The app is still measuring what it uses.";
         var parts = new List<string>();
         if (c.Cores >= ProcessCostHistory.BusyCores)
             parts.Add(c.Cores < 1.05 ? $"{c.Cores.ToString("0.0", CultureInfo.InvariantCulture)} of a core" : $"{c.Cores.ToString("0.0", CultureInfo.InvariantCulture)} cores");

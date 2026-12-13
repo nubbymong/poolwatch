@@ -192,7 +192,7 @@ public class SimpleViewTests
         };
         Assert.Equal((0L, (DateTime?)null), UiData.Totals(flat, [failedLate]).ClearedHour);
         // A clear still being measured: no change is known across it yet.
-        Assert.EndsWith($", change in the last hour not known yet: PoolWatch's own cache clear at {Hm(414)} is being measured", Line(Refill, (300, 1331 * MB), (414, 0)));
+        Assert.EndsWith($", change in the last hour not known yet: AI Dev Companion's own cache clear at {Hm(414)} is being measured", Line(Refill, (300, 1331 * MB), (414, 0)));
         // With no clear in the hour, before an hour is held, and before the first sample, as it always read.
         Assert.Equal("12.0 GB (paged and non-paged pool), up 2.4 GB in the last hour", ReportIssueDialog.KernelLine(new TotalsNow(12 * GB, TimeSpan.FromHours(2), 0, 2 * GB + 410 * MB)));
         Assert.Equal($"12.0 GB (paged and non-paged pool), up 360 MB in the last hour", Line(i => 12 * GB - 420 * MB + i * MB));
@@ -240,7 +240,7 @@ public class SimpleViewTests
 
     /// <summary>The guard's offer as the suggestions make it.</summary>
     private static readonly Recommendation Guard = RecommendationRules.Current(new RecommendationInputs { NowUtc = DateTime.UtcNow, NowMs = Core.Model.Moment.Now().Ms, TokenSpawnLast24h = true }).Single();
-    private static readonly Recommendation Report = new(RecommendationId.ReportIncident, "Report what PoolWatch found", "It grew.", "Report",
+    private static readonly Recommendation Report = new(RecommendationId.ReportIncident, "Report what the app found", "It grew.", "Report",
         RecommendationAction.ReportIssue, 50) { Subject = "20261028-0412-Reff" };
     private static readonly Recommendation Hourly = new(RecommendationId.HourlyCacheClear, "Clear the cache every hour", "It frees what the kernel pool keeps of recently used files.",
         "Turn on", RecommendationAction.Apply, 30);
@@ -335,7 +335,7 @@ public class SimpleViewTests
         Assert.Equal(["Open Pool causes", "Open Services", "Show me"], view.ShownCards.Select(c => c.Action));
         Assert.All(view.ShownCards, c => Assert.False(c.IsButton));
         Assert.Single(All<Label>(view), l => l.Text == SimpleView.Heading);
-        Assert.Equal(SimpleView.Heading, "Get more from PoolWatch".ToUpperInvariant());
+        Assert.Equal(SimpleView.Heading, "Get more from AI Dev Companion".ToUpperInvariant());
         Assert.Empty(view.LayoutProblems());
         // All three hidden: no cards, and the graph takes the room.
         view.ShowCards([], []);
@@ -437,10 +437,10 @@ public class SimpleViewTests
         using var _ = host;
         view.ShowCards([Hourly], Features);
 
-        view.ShowOutcome(Hourly, ok: true, "PoolWatch clears the cache every hour.");
+        view.ShowOutcome(Hourly, ok: true, "The app clears the cache every hour.");
         Assert.Null(view.ShownAnswer);                                     // its card still shows it
         view.ShowCards([], Features);                                      // the refresh after the change takes the card away
-        Assert.Equal("PoolWatch clears the cache every hour.", view.ShownAnswer);
+        Assert.Equal("The app clears the cache every hour.", view.ShownAnswer);
         Assert.Equal(Features.Select(f => f.Key), view.ShownCards.Select(c => c.Key));
         Assert.Empty(view.LayoutProblems());
 
@@ -501,9 +501,9 @@ public class SimpleViewTests
         Raise(button, "OnClick", EventArgs.Empty);
         Assert.Equal([Report], pressed);
         Assert.False(button.Enabled);                                      // until the answer
-        view.ShowOutcome(Report, ok: false, "PoolWatch cannot find that incident.");
+        view.ShowOutcome(Report, ok: false, "Could not find that incident.");
         Assert.True(button.Enabled);
-        Assert.Contains(All<WrapLabel>(view), l => l.Text == "PoolWatch cannot find that incident." && l.ForeColor == Color.Firebrick);
+        Assert.Contains(All<WrapLabel>(view), l => l.Text == "Could not find that incident." && l.ForeColor == Color.Firebrick);
         Assert.Empty(view.LayoutProblems());
 
         var link = All<LinkLabel>(view).Single(l => l.Text == "Open Pool causes");

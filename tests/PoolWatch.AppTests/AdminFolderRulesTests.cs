@@ -369,9 +369,9 @@ public class AdminFolderRulesTests
 
         // And the start refuses with a message that names the file.
         string? why = InstallGuard.WhyNotFrom(PwExe, Places(new() { [dll] = Sddl.AdminOnlyAnd(UsersModify) }));
-        Assert.Contains(@"The permissions of C:\Program Files\PoolWatch\pdh-helper.dll, in PoolWatch's folder, let users without administrator rights change it", why);
+        Assert.Contains(@"The permissions of C:\Program Files\PoolWatch\pdh-helper.dll, in AI Dev Companion's folder, let users without administrator rights change it", why);
         Assert.Contains("Uninstall AI Dev Companion, delete that folder, and install it again", why);
-        Assert.Contains(@"C:\Program Files\PoolWatch\evil.dll, in PoolWatch's folder, is a link",
+        Assert.Contains(@"C:\Program Files\PoolWatch\evil.dll, in AI Dev Companion's folder, is a link",
             InstallGuard.WhyNotFrom(PwExe, Places([], Install(new FolderEntry(PwFolder + @"\evil.dll", false, true)))));
     }
 
@@ -410,7 +410,7 @@ public class AdminFolderRulesTests
             Assert.Contains(@"AI Dev Companion could not read the permissions of C:\Program Files\PoolWatch\PoolWatch.exe, C:\Program Files\PoolWatch or a folder above it",
                 InstallGuard.WhyNotFrom(exe, Places(new() { [unreadable] = Sddl.Unreadable })));
         Assert.Contains("Install it to", InstallGuard.WhyNotFrom(@"C:\Users\someone\Downloads\PoolWatch.exe", Places([])));
-        Assert.Contains(@"C:\Program Files\PoolWatch\PoolWatch.exe is a link to a file elsewhere, so PoolWatch cannot check the folders that file is in.",
+        Assert.Contains(@"C:\Program Files\PoolWatch\PoolWatch.exe is a link to a file elsewhere, so AI Dev Companion cannot check the folders that file is in.",
             InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.Link })));
         Assert.Contains("Uninstall AI Dev Companion, delete that folder, and install it again", InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.Link })));
         Assert.Contains(@"AI Dev Companion could not read the permissions of C:\Program Files\PoolWatch\PoolWatch.exe",

@@ -78,11 +78,11 @@ public class AgentAnswerTests
         Assert.Empty(plan.Services);
         Assert.False(plan.HasChanges);
         var why = plan.Refused.ToDictionary(r => r.Item.Id, r => r.Why);
-        Assert.Equal("PoolWatch never changes it. It is a protected service: Windows security.", why["WinDefend"]);
-        Assert.Equal("PoolWatch never changes it. It is a protected service: Windows Insider service (the PC is enrolled).", why["wisvc"]);
+        Assert.Equal("Protected service: Windows security.", why["WinDefend"]);
+        Assert.Equal("Protected service: Windows Insider service (the PC is enrolled).", why["wisvc"]);
         Assert.Contains("driver or kernel service", why["exampledrv"]);
-        Assert.Equal("It is a Windows service PoolWatch does not list, which it leaves alone.", why["SomeMicrosoftSvc"]);
-        Assert.Equal("PoolWatch never changes it. It is a protected service: Windows Update.", why["wuauserv"]); // not installed here
+        Assert.Equal("It is a Windows service outside the app’s list, so it stays as it is.", why["SomeMicrosoftSvc"]);
+        Assert.Equal("Protected service: Windows Update.", why["wuauserv"]); // not installed here
     }
 
     [Fact]

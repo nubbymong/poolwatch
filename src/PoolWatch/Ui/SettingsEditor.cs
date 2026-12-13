@@ -129,7 +129,7 @@ internal sealed class SettingsEditor
     {
         if (!CacheHelper.IsElevated) return UiActions.NotElevated;
         return Actions.LegacyInProcess(owner, "Settings", out string? note) == CacheHelper.LegacyOutcome.Kept
-            ? note ?? "Your own clear task stays, so PoolWatch's automatic clear stays off (the two should not both run)."
+            ? note ?? "Your own clear task stays, so automatic clearing in the app stays off (the two should not both run)."
             : null;
     }
 }

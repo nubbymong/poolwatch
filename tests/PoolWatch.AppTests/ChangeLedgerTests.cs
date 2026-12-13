@@ -1384,7 +1384,7 @@ public sealed class ChangeLedgerTests : IDisposable
         string security = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "SECURITY.md")));
         Assert.Contains("otherwise they say which of these it is, or, when PoolWatch could not read all of the task's settings, that it could not " +
                         "(Settings then offers to set the task up again, Active changes to remove it).", security);
-        Assert.StartsWith("PoolWatch could not read all of this task's settings.", ChangeWords.LogonTaskStateNotRead);
+        Assert.StartsWith("The app could not read all of this task's settings.", ChangeWords.LogonTaskStateNotRead);
         var shown = Assert.Single(new LogonTaskSource(new FakeLogonTasks(), Fine).List());
         Assert.Equal((ChangeWords.LogonTask, ChangeWords.LogonTaskDetail, (string?)null), (shown.What, shown.Detail, shown.Note));
         Assert.Equal(ChangeWords.TurnOff, ActiveChange.ButtonOf(shown));

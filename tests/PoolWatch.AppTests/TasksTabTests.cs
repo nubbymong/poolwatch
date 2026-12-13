@@ -163,7 +163,7 @@ public class TasksTabTests
     {
         var ms = TaskRows.Detail(new TaskRow(Entry("Cloud Sync", microsoft: true), Running(0.1, 0, DeckKey)));
         Assert.Equal((null, false), (ms.Toggle, ms.CanEnd));
-        Assert.StartsWith("PoolWatch leaves Microsoft's own startup apps alone", ms.Explain);
+        Assert.StartsWith("The app leaves Microsoft's own startup apps alone", ms.Explain);
         var busy = TaskRows.Detail(SomeRows()[^1]);
         Assert.Equal((null, true, "running in the background"), (busy.Toggle, busy.CanEnd, busy.Sub));
         Assert.Equal("Using 0.9 of a core on average over the last 30 minutes, with no window in front (1 process).", busy.CostLine);
@@ -176,7 +176,7 @@ public class TasksTabTests
         // Running, but matched by file name only (no full path to compare): it could be another program of that name.
         var byName = TaskRows.Detail(new TaskRow(Entry("Example Deck"), Running(0.2)));
         Assert.False(byName.CanEnd);
-        Assert.EndsWith("PoolWatch can't tell for sure which running program is this one, so it does not offer to end it.", byName.Explain);
+        Assert.EndsWith("The app can't tell for sure which running program is this one, so it does not offer to end it.", byName.Explain);
         Assert.False(TaskRows.Detail(new TaskRow(Entry("Example Deck"), TaskCost.NotRunning)).CanEnd);
         Assert.False(TaskRows.Detail(new TaskRow(Entry("Bare", exe: "bare.exe"), Running(0.2))).CanOpen); // no full path to show
     }
@@ -186,7 +186,7 @@ public class TasksTabTests
     {
         Assert.Equal("Idle right now (2 processes).", TaskRows.CostLine(new TaskRow(Entry("A"), new TaskCost(true, true, 0, 0, 2, []))));
         Assert.Equal("Using 1.7 cores right now (1 process).", TaskRows.CostLine(new TaskRow(Entry("A"), Running(1.7))));
-        Assert.Equal("PoolWatch cannot tell what it uses: it runs through cmd.exe, and every other program that does would be counted too.",
+        Assert.Equal("The app cannot tell what it uses: it runs through cmd.exe, and every other program that does would be counted too.",
             TaskRows.CostLine(new TaskRow(Entry("A", exe: @"C:\Windows\System32\cmd.exe"), TaskCost.NotMeasurable)));
     }
 

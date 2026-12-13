@@ -118,7 +118,7 @@ internal sealed class RecommendationActions
                     _shell.ShowAppDataLinks(); // the window asks before each change
                     return (true, "");
                 default:
-                    return (false, "PoolWatch does not know this suggestion.");
+                    return (false, "This suggestion is unavailable.");
             }
         }
         catch (Exception ex) { return (false, $"That did not work: {ex.Message}"); }
@@ -146,23 +146,23 @@ internal sealed class RecommendationActions
         return verdict switch
         {
             LeakVerdict.Leak => (true, "This Windows build has the token leak."),
-            LeakVerdict.Clean => (true, "PoolWatch's check found no token leak on this Windows build."),
-            LeakVerdict.Unclear => (true, "The check gave no clear answer. PoolWatch suggests the guard if it sees the leak later."),
+            LeakVerdict.Clean => (true, "The check found no token leak on this Windows build."),
+            LeakVerdict.Unclear => (true, "The check gave no clear answer. The app suggests the guard if it sees the leak later."),
             _ => (false, "The check could not run now: another check is running, or something on this PC already works around the leak."),
         };
     }
 
     private async Task<(bool, string)> StartAtSignIn(string via)
     {
-        if (await Task.Run(_system.RegisterLogonTask) is { } why) return (false, "PoolWatch could not set itself to start when you sign in. " + why);
+        if (await Task.Run(_system.RegisterLogonTask) is { } why) return (false, "Could not set the app to start when you sign in. " + why);
         _system.Timeline($"PoolWatch starts when you sign in now (turned on from {via}).");
         await Rescan(); // the rules read from the facts whether PoolWatch starts when you sign in
-        return (true, "PoolWatch starts when you sign in.");
+        return (true, "The app starts when you sign in.");
     }
 
     private async Task<(bool, string)> HourlyClear(string via)
     {
-        if (!_system.Elevated) return (false, "Clearing the cache needs PoolWatch to run as administrator.");
+        if (!_system.Elevated) return (false, "Clearing the cache needs administrator rights.");
         if (_system.OwnClearTask) return (false, "Your own clear task (RAMMap) clears the cache. Replace it instead, so the two never both run.");
         await Task.Run(() => _live.Apply($"the hourly automatic cache clear{Urgent()} ({via})", s =>
         {
@@ -171,7 +171,7 @@ internal sealed class RecommendationActions
             s.AutoClearEnabled = true;
         }));
         _system.Timeline($"Automatic cache clearing turned on, every hour{Urgent()} (from {via}).");
-        return (true, $"PoolWatch clears the cache every hour{Urgent()}.");
+        return (true, $"The app clears the cache every hour{Urgent()}.");
     }
 
     /// <summary>
@@ -192,9 +192,9 @@ internal sealed class RecommendationActions
         _system.Timeline($"Replaced your own clear task with PoolWatch's hourly cache clear{Urgent()} (from {via}).");
         return (true, removed.Count switch
         {
-            0 => $"PoolWatch clears the cache every hour{Urgent()}.",
-            1 => $"Replaced your clear task \"{removed[0].Path.TrimStart('\\')}\". PoolWatch now clears the cache every hour{Urgent()}.",
-            _ => $"Replaced your {removed.Count} clear tasks. PoolWatch now clears the cache every hour{Urgent()}.",
+            0 => $"The app clears the cache every hour{Urgent()}.",
+            1 => $"Replaced your clear task \"{removed[0].Path.TrimStart('\\')}\". The app now clears the cache every hour{Urgent()}.",
+            _ => $"Replaced your {removed.Count} clear tasks. The app now clears the cache every hour{Urgent()}.",
         });
     }
 
@@ -222,7 +222,7 @@ internal sealed class RecommendationActions
     private (bool, string) Report(Recommendation r)
     {
         // The incident's id is its folder's name; anything else is not opened.
-        if (r.Subject is not { Length: > 0 } id || Path.GetFileName(id) != id || id is "." or "..") return (false, "PoolWatch cannot find that incident.");
+        if (r.Subject is not { Length: > 0 } id || Path.GetFileName(id) != id || id is "." or "..") return (false, "Could not find that incident.");
         _shell.ShowReport(Path.Combine(_system.IncidentsDir, id));
         _store.Dismiss(r.Key, _clock());
         return (true, "");
@@ -280,11 +280,11 @@ internal static class TokenGuardWords
     public const string Reason = $"On some Windows 11 versions, a Windows bug leaks a little of {PoolName.InText} every time one program starts another. " +
                                  "Coding assistants start thousands of programs an hour, so it adds up quickly.";
     /// <summary>The sentence said only where a check found the leak on this PC.</summary>
-    public const string Tested = "PoolWatch tested this PC and found the leak.";
+    public const string Tested = "The check found the leak on this PC.";
     public const string Why = Reason + " " + Tested;
     public const string Notice = "Other programs can bring their windows to the front by themselves, even while you're typing somewhere else (for example " +
                                  "a chat app or an installer popping up and taking your keystrokes). Most people find it rare and easy to live with.";
-    public const string Undo = "It lasts until you sign out, and PoolWatch turns it back on each time it starts. To stop it, turn it off in Active changes, " +
+    public const string Undo = "It lasts until you sign out, and the app turns it back on each time it starts. To stop it, turn it off in Active changes, " +
                                "which also puts back the setting it changed when Windows allows it; one it found already changed lasts until you sign out.";
 
     /// <summary>The lines shown under an offer of the guard: what you will notice, and how to undo it.</summary>

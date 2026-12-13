@@ -701,7 +701,7 @@ public sealed class AppDataLinksAppTests : IDisposable
     {
         Assert.Equal(LinkWords.NotInstalled, AppDataLinksView.Status(LinkScan.None(DateTime.UtcNow)));
         Assert.Equal(LinkWords.NothingFound, AppDataLinksView.Status(new LinkScan(DateTime.UtcNow, true, false, [new LinkFinding { Kind = LinkKind.Projects }])));
-        Assert.StartsWith("PoolWatch found 2 things that go through links under AppData; PoolWatch can fix 2 of them.", AppDataLinksView.Status(Scan()));
+        Assert.StartsWith("Found 2 things that go through links under AppData. The app can fix 2 of them.", AppDataLinksView.Status(Scan()));
     }
 
     // ------------------------------------------------------------------ Claude Code's temp folder, the apps' data folders, their own copies

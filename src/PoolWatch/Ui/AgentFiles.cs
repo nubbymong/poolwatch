@@ -87,17 +87,17 @@ internal sealed class WindowsAgentFiles : IAgentFiles
 /// </summary>
 internal static class AgentFileIo
 {
-    public const string LinkRefused = "PoolWatch did not use that file: it is a link to another place. Pick another file.";
+    public const string LinkRefused = "That file was refused: it is a link to another place. Pick another file.";
 
     public const string FolderNotFile = "That is a folder, not a file.";
 
-    public const string FolderRefused = "PoolWatch did not save it there: that folder is a link to another place, or a drive letter that " +
+    public const string FolderRefused = "Could not save it there: that folder is a link to another place, or a drive letter that " +
                                         "stands for another folder. Pick a folder on this PC, such as Documents.";
 
-    public const string FolderReadRefused = "PoolWatch did not read that file: its folder is a link to another place, or a drive letter that " +
+    public const string FolderReadRefused = "Could not read that file: its folder is a link to another place, or a drive letter that " +
                                             "stands for another folder. Move the file to a folder on this PC, such as Documents, and import it from there.";
 
-    public const string OtherNameRefused = "PoolWatch did not replace that file: it is also stored under another name somewhere else on this PC. " +
+    public const string OtherNameRefused = "Could not replace that file: it is also stored under another name somewhere else on this PC. " +
                                            "Pick another name.";
 
     /// <summary>
@@ -117,7 +117,7 @@ internal static class AgentFileIo
     {
         string full;
         try { full = Path.GetFullPath(path); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return "PoolWatch cannot save a file of that name."; }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return "Could not save a file of that name."; }
 
         bool created = true;
         var file = NoFollow.CreateNew(full, NoFollow.GENERIC_WRITE | NoFollow.DELETE);
@@ -180,7 +180,7 @@ internal static class AgentFileIo
     {
         string full;
         try { full = Path.GetFullPath(path); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return (null, "PoolWatch cannot open a file of that name."); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return (null, "Could not open a file of that name."); }
         using var file = NoFollow.Open(full, dir: false, NoFollow.GENERIC_READ, NoFollow.FILE_SHARE_READ | NoFollow.FILE_SHARE_WRITE);
         if (file.IsInvalid) return (null, OpenFailed("open", full, Marshal.GetLastWin32Error()));
         try
@@ -199,7 +199,7 @@ internal static class AgentFileIo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or NotSupportedException)
         {
-            return (null, "PoolWatch could not read the file: " + ex.Message);
+            return (null, "Could not read the file: " + ex.Message);
         }
     }
 
@@ -208,7 +208,7 @@ internal static class AgentFileIo
     /// written over when it failed, so it may now hold part of the prompt.
     /// </summary>
     internal static string SaveFailed(string why, bool partlyReplaced) =>
-        $"PoolWatch could not save the file: {why.Trim().TrimEnd('.')}." +
+        $"Could not save the file: {why.Trim().TrimEnd('.')}." +
         (partlyReplaced ? " The file you picked may now hold only part of the prompt: save it again, or pick another name." : "");
 
     /// <summary>Why the open entry is not a file PoolWatch uses (<see cref="Refusal"/>); null for a file.</summary>
@@ -250,8 +250,8 @@ internal static class AgentFileIo
     /// <summary>A failed open in plain words: what Windows says, with its error number.</summary>
     private static string Failed(string what, int error) => error switch
     {
-        NoFollow.ERROR_FILE_NOT_FOUND or NoFollow.ERROR_PATH_NOT_FOUND => $"PoolWatch could not {what} the file: it is not there.",
-        NoFollow.ERROR_ACCESS_DENIED => $"PoolWatch could not {what} the file: Windows refused access to it.",
-        _ => $"PoolWatch could not {what} the file: {new Win32Exception(error).Message.TrimEnd('.')} (error {error}).",
+        NoFollow.ERROR_FILE_NOT_FOUND or NoFollow.ERROR_PATH_NOT_FOUND => $"Could not {what} the file: it is not there.",
+        NoFollow.ERROR_ACCESS_DENIED => $"Could not {what} the file: Windows refused access to it.",
+        _ => $"Could not {what} the file: {new Win32Exception(error).Message.TrimEnd('.')} (error {error}).",
     };
 }

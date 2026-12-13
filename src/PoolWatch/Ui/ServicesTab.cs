@@ -260,7 +260,7 @@ internal sealed class ServicesTab
         }
         string again = ServicePlan.StartAfterRestore(c) ? " and start it again (it was running before)"
             : ServicePlan.RunningNotKnown(c, o.Service)
-                ? " (it is not started: PoolWatch does not know whether it was running when it was turned off)" : "";
+                ? " (it is not started: its previous running state is unknown)" : "";
         string keep = ServicePlan.OnAfterRestore(c, o.Catalogue) && ProfileText.RestoreKeepsOn(_profileStore.Current, [o.Service.Name], action: "Put back") is { } k ? "\n\n" + k : "";
         if (MessageBox.Show(_owner, $"Put {o.Service.Name} back to {c.OriginalStart}{again}?{keep}", "AI Dev Companion: put back a service", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         var services = Services;
@@ -275,9 +275,9 @@ internal sealed class ServicesTab
         if (!o.CanRestoreDefault)
         {
             string why = o.Group == ServiceGroup.Protected ? "it is a protected service"
-                : o.PoolWatchChange is not null ? "PoolWatch changed it: use Put back"
-                : o.OffOutsidePoolWatch != ServicePlan.OffOutside ? "it is not off outside PoolWatch"
-                : "PoolWatch does not know its Windows default start type (set it in services.msc)";
+                : o.PoolWatchChange is not null ? "The app changed it: use Put back"
+                : o.OffOutsidePoolWatch != ServicePlan.OffOutside ? "it was not turned off outside the app"
+                : "its Windows default start type is unknown (set it in services.msc)";
             MessageBox.Show(_owner, $"{o.Service.Name}: not offered: {why}.", "AI Dev Companion");
             return;
         }

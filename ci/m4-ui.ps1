@@ -91,7 +91,7 @@ if (Test-Path $smokeFile) {
     Assert-True ($f.status -notmatch '\(PID \d+\)|keeping an eye on \S+\.exe') "the status line names a cause as people know it: $($f.status)"
     Assert-True ([int]$f.chartPoints -ge 2) "the graph has data ($($f.chartPoints) points)"
 
-    # The Simple view, as the window opens: one button, the footer, no tabs, the next clear in the header, at most three cards.
+    # The Simple view opens with Clear now and Settings, the footer, no tabs, the next clear and at most three cards.
     $simple = $f.simple
     Assert-True ((@($simple.buttons) -join '|') -eq 'Clear now|Settings') "the Simple view has two buttons: $(@($simple.buttons) -join ', ')"
     Assert-True ((@($simple.footer) -join '|') -eq 'Active changes|Advanced view') "the footer has Active changes and Advanced view: $(@($simple.footer) -join ', ')"
