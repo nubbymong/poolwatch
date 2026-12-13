@@ -73,6 +73,40 @@ public sealed partial class SetupWizardTests
         Assert.Equal((2, 1), (host.RecordsChosen, host.Completed));
     }
 
+    [Fact]
+    public async Task AnInterruptedFirstRunKeepsTheRecordsChoiceAlreadyAppliedWithNext()
+    {
+        var host = new FakeHost(Busy());
+        var first = await Session(Busy(), host);
+        await first.GoTo(SetupStep.Records);
+        first.ChooseRecords(RecordMode.Detailed);
+        first.SetDays(30);
+        Assert.True(await first.NextAsync(null!));
+        Assert.Equal(SetupStep.Ready, first.Flow.Step);
+        Assert.Equal((1, 0), (host.RecordsChosen, host.Completed));
+
+        // Reopen the unfinished setup against the same saved settings and Records choice.
+        var reopened = await Session(Busy(), host);
+        Assert.Equal(SetupStep.Welcome, reopened.Flow.Step);
+        Assert.Equal((RecordMode.Detailed, 30), (reopened.Records, reopened.Days));
+        await reopened.GoTo(SetupStep.Records);
+        Assert.True(await reopened.NextAsync(null!));
+        Assert.Equal((RecordMode.Detailed, 30), (host.Running.RecordMode, host.Running.RetentionDays));
+    }
+
+    [Fact]
+    public async Task AnUnchosenFirstRunOffersReportsOnlyEvenWithLegacySettings()
+    {
+        var host = new FakeHost(Busy());
+        (host.Running.RecordMode, host.Running.RetentionDays) = (RecordMode.Detailed, 30);
+        var session = await Session(Busy(), host);
+
+        Assert.Equal((RecordMode.ReportsOnly, 30), (session.Records, session.Days));
+        Assert.Equal((RecordMode.Detailed, 30), (host.Running.RecordMode, host.Running.RetentionDays));
+        Assert.Equal(0, host.RecordsChosen);
+    }
+
+
     /// <summary>
     /// The select offers the step's days, and the one in effect when Settings set another, in order; that one stays in the
     /// list after another is picked, so it can be picked again (also on the page).
@@ -529,6 +563,41 @@ public sealed partial class SetupWizardTests
         Assert.Equal(["records", "updates", "records", "main"], calls);
         Assert.Equal(advanced, Assert.Single(openedViews));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TokenGuardOfferWaitsForRecordsAndOpensOnceAfterTheMainWindow(bool recordsOpen)
+    {
+        var calls = new List<string>();
+        bool open = recordsOpen;
+        var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
+            showMain: () => calls.Add("main"), switchToAdvanced: _ => calls.Add("advanced"),
+            switchToSimple: () => calls.Add("simple"), rememberView: _ => calls.Add("remember"), startUpdates: () => { },
+            recordsChosen: () => !open, openRecords: () => calls.Add("records"), recordsOpen: () => open);
+
+        // Keep the red test runnable before the gate exposes the distinct token-guard route.
+        var method = typeof(FirstRunGate).GetMethod("ShowTokenGuard",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        var showTokenGuard = method.CreateDelegate<Action<Action>>(gate);
+
+        showTokenGuard(() => calls.Add("offer"));
+        if (recordsOpen)
+        {
+            showTokenGuard(() => calls.Add("offer"));
+            Assert.Equal(["records", "records"], calls);
+            open = false;
+            gate.RecordsClosed();
+            gate.RecordsClosed();
+            Assert.Equal(["records", "records", "main", "offer"], calls);
+        }
+        else
+        {
+            Assert.Equal(["main", "offer"], calls);
+        }
+    }
+
 
     /// <summary>
     /// A full setup, fresh or run again, records a mode as it goes past its Records step, so the step alone never opens after
