@@ -1483,6 +1483,11 @@ public sealed class TokenGuardNoticeTests : IDisposable
         string source = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(TokenLeakHelperStartTests.RepoDir(), "src", "PoolWatch", "Ui", "GuardNotice.cs")));
         Assert.Contains("public void Withdraw(bool prompt) => _ui.Post(_ => { _notProtected?.Close(); if (prompt) _prompt?.Close(); }, null);", source);
         Assert.Contains("prompt.FormClosed += (_, _) => { done.TrySetResult(false); if (_prompt == prompt) _prompt = null; }; _prompt = prompt;", source);
+        Assert.Contains("""("Turn on", async f => { f.Close(); await _turnOn(); }), ("Not now", null)""", source);
+        Assert.Contains("""("OK", f => { done.TrySetResult(true); f.Close(); return Task.CompletedTask; })""", source);
+        Assert.Contains("""("Cancel", f => { done.TrySetResult(false); f.Close(); return Task.CompletedTask; })""", source);
+        Assert.Contains("if (i == buttons.Length - 1) f.CancelButton = b;", source);
+        Assert.Contains("if (action is null) { f.Close(); return; }", source);
         Assert.Contains("notice.FormClosed += (_, _) => { if (_notProtected == notice) _notProtected = null; }; _notProtected = notice;", source);
     }
 

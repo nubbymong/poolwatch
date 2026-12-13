@@ -146,7 +146,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     public static string DeeperCaptureHint(Settings s) =>
         "Automatic captures include file activity to help identify the process behind the growth. This uses a heavier trace." +
         // The governor: a pool alert records only with CaptureOnAlert, a lag trip only with CpuTraceEnabled (CaptureGovernor).
-        (s.CaptureOnAlert || s.CpuTraceEnabled ? "" : " To use it, turn on tracing for new incidents in Advanced.");
+        (s.CaptureOnAlert || s.CpuTraceEnabled ? "" : " It has no effect yet. Turn on incident tracing in Advanced.");
 
     /// <summary>
     /// What a clear is like while it runs: said once wherever a button starts clearing (here, the setup guide's step and

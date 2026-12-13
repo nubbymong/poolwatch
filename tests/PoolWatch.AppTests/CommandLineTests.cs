@@ -475,17 +475,17 @@ public sealed class CommandLineTests
 
     public static TheoryData<string[]> ConflictingWindowsFloorModes => new()
     {
-        ["--stop-running", "--selftest"],
-        ["--stop-running", "--headless"],
-        ["--stop-running", "--tray"],
-        ["--uninstall-cleanup", "--ui-smoke", "1"],
-        ["--changes-dump", "changes.json", "--mark", "a note"],
-        ["--uninstall-cleanup", "--remove-clear-cache"],
-        ["--uninstall-cleanup", "--services-dump", "services.json"],
-        ["--uninstall-cleanup", "--service-off", "Fax"],
-        ["--changes-dump", "changes.json", "--service-restore", "all"],
-        ["--uninstall-cleanup", "--tasks-dump", "tasks.json"],
-        [.. Helper, "--uninstall-cleanup"],
+        new[] { "--stop-running", "--selftest" },
+        new[] { "--stop-running", "--headless" },
+        new[] { "--stop-running", "--tray" },
+        new[] { "--uninstall-cleanup", "--ui-smoke", "1" },
+        new[] { "--changes-dump", "changes.json", "--mark", "a note" },
+        new[] { "--uninstall-cleanup", "--remove-clear-cache" },
+        new[] { "--uninstall-cleanup", "--services-dump", "services.json" },
+        new[] { "--uninstall-cleanup", "--service-off", "Fax" },
+        new[] { "--changes-dump", "changes.json", "--service-restore", "all" },
+        new[] { "--uninstall-cleanup", "--tasks-dump", "tasks.json" },
+        Helper.Append("--uninstall-cleanup").ToArray(),
     };
 
     [Theory]

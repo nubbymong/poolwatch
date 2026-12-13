@@ -85,9 +85,14 @@ public sealed class OpeningNoticeTests
         string tray = File.ReadAllText(Path.Combine(ui, "TrayApp.cs"));
         string runner = File.ReadAllText(Path.Combine(ui, "UiRunner.cs"));
         Assert.Contains("_icon.DoubleClick += (_, _) => ShowWindow();", tray);
+        Assert.Contains("menu.Items.Add(\"Open AI Dev Companion\", null, (_, _) => ShowWindow());", tray);
+        Assert.Contains("ShowSignal.Listen(() => _ui.Post(_ => ShowWindow(), null)", tray);
+        Assert.Contains("_icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) _ = _guardTray.Clicked(); };", tray);
         Assert.Contains("_gate.Start(showWindow);", tray);
         Assert.Contains("_gate.ShowWindow", tray);
         Assert.Contains("OpeningNotice.ForStartup(opt.Tray, smoke)", runner);
+        Assert.Contains("_gate.UsesGuideForOpen ? _guide is { Visible: true } : _form is { Visible: true }", tray);
+        Assert.Contains("_opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), _gate.ShowWindow);", tray);
         Assert.Contains("Opening AI Dev Companion", OpeningNotice.Message);
     }
 }

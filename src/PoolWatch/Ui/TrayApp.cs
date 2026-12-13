@@ -240,7 +240,8 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _gate = new FirstRunGate(completed: () => Setup.Store.GuideCompleted, smoke: smoke, openSetup: OpenGuide, showMain: ShowMain,
             switchToAdvanced: tab => Form.ShowAdvanced(tab), switchToSimple: () => Form.ShowView(advanced: false),
             rememberView: advanced => _view?.Remember(advanced), startUpdates: () => _updates?.Start(),
-            recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords);
+            recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords,
+            recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true });
         _gate.Start(showWindow);
         // After an upgrade from a version without the urgent clear, it is off until it is chosen: with automatic clearing
         // on, a question asks once at this start (Turn on, Leave off, Decide later), once setup was completed; never in the
@@ -387,7 +388,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     public void ShowWindow()
     {
         // Read the fields, not Form: its getter constructs the main window on first use.
-        bool visible = Setup.Store.GuideCompleted ? _form is { Visible: true } : _guide is { Visible: true };
+        bool visible = _gate.UsesGuideForOpen ? _guide is { Visible: true } : _form is { Visible: true };
         _opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), _gate.ShowWindow);
     }
 
@@ -717,7 +718,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
 /// Once setup was completed but what PoolWatch keeps on disk was never chosen (an upgrade from 1.0.0-beta.2, whose setup
 /// had no Records step), the Records step opens alone at each start, until its Done, or a Settings save that changes the
 /// record mode or the cleanup days (<paramref name="recordsChosen"/>);
-/// the main window, when the start asked for it, shows once that step closes, Done or not. Every other way in is as usual.
+/// the main window, when requested, shows once that step closes. Another desktop request brings the open step forward.
 /// Without a window: the tray app passes what each of those does, and the tests pass fakes.
 /// </summary>
 /// <param name="completed">Setup was completed once (read each time: finishing setup marks it).</param>
@@ -730,8 +731,9 @@ internal sealed class TrayApp : ApplicationContext, IShell
 /// <param name="startUpdates">Starts the update check (once; again does nothing).</param>
 /// <param name="recordsChosen">What PoolWatch keeps on disk was chosen once (read each time: the Records step marks it). Null: always.</param>
 /// <param name="openRecords">Opens the Records step alone, or brings the setup window open to the front.</param>
+/// <param name="recordsOpen">Whether the Records step is already open.</param>
 internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action openSetup, Action showMain, Action<int> switchToAdvanced, Action switchToSimple,
-    Action<bool> rememberView, Action startUpdates, Func<bool>? recordsChosen = null, Action? openRecords = null)
+    Action<bool> rememberView, Action startUpdates, Func<bool>? recordsChosen = null, Action? openRecords = null, Func<bool>? recordsOpen = null)
 {
     /// <summary>The tray menu's item that opens setup (again).</summary>
     public const string MenuItem = "Run setup again...";
@@ -746,6 +748,10 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
     public static bool RecordsFirst(bool setupCompleted, bool recordsChosen, bool smoke) => setupCompleted && !recordsChosen && !smoke;
 
     private bool SetupFirstNow => SetupFirst(completed(), smoke);
+
+    private bool RecordsOpenNow => !smoke && recordsOpen?.Invoke() == true;
+
+    public bool UsesGuideForOpen => SetupFirstNow || RecordsOpenNow;
 
     /// <summary>The start asked for the main window, which waits for the Records step to close.</summary>
     private bool _mainAfterRecords;
@@ -775,10 +781,15 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
         ShowWindow();
     }
 
-    /// <summary>A way into the main window: setup instead while it was never completed.</summary>
+    /// <summary>Brings setup forward while incomplete or while the Records step is open.</summary>
     public void ShowWindow()
     {
         if (SetupFirstNow) openSetup();
+        else if (RecordsOpenNow && openRecords is not null)
+        {
+            _mainAfterRecords = true;
+            openRecords();
+        }
         else showMain();
     }
 

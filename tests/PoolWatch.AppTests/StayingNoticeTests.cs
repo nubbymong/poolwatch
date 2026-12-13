@@ -33,8 +33,11 @@ public class StayingNoticeTests
         Assert.Same(TrayIcons.App, window.Icon);
         Assert.Equal(FormBorderStyle.FixedSingle, window.FormBorderStyle);
         // A newer notice puts its words in it.
-        window.Say(NonPaged with { Text = "Kernel pool: Open files (File) is growing. PoolWatch is keeping an eye on Codex." });
-        Assert.Equal("Kernel pool: Open files (File) is growing. PoolWatch is keeping an eye on Codex.", window.Words);
+        window.Say(NonPaged with { Title = "Non-paged pool still rising", Text = "Kernel pool: Open files (File) is growing." });
+        Assert.Equal("AI Dev Companion: Non-paged pool still rising", window.Text);
+        Assert.Equal("Kernel pool: Open files (File) is growing.", window.Words);
+        Assert.False(window.TakesFocusAsItShows);
+        Assert.False(window.Visible);
         // Open app opens the main window.
         window.OpenPressed();
         Assert.Equal(1, opened);

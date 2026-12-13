@@ -503,6 +503,33 @@ public sealed partial class SetupWizardTests
         Assert.Equal(["main"], calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASecondLaunchBringsTheOpenRecordsStepForwardAndKeepsTheSavedView(bool advanced)
+    {
+        var calls = new List<string>();
+        var openedViews = new List<bool>();
+        bool recordsOpen = false;
+        var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
+            showMain: () => { calls.Add("main"); openedViews.Add(advanced); },
+            switchToAdvanced: _ => calls.Add("advanced"), switchToSimple: () => calls.Add("simple"),
+            rememberView: _ => calls.Add("remember"), startUpdates: () => calls.Add("updates"),
+            recordsChosen: () => false, openRecords: () => { recordsOpen = true; calls.Add("records"); },
+            recordsOpen: () => recordsOpen);
+
+        gate.Start(showWindow: false);
+        Assert.True(gate.UsesGuideForOpen);
+        gate.ShowWindow();
+        Assert.Equal(["records", "updates", "records"], calls);
+
+        recordsOpen = false;
+        gate.RecordsClosed();
+        Assert.False(gate.UsesGuideForOpen);
+        Assert.Equal(["records", "updates", "records", "main"], calls);
+        Assert.Equal(advanced, Assert.Single(openedViews));
+    }
+
     /// <summary>
     /// A full setup, fresh or run again, records a mode as it goes past its Records step, so the step alone never opens after
     /// it; and the tray app wires the gate to setup.json's record and to the step alone (read from its code).
@@ -522,7 +549,8 @@ public sealed partial class SetupWizardTests
         }
         Assert.Equal(1, host.RecordsChosen);
         string tray = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "TrayApp.cs"));
-        Assert.Contains("recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords);", tray);
+        Assert.Contains("recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords,", tray);
+        Assert.Contains("recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true });", tray);
         Assert.Contains("new SetupWizardForm(Setup, firstRun: false, advanced: _view?.Advanced == true, recordsOnly: true);", tray);
         Assert.Contains("_gate.RecordsClosed();", tray);
         string host2 = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "Setup", "SetupSession.cs"));
