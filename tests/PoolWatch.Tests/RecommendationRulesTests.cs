@@ -195,11 +195,11 @@ public class RecommendationRulesTests
     /// you, in Settings.
     /// </summary>
     [Theory]
-    [InlineData(SignInState.TaskOff, "Your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " +
+    [InlineData(SignInState.TaskOff, "Your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. To turn it on, " +
                                      "tick Start AI Dev Companion when I sign in, in Settings.")]
-    [InlineData(SignInState.TriggerOff, "The sign-in trigger of your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. " +
+    [InlineData(SignInState.TriggerOff, "The sign-in trigger of your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. " +
                                         "To turn it on, tick Start AI Dev Companion when I sign in, in Settings.")]
-    [InlineData(SignInState.NoTrigger, "Your PoolWatch logon task has no sign-in trigger, so PoolWatch does not start when you sign in. To have it " +
+    [InlineData(SignInState.NoTrigger, "Your AI Dev Companion logon task has no sign-in trigger, so AI Dev Companion does not start when you sign in. To have it " +
                                        "start then, tick Start AI Dev Companion when I sign in, in Settings.")]
     public void ALogonTaskKeptOffIsSaidAsSuchAndNotOfferedAgain(SignInState state, string said)
     {
@@ -211,12 +211,12 @@ public class RecommendationRulesTests
     }
 
     /// <summary>
-    /// A logon task that is there but does not start PoolWatch for another reason (no highest privileges where they are
+    /// A logon task that is there but does not start AI Dev Companion for another reason (no highest privileges where they are
     /// needed), or may not (not read; asked about at each start), is offered: the offer says why, and that Turn on
     /// replaces it.
     /// </summary>
     [Theory]
-    [InlineData(SignInState.NotHighest, "Your PoolWatch logon task runs without highest privileges, so it cannot start PoolWatch.")]
+    [InlineData(SignInState.NotHighest, "Your AI Dev Companion logon task runs without highest privileges, so it cannot start AI Dev Companion.")]
     [InlineData(SignInState.NotKnown, "PoolWatch could not read all of its logon task's settings.")]
     [InlineData(SignInState.NotSafe, "PoolWatch asks about its logon task at each start; its question says why.")]
     public void ALogonTaskThereForAnotherReasonIsOfferedSayingTurnOnReplacesIt(SignInState state, string why)

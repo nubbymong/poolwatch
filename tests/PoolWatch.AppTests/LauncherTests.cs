@@ -457,7 +457,7 @@ public sealed class LauncherTests
         Assert.Equal([Self, Program], judged);
         string? why = Why(changeable: f => f == Program ? "The permissions of the folder let users without administrator rights change what is in it." : null);
         Assert.Contains("could change what this launcher starts as administrator", why);
-        Assert.Contains("Install PoolWatch again", why);
+        Assert.Contains("Install AI Dev Companion again", why);
         Assert.NotNull(Why(changeable: f => f == Self ? "x." : null));
         // What it says for each reason the shared rules give.
         var place = new launcher::PoolWatch.Engine.OpenPlace(Install + @"\app", Program, launcher::PoolWatch.Engine.OpenBecause.FolderRules);
@@ -619,6 +619,21 @@ public sealed class LauncherTests
                         launcher::PoolWatch.Launcher.Native.AppUserModelId + "\"\n", iss);
         Assert.Single(Regex.Matches(iss, @"(?m)^Name: "));
     }
+
+
+    [Fact]
+    public void BothExecutablesUseTheNewDisplayIdentity()
+    {
+        string root = TrayIconsTests.RepoRoot();
+        foreach (var project in new[] { "src/PoolWatch/PoolWatch.csproj", "src/PoolWatch.Launcher/PoolWatch.Launcher.csproj" })
+        {
+            string source = File.ReadAllText(Path.Combine(root, project));
+            Assert.Contains("<Product>AI Dev Companion</Product>", source);
+            Assert.Contains("<AssemblyTitle>AI Dev Companion</AssemblyTitle>", source);
+            Assert.Contains("<AssemblyName>PoolWatch</AssemblyName>", source);
+        }
+    }
+
 
     [Fact]
     public void OnCtrlCTheLauncherKeepsWaitingForPoolWatchButAClosingConsoleEndsIt()

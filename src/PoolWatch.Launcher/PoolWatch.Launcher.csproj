@@ -27,7 +27,8 @@
     <AssemblyName Condition="'$(PublishAot)' == 'true'">PoolWatch</AssemblyName>
     <RootNamespace>PoolWatch.Launcher</RootNamespace>
     <!-- The name the administrator prompt shows. -->
-    <AssemblyTitle>PoolWatch</AssemblyTitle>
+    <Product>AI Dev Companion</Product>
+    <AssemblyTitle>AI Dev Companion</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\PoolWatch\Assets\poolwatch.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

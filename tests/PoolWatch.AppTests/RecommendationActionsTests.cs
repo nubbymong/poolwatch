@@ -57,7 +57,7 @@ public sealed class RecommendationActionsTests : IDisposable
         Assert.Contains("(turned on from the setup guide)", Assert.Single(_system.TimelineLines));
 
         _system.Calls.Clear();
-        _system.LogonError = "PoolWatch did not create the logon task: it runs from a folder you can change.";
+        _system.LogonError = "AI Dev Companion did not create the logon task: it runs from a folder you can change.";
         (ok, message) = await Run(RecommendationId.StartAtSignIn);
         Assert.False(ok);
         Assert.EndsWith("it runs from a folder you can change.", message);

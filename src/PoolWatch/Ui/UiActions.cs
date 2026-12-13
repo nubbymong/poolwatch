@@ -51,7 +51,7 @@ internal sealed class UiActions
 
     // ---------------------------------------------------------------- Clear cache
 
-    public const string NotElevated = "Clear cache needs PoolWatch to run as administrator (start PoolWatch normally: it asks for that).";
+    public const string NotElevated = "Clear cache needs AI Dev Companion to run as administrator (start AI Dev Companion normally: it asks for that).";
 
     public void ClearCacheNow(IWin32Window? owner)
     {
@@ -122,7 +122,7 @@ internal sealed class UiActions
         if (!CacheHelper.IsElevated) { MessageBox.Show(owner, NotElevated, "AI Dev Companion"); return; }
         var old = _analysis.Diagnostics.Cache.HelperStatus?.OldTasks ?? [];
         string list = old.Count > 0 ? string.Join("\n", old.Select(n => $@"{CacheHelper.Folder}\{n}")) : "(none found just now)";
-        if (MessageBox.Show(owner, "An older PoolWatch installed these SYSTEM tasks for Clear cache. PoolWatch clears the cache itself now and no longer " +
+        if (MessageBox.Show(owner, "An older PoolWatch installed these SYSTEM tasks for Clear cache. AI Dev Companion clears the cache itself now and no longer " +
                 $"uses them:\n\n{list}\n\nRemove them, and the helper files in {CacheHelper.OldHelperDir}? (Your own clear task, if any, is not touched.)",
                 "AI Dev Companion: old clear-cache tasks", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         var removed = CacheHelper.RemoveOldTasks();
@@ -160,7 +160,7 @@ internal sealed class UiActions
         if (UiData.WriteOpenIncident(_analysis, dir) is false)
         {
             MessageBox.Show(owner, "The open incident's folder could not be written just now (poolwatch.log says why), so it was not exported: " +
-                "its files would be behind what PoolWatch knows. Try again in a moment.", "Export report");
+                "its files would be behind what AI Dev Companion knows. Try again in a moment.", "Export report");
             return;
         }
         // Its events.csv holds the first part of its window while it is open: the zip has both ends, from memory, and a
@@ -288,7 +288,7 @@ internal sealed class UiActions
     /// </summary>
     public static void OpenWebPage(string url)
     {
-        if (!Credits.IsAllowedLink(url)) throw new ArgumentException("not one of PoolWatch's web pages", nameof(url));
+        if (!Credits.IsAllowedLink(url)) throw new ArgumentException("not one of AI Dev Companion's web pages", nameof(url));
         try { Process.Start(new ProcessStartInfo(ExplorerPath, $"\"{url}\"") { UseShellExecute = false }); } catch { }
     }
 }

@@ -194,10 +194,10 @@ internal static class LogonTask
         // the CI UI test).
         if (Engine.LogonTaskPolicy.WhyNotRegister(Environment.ProcessPath, Engine.RunFlags.AllowAnyLocation, Engine.RunFlags.UiSmoke,
                 Engine.InstallGuard.AdminRoots()) is { } why)
-            return (false, "PoolWatch did not create the logon task: " + why + ".");
+            return (false, "AI Dev Companion did not create the logon task: " + why + ".");
         string exe = Environment.ProcessPath!;
         if (Engine.LaunchGate.LauncherOf(exe, Engine.LayoutFiles.OnDisk) is not { } launcher)
-            return (false, $"PoolWatch did not create the logon task: its launcher, {Engine.LaunchGate.ExpectedLauncher(exe)}, which the task starts, is not there, or is not of this PoolWatch's version. Install PoolWatch again.");
+            return (false, $"AI Dev Companion did not create the logon task: its launcher, {Engine.LaunchGate.ExpectedLauncher(exe)}, which the task starts, is not there, or is not of this AI Dev Companion's version. Install AI Dev Companion again.");
         // /xml instead of /tr: schtasks' defaults would stop the monitor after 72 h and skip it on battery.
         string xml = checkWrite(xmlPath);
         File.WriteAllText(xml, TaskXml(launcher, System.Security.Principal.WindowsIdentity.GetCurrent().Name, on, signInTrigger), System.Text.Encoding.Unicode);
@@ -215,7 +215,7 @@ internal static class LogonTask
     internal static string TaskXml(string launcher, string user, bool on = true, bool signInTrigger = true) => $"""
         <?xml version="1.0" encoding="UTF-16"?>
         <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-          <RegistrationInfo><Description>PoolWatch kernel pool monitor (tray), started at logon with highest privileges.</Description></RegistrationInfo>
+          <RegistrationInfo><Description>AI Dev Companion kernel pool monitor (tray), started at logon with highest privileges.</Description></RegistrationInfo>
           <Triggers><LogonTrigger><Enabled>{(signInTrigger ? "true" : "false")}</Enabled><UserId>{System.Security.SecurityElement.Escape(user)}</UserId></LogonTrigger></Triggers>
           <Principals><Principal id="Author"><UserId>{System.Security.SecurityElement.Escape(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
           <Settings>

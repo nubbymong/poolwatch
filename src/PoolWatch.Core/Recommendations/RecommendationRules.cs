@@ -151,21 +151,21 @@ public static class RecommendationRules
     /// </summary>
     public static string? KeptOffText(SignInState state) => state switch
     {
-        SignInState.TaskOff => "Your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " + SignInStates.TickInSettings + ".",
-        SignInState.TriggerOff => "The sign-in trigger of your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " +
+        SignInState.TaskOff => "Your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. To turn it on, " + SignInStates.TickInSettings + ".",
+        SignInState.TriggerOff => "The sign-in trigger of your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. To turn it on, " +
                                   SignInStates.TickInSettings + ".",
-        SignInState.NoTrigger => "Your PoolWatch logon task has no sign-in trigger, so PoolWatch does not start when you sign in. To have it start then, " +
+        SignInState.NoTrigger => "Your AI Dev Companion logon task has no sign-in trigger, so AI Dev Companion does not start when you sign in. To have it start then, " +
                                  SignInStates.TickInSettings + ".",
         _ => null,
     };
 
     /// <summary>
-    /// Why a logon task that is there does not start PoolWatch when you sign in, or may not, for a state where setting it up
+    /// Why a logon task that is there does not start AI Dev Companion when you sign in, or may not, for a state where setting it up
     /// again replaces it (the setup guide's switch, the suggestion's Turn on); null for no task, and for the other states.
     /// </summary>
     public static string? ReplacedWhy(SignInState state) => state switch
     {
-        SignInState.NotHighest => "Your PoolWatch logon task runs without highest privileges, so it cannot start PoolWatch.",
+        SignInState.NotHighest => "Your AI Dev Companion logon task runs without highest privileges, so it cannot start AI Dev Companion.",
         SignInState.NotKnown => "PoolWatch could not read all of its logon task's settings.",
         SignInState.NotSafe => "PoolWatch asks about its logon task at each start; its question says why.",
         _ => null,

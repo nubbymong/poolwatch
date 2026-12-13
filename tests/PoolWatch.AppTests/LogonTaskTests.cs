@@ -113,10 +113,10 @@ public class LogonTaskTests
         Assert.Equal(Judgement.Fine, Judge(other, Desktop, trusted: false).Judgement);
         var notThis = Judge(other);
         Assert.Equal(Judgement.Untrusted, notThis.Judgement);
-        Assert.Contains(@"it starts C:\Program Files (x86)\PoolWatch\PoolWatch.exe rather than this PoolWatch's launcher (" + Launcher + ")", notThis.Message);
+        Assert.Contains(@"it starts C:\Program Files (x86)\PoolWatch\PoolWatch.exe rather than this AI Dev Companion's launcher (" + Launcher + ")", notThis.Message);
         var older = Judge(new ExistingTask(@"C:\Program Files\Old PoolWatch\PoolWatch.exe", "--tray", true));
         Assert.Equal(Judgement.Outdated, older.Judgement);
-        Assert.Contains("not PoolWatch's launcher", older.Message);
+        Assert.Contains("not AI Dev Companion's launcher", older.Message);
     }
 
     /// <summary>
@@ -132,17 +132,17 @@ public class LogonTaskTests
         {
             var v = Judge(new ExistingTask(older, "--tray", true));
             Assert.Equal((Judgement.Outdated, older), (v.Judgement, v.Program));
-            Assert.Contains("not of the same version as the PoolWatch below it (" + Path.Combine(Path.GetDirectoryName(older)!, "app", "PoolWatch.exe") + ")", v.Message);
+            Assert.Contains("not of the same version as the AI Dev Companion below it (" + Path.Combine(Path.GetDirectoryName(older)!, "app", "PoolWatch.exe") + ")", v.Message);
             // Which of the two is older is not known here, so what follows from it is said only for that case.
             Assert.EndsWith("). If it is an older PoolWatch without a launcher, left there when a newer copy was unpacked over it, at sign-in " +
-                            "PoolWatch would get your account's environment as it is, not the clean one its launcher gives it.", v.Message);
+                            "AI Dev Companion would get your account's environment as it is, not the clean one its launcher gives it.", v.Message);
             Assert.DoesNotContain("may be", v.Message);
             Assert.True(v.CanRePoint);
             // The launcher beside it is fine for the PoolWatch installed there.
             Assert.Equal(Judgement.Fine, Judge(new ExistingTask(launcher, "--tray", true), Path.Combine(Path.GetDirectoryName(launcher)!, "app", "PoolWatch.exe")).Judgement);
         }
         // Where the program below it is the one that is not a launcher, it is said as certain.
-        Assert.EndsWith("or an older PoolWatch without a launcher), so at sign-in PoolWatch would get your account's environment as it is, " +
+        Assert.EndsWith("or an older PoolWatch without a launcher), so at sign-in AI Dev Companion would get your account's environment as it is, " +
                         "not the clean one its launcher gives it.", LogonTaskPolicy.OutdatedMessage(Installed, LaunchGate.LauncherState.NoProgramBelow, highest: true));
     }
 
@@ -158,13 +158,13 @@ public class LogonTaskTests
         var files = new LayoutFiles(p => !p.Equals(gone, StringComparison.OrdinalIgnoreCase) && Versions.ContainsKey(p), p => Versions.GetValueOrDefault(p));
         var v = LogonTaskPolicy.Judge(Mine(new ExistingTask(gone, "--tray", true)), Installed, true, Roots, Me, files);
         Assert.Equal((Judgement.Outdated, gone), (v.Judgement, v.Program));
-        Assert.Equal($"Your PoolWatch logon task starts {gone} with highest privileges, which is not there, so PoolWatch does not start when you sign in.", v.Message);
+        Assert.Equal($"Your AI Dev Companion logon task starts {gone} with highest privileges, which is not there, so AI Dev Companion does not start when you sign in.", v.Message);
         Assert.DoesNotContain("program itself", v.Message);
         Assert.True(v.CanRePoint);
         // Each state says its own thing.
-        Assert.Contains("PoolWatch's program itself, or an older PoolWatch without a launcher",
+        Assert.Contains("AI Dev Companion's program itself, or an older PoolWatch without a launcher",
             LogonTaskPolicy.OutdatedMessage(Installed, LaunchGate.LauncherState.NoProgramBelow, highest: false));
-        Assert.StartsWith($"Your PoolWatch logon task starts {Installed}, which", LogonTaskPolicy.OutdatedMessage(Installed, LaunchGate.LauncherState.NoProgramBelow, highest: false));
+        Assert.StartsWith($"Your AI Dev Companion logon task starts {Installed}, which", LogonTaskPolicy.OutdatedMessage(Installed, LaunchGate.LauncherState.NoProgramBelow, highest: false));
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class LogonTaskTests
         Assert.Equal(Enum.Parse<Judgement>(judgement), Judge(new ExistingTask(command, "--tray", true), Desktop, trusted: false).Judgement);
 
     [Theory]
-    [InlineData(@"""C:\Program Files\PoolWatch\PoolWatch.exe""", true)]           // quoted: this PoolWatch's launcher
+    [InlineData(@"""C:\Program Files\PoolWatch\PoolWatch.exe""", true)]           // quoted: this AI Dev Companion's launcher
     [InlineData(@"C:\Program Files\PoolWatch\PoolWatch-selfcontained.exe", true)] // its second name in this install folder
     [InlineData(@"C:\Program Files (x86)\PoolWatch\PoolWatch.exe", false)]      // admin-only, but not this PoolWatch
     [InlineData(@"C:\Program Files (x86)\Tool\tool.exe", false)]
@@ -288,7 +288,7 @@ public class LogonTaskTests
     [InlineData("", null, You, InteractiveToken, true, "rather than --tray")]
     [InlineData("--tray", @"C:\Users\alice\Downloads", You, InteractiveToken, true, @"it starts PoolWatch in C:\Users\alice\Downloads")]
     [InlineData("--tray", null, Other, InteractiveToken, true, @"it runs as PC\bob, not as you")]
-    [InlineData("--tray", null, null, InteractiveToken, true, "an account PoolWatch could not read")]
+    [InlineData("--tray", null, null, InteractiveToken, true, "an account AI Dev Companion could not read")]
     [InlineData("--tray", null, You, 1 /* a stored password */, true, "does not run in your session")]
     [InlineData("--tray", null, You, null, true, "does not run in your session")]
     [InlineData("--tray", null, You, InteractiveToken, false, "does not run with highest privileges")]
@@ -296,7 +296,7 @@ public class LogonTaskTests
     {
         var v = JudgeAsIs(Own(arguments: arguments, workingDirectory: workingDirectory, user: user, logonType: logonType, highest: highest));
         Assert.Equal(Judgement.Untrusted, v.Judgement);
-        Assert.StartsWith("Your PoolWatch logon task is not the one PoolWatch makes:", v.Message);
+        Assert.StartsWith("Your AI Dev Companion logon task is not the one AI Dev Companion makes:", v.Message);
         Assert.Contains(what, v.Message);
         Assert.True(v.CanRePoint); // PoolWatch's own task, for this PoolWatch's launcher, takes its place on a yes
         Assert.Equal(Judgement.Fine, JudgeAsIs(Own(arguments: " --tray ")).Judgement);
@@ -436,7 +436,7 @@ public class LogonTaskTests
         var desktop = new ExistingTask(Desktop, "--tray", true);
         var repointed = Check(desktop, LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register"], repointed.calls);
-        Assert.Contains("replaced it with PoolWatch's own task, which starts " + Launcher, Assert.Single(repointed.findings).Title);
+        Assert.Contains("replaced it with AI Dev Companion's own task, which starts " + Launcher, Assert.Single(repointed.findings).Title);
 
         var removed = Check(desktop, LogonTaskCheck.Answer.Remove);
         Assert.Equal(["remove"], removed.calls);
@@ -462,7 +462,7 @@ public class LogonTaskTests
         var outdated = new ExistingTask(Installed, "--tray", true);
         var left = Check(outdated, LogonTaskCheck.Answer.Leave);
         Assert.Equal((1, 0), (left.asked, left.calls.Count));
-        Assert.Contains("not PoolWatch's launcher", Assert.Single(left.findings).Title);
+        Assert.Contains("not AI Dev Companion's launcher", Assert.Single(left.findings).Title);
         Assert.Equal(["register"], Check(outdated, LogonTaskCheck.Answer.RePoint).calls);
         Assert.Equal(["remove"], Check(outdated, LogonTaskCheck.Answer.Remove).calls);
         // Headless passes "not trusted" and always answers Leave: said, nothing changed.
@@ -504,7 +504,7 @@ public class LogonTaskTests
     public void ARePointThatFailsIsSaid()
     {
         var r = Check(new ExistingTask(Desktop, "--tray", true), LogonTaskCheck.Answer.RePoint, registerError: "access denied");
-        Assert.Contains("could not be replaced with PoolWatch's own task, which starts " + Launcher + ": access denied", Assert.Single(r.findings).Title);
+        Assert.Contains("could not be replaced with AI Dev Companion's own task, which starts " + Launcher + ": access denied", Assert.Single(r.findings).Title);
         // The real one returns any failure as its reason, so the owner's answer is always reported.
         string register = MainWindowLayoutTests.Block(File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "TrayIcons.cs")),
             "public string? RegisterCurrent(bool on = true, bool signInTrigger = true)");
@@ -524,17 +524,17 @@ public class LogonTaskTests
         var off = Check(new ExistingTask(Desktop, "--tray", true, Enabled: false), LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register off"], off.calls);
         Assert.False(off.verdict.On);
-        Assert.EndsWith("You replaced it with PoolWatch's own task, which starts " + Launcher + "; it stays off, as it was.", Assert.Single(off.findings).Title);
+        Assert.EndsWith("You replaced it with AI Dev Companion's own task, which starts " + Launcher + "; it stays off, as it was.", Assert.Single(off.findings).Title);
         var outdatedOff = Check(new ExistingTask(Installed, "--tray", true, Enabled: false), LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register off"], outdatedOff.calls);
         var on = Check(new ExistingTask(Desktop, "--tray", true), LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register"], on.calls);
-        Assert.EndsWith("You replaced it with PoolWatch's own task, which starts " + Launcher + ".", Assert.Single(on.findings).Title);
+        Assert.EndsWith("You replaced it with AI Dev Companion's own task, which starts " + Launcher + ".", Assert.Single(on.findings).Title);
         // Its sign-in trigger turned off: the task stays on, its trigger off.
         var triggerOff = Check(new ExistingTask(Desktop, "--tray", true, SignInTrigger: Trigger.Off), LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register trigger off"], triggerOff.calls);
         Assert.Equal(((bool?)true, (Trigger?)Trigger.Off), (triggerOff.verdict.On, triggerOff.verdict.SignInTrigger));
-        Assert.EndsWith("You replaced it with PoolWatch's own task, which starts " + Launcher + "; its sign-in trigger stays off, as it was.", Assert.Single(triggerOff.findings).Title);
+        Assert.EndsWith("You replaced it with AI Dev Companion's own task, which starts " + Launcher + "; its sign-in trigger stays off, as it was.", Assert.Single(triggerOff.findings).Title);
         var bothOff = Check(new ExistingTask(Installed, "--tray", true, Enabled: false, SignInTrigger: Trigger.Off), LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register off trigger off"], bothOff.calls);
         Assert.EndsWith("; it and its sign-in trigger stay off, as they were.", Assert.Single(bothOff.findings).Title);
@@ -542,24 +542,24 @@ public class LogonTaskTests
         var none = Check(new ExistingTask(Desktop, "--tray", true, SignInTrigger: Trigger.None), LogonTaskCheck.Answer.RePoint);
         Assert.Equal(["register trigger off"], none.calls);
         Assert.Equal((Trigger?)Trigger.None, none.verdict.SignInTrigger);
-        Assert.EndsWith("You replaced it with PoolWatch's own task, which starts " + Launcher + "; it has PoolWatch's sign-in trigger, turned off, as it had none.", Assert.Single(none.findings).Title);
+        Assert.EndsWith("You replaced it with AI Dev Companion's own task, which starts " + Launcher + "; it has AI Dev Companion's sign-in trigger, turned off, as it had none.", Assert.Single(none.findings).Title);
         // Not read: registered on, and the outcome says what was turned on.
         var unread = Check(null, LogonTaskCheck.Answer.RePoint, readError: new IOException("x"));
         Assert.Equal(["register"], unread.calls);
         Assert.Equal(((bool?)null, (Trigger?)null), (unread.verdict.On, unread.verdict.SignInTrigger));
-        Assert.EndsWith("You replaced it with PoolWatch's own task, which starts " + Launcher + "; it and its sign-in trigger are turned on, as whether they were on could not be read.",
+        Assert.EndsWith("You replaced it with AI Dev Companion's own task, which starts " + Launcher + "; it and its sign-in trigger are turned on, as whether they were on could not be read.",
             Assert.Single(unread.findings).Title);
         Assert.Equal("; it is turned on, as whether it was on could not be read", LogonTaskCheck.RePointKept(null, Trigger.On));
         Assert.Equal("; its sign-in trigger stays off, as it was; it is turned on, as whether it was on could not be read", LogonTaskCheck.RePointKept(null, Trigger.Off));
         Assert.Equal("; it stays off, as it was; its sign-in trigger is turned on, as whether it was on could not be read", LogonTaskCheck.RePointKept(false, null));
         Assert.Equal("", LogonTaskCheck.RePointKept(true, Trigger.On));
         // What the question adds.
-        const string tick = " so PoolWatch does not start when you sign in (tick Start AI Dev Companion when I sign in, in Settings, when you want it to)";
+        const string tick = " so AI Dev Companion does not start when you sign in (tick Start AI Dev Companion when I sign in, in Settings, when you want it to)";
         Assert.Equal("; the task stays off, as it is now," + tick, LogonTaskCheck.RePointKeeps(false, Trigger.On));
         Assert.Equal("; its sign-in trigger stays off, as it is now," + tick, LogonTaskCheck.RePointKeeps(true, Trigger.Off));
         Assert.Equal("; the task and its sign-in trigger stay off, as they are now," + tick, LogonTaskCheck.RePointKeeps(false, Trigger.Off));
-        Assert.Equal("; it has no sign-in trigger now, and gets PoolWatch's, turned off, as its only trigger," + tick, LogonTaskCheck.RePointKeeps(true, Trigger.None));
-        Assert.Equal("; the task stays off, as it is now; it has no sign-in trigger now, and gets PoolWatch's, turned off, as its only trigger," + tick,
+        Assert.Equal("; it has no sign-in trigger now, and gets AI Dev Companion's, turned off, as its only trigger," + tick, LogonTaskCheck.RePointKeeps(true, Trigger.None));
+        Assert.Equal("; the task stays off, as it is now; it has no sign-in trigger now, and gets AI Dev Companion's, turned off, as its only trigger," + tick,
             LogonTaskCheck.RePointKeeps(false, Trigger.None));
         Assert.Equal("; the task is turned on, as whether it was on could not be read", LogonTaskCheck.RePointKeeps(null, Trigger.On));
         Assert.Equal("; the task and its sign-in trigger are turned on, as whether they were on could not be read", LogonTaskCheck.RePointKeeps(null, null));

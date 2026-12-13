@@ -6,6 +6,8 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>PoolWatch</AssemblyName>
+    <Product>AI Dev Companion</Product>
+    <AssemblyTitle>AI Dev Companion</AssemblyTitle>
     <RootNamespace>PoolWatch</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\poolwatch.ico</ApplicationIcon>

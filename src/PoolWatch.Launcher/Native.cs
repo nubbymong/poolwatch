@@ -183,7 +183,7 @@ internal static unsafe partial class Native
         return CreateWellKnownSid(WinBuiltinAdministratorsSid, 0, sid, &size) && CheckTokenMembership(0, sid, &member) && member != 0;
     }
 
-    public static void ShowError(string text) => MessageBoxW(0, text, "PoolWatch", MB_OK | MB_ICONERROR);
+    public static void ShowError(string text) => MessageBoxW(0, text, "AI Dev Companion", MB_OK | MB_ICONERROR);
 
     /// <summary>
     /// The AppUserModelID the launcher gives the PoolWatch it starts when it was not started from a shortcut, always with

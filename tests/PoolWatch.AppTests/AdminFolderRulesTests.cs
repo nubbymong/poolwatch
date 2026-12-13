@@ -370,7 +370,7 @@ public class AdminFolderRulesTests
         // And the start refuses with a message that names the file.
         string? why = InstallGuard.WhyNotFrom(PwExe, Places(new() { [dll] = Sddl.AdminOnlyAnd(UsersModify) }));
         Assert.Contains(@"The permissions of C:\Program Files\PoolWatch\pdh-helper.dll, in PoolWatch's folder, let users without administrator rights change it", why);
-        Assert.Contains("Uninstall PoolWatch, delete that folder, and install it again", why);
+        Assert.Contains("Uninstall AI Dev Companion, delete that folder, and install it again", why);
         Assert.Contains(@"C:\Program Files\PoolWatch\evil.dll, in PoolWatch's folder, is a link",
             InstallGuard.WhyNotFrom(PwExe, Places([], Install(new FolderEntry(PwFolder + @"\evil.dll", false, true)))));
     }
@@ -400,20 +400,20 @@ public class AdminFolderRulesTests
         const string folder = PwFolder, exe = PwExe;
         Assert.Null(InstallGuard.WhyNotFrom(exe, Places([])));
         string? open = InstallGuard.WhyNotFrom(exe, Places(new() { [folder] = Sddl.AdminOnlyAnd(UsersModify) }));
-        Assert.StartsWith("PoolWatch runs as administrator and must not run from a folder you can write to", open);
+        Assert.StartsWith("AI Dev Companion runs as administrator and must not run from a folder you can write to", open);
         Assert.Contains(@"The permissions of C:\Program Files\PoolWatch or a folder above it let users without administrator rights change", open);
-        Assert.Contains("Uninstall PoolWatch, delete that folder, and install it again", open);
+        Assert.Contains("Uninstall AI Dev Companion, delete that folder, and install it again", open);
         Assert.Contains("The permissions of C:\\Program Files\\PoolWatch\\PoolWatch.exe let users without administrator rights change it",
             InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.AdminOnlyAnd(UsersModify) })));
-        Assert.Contains("Uninstall PoolWatch, delete that folder, and install it again", InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.AdminOnlyAnd(UsersModify) })));
+        Assert.Contains("Uninstall AI Dev Companion, delete that folder, and install it again", InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.AdminOnlyAnd(UsersModify) })));
         foreach (var unreadable in new[] { folder, exe })
-            Assert.Contains(@"PoolWatch could not read the permissions of C:\Program Files\PoolWatch\PoolWatch.exe, C:\Program Files\PoolWatch or a folder above it",
+            Assert.Contains(@"AI Dev Companion could not read the permissions of C:\Program Files\PoolWatch\PoolWatch.exe, C:\Program Files\PoolWatch or a folder above it",
                 InstallGuard.WhyNotFrom(exe, Places(new() { [unreadable] = Sddl.Unreadable })));
         Assert.Contains("Install it to", InstallGuard.WhyNotFrom(@"C:\Users\someone\Downloads\PoolWatch.exe", Places([])));
         Assert.Contains(@"C:\Program Files\PoolWatch\PoolWatch.exe is a link to a file elsewhere, so PoolWatch cannot check the folders that file is in.",
             InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.Link })));
-        Assert.Contains("Uninstall PoolWatch, delete that folder, and install it again", InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.Link })));
-        Assert.Contains(@"PoolWatch could not read the permissions of C:\Program Files\PoolWatch\PoolWatch.exe",
+        Assert.Contains("Uninstall AI Dev Companion, delete that folder, and install it again", InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.Link })));
+        Assert.Contains(@"AI Dev Companion could not read the permissions of C:\Program Files\PoolWatch\PoolWatch.exe",
             InstallGuard.WhyNotFrom(exe, Places(new() { [exe] = Sddl.NotThere }))); // the running exe, renamed since it started
         Assert.Contains(@"C:\Program Files\PoolWatch leads through a link to D:\PoolWatch, a place outside Program Files",
             InstallGuard.WhyNotFrom(exe, Places([], realPath: f => f.Equals(folder, StringComparison.OrdinalIgnoreCase) ? @"D:\PoolWatch" : f)));
@@ -432,10 +432,10 @@ public class AdminFolderRulesTests
         Assert.Contains($"The permissions of {launcher} let users without administrator rights change it",
             InstallGuard.WhyNotStartFrom(program, At(new() { [launcher] = Sddl.AdminOnlyAnd(UsersModify) }), onlyLauncher, NoFiles));
         Assert.Contains($"{launcher} is a link to a file elsewhere", InstallGuard.WhyNotStartFrom(program, At(new() { [launcher] = Sddl.Link }), onlyLauncher, NoFiles));
-        Assert.Contains($"PoolWatch could not read the permissions of {launcher}", InstallGuard.WhyNotStartFrom(program, At(new() { [launcher] = Sddl.NotThere }), onlyLauncher, NoFiles));
+        Assert.Contains($"AI Dev Companion could not read the permissions of {launcher}", InstallGuard.WhyNotStartFrom(program, At(new() { [launcher] = Sddl.NotThere }), onlyLauncher, NoFiles));
         Assert.Contains($"The permissions of {other} let users", InstallGuard.WhyNotStartFrom(program, At(new() { [other] = Sddl.AdminOnlyAnd(UsersModify) }), both, NoFiles));
         Assert.Null(InstallGuard.WhyNotStartFrom(program, At(new() { [other] = Sddl.AdminOnlyAnd(UsersModify) }), onlyLauncher, NoFiles)); // not there: not started
-        Assert.Contains($"PoolWatch could not read the permissions of {launcher}", InstallGuard.WhyNotStartFrom(program, At(new() { [launcher] = Sddl.NotThere }), _ => false, NoFiles));
+        Assert.Contains($"AI Dev Companion could not read the permissions of {launcher}", InstallGuard.WhyNotStartFrom(program, At(new() { [launcher] = Sddl.NotThere }), _ => false, NoFiles));
         // The program's own answer comes first.
         Assert.Contains($"The permissions of {program} let users",
             InstallGuard.WhyNotStartFrom(program, At(new() { [program] = Sddl.AdminOnlyAnd(UsersModify), [launcher] = Sddl.Link }), onlyLauncher, NoFiles));
@@ -517,7 +517,7 @@ public class AdminFolderRulesTests
                 // with the real listing, the check of PoolWatch's own folder refuses it first, at the same folder.
                 var places = new AdminPlaces([dir], Rules([]).Read, Itself, _ => []);
                 Assert.Contains($"could not list the files in {app} to check", InstallGuard.WhyNotStartFrom(program, places, _ => true, InstallGuard.FilesBelow));
-                Assert.Contains($"PoolWatch could not read the permissions of {held}",
+                Assert.Contains($"AI Dev Companion could not read the permissions of {held}",
                     InstallGuard.WhyNotStartFrom(program, places with { Contents = InstallGuard.FolderEntries }, _ => true, InstallGuard.FilesBelow));
             }
             Assert.False(Directory.Exists(held));

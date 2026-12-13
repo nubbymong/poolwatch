@@ -126,10 +126,10 @@ public sealed class TrayAppNoticeTests
         said.Clear();
         Start(["--headless"], listens: true);
         Assert.Equal(0, asked);
-        Assert.Equal(["console: PoolWatch is already running."], said);
+        Assert.Equal(["console: AI Dev Companion is already running."], said);
         // Program.Main passes the real ask, the console and the box.
         string program = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Program.cs")));
-        Assert.Contains("() => AlreadyRunning(opt, Engine.ShowSignal.Send, Console.Error.WriteLine, text => MessageBox.Show(text, \"PoolWatch\")),", program);
+        Assert.Contains("() => AlreadyRunning(opt, Engine.ShowSignal.Send, Console.Error.WriteLine, text => MessageBox.Show(text, \"AI Dev Companion\")),", program);
     }
 
     /// <summary>

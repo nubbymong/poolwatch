@@ -11,7 +11,7 @@ public sealed record Credit(string Name, string What, string Licence, string Url
 /// <summary>The credits, and the only web pages PoolWatch opens (<see cref="IsAllowedLink"/>).</summary>
 public static class Credits
 {
-    public const string RepoUrl = "https://github.com/nubbymong/ai-dev-companion";
+    public const string RepoUrl = "https://github.com/nubbymong/poolwatch";
     public const string NoticesUrl = RepoUrl + "/blob/main/THIRD-PARTY-NOTICES.md";
 
     /// <summary>

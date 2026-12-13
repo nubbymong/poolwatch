@@ -185,13 +185,13 @@ internal static class LaunchGate
         if (step == Step.Run) return null;
         if (step == Step.Refuse)
             return Refuse(wait, InstallGuard.IsElevated
-                ? $"PoolWatch was started with .NET start-up variables in its environment ({string.Join(", ", knobs)}), which its launcher " +
-                  "never passes on, so it did not start. Start PoolWatch from its Start menu shortcut."
-                : "PoolWatch needs administrator rights, and it was started without them. Start PoolWatch from its Start menu shortcut.");
+                ? $"AI Dev Companion was started with .NET start-up variables in its environment ({string.Join(", ", knobs)}), which its launcher " +
+                  "never passes on, so it did not start. Use the PoolWatch shortcut in Start."
+                : "AI Dev Companion needs administrator rights, and it was started without them. Use the PoolWatch shortcut in Start.");
         if (Environment.ProcessPath is not { } exe)
-            return Refuse(wait, "PoolWatch could not tell where it is, so it could not start through its launcher. Start PoolWatch from its Start menu shortcut.", ExitCodes.NotStarted);
+            return Refuse(wait, "AI Dev Companion could not tell where it is, so it could not start through its launcher. Use the PoolWatch shortcut in Start.", ExitCodes.NotStarted);
         if (LauncherOf(exe, LayoutFiles.OnDisk) is not { } launcher)
-            return Refuse(wait, $"PoolWatch starts through its launcher, {ExpectedLauncher(exe)}, which is not there, or is not of this PoolWatch's version. Install PoolWatch again.", ExitCodes.NotStarted);
+            return Refuse(wait, $"AI Dev Companion starts through its launcher, {ExpectedLauncher(exe)}, which is not there, or does not match this version of AI Dev Companion. Install AI Dev Companion again.", ExitCodes.NotStarted);
         return HandOver(launcher, args, elevate: step == Step.Elevate, wait);
     }
 
@@ -211,7 +211,7 @@ internal static class LaunchGate
         Process? started;
         try { started = Process.Start(psi); }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return ExitCodes.NotStarted; } // ERROR_CANCELLED: the prompt was declined
-        catch (Exception ex) { return Refuse(wait, $"PoolWatch could not start {launcher}: {ex.Message}", ExitCodes.NotStarted); }
+        catch (Exception ex) { return Refuse(wait, $"AI Dev Companion could not start {launcher}: {ex.Message}", ExitCodes.NotStarted); }
         using var launched = started;
         if (!wait || launched is null) return ExitCodes.Done;
         // Ctrl+C reaches the PoolWatch the launcher started, which stops on its own; this copy waits for it.
@@ -235,7 +235,7 @@ internal static class LaunchGate
     private static int Refuse(bool console, string why, int code = ExitCodes.Refused)
     {
         Console.Error.WriteLine(why);
-        if (!console) MessageBox.Show(why, "PoolWatch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!console) MessageBox.Show(why, "AI Dev Companion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         return code;
     }
 }
