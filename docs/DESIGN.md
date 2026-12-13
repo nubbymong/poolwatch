@@ -324,19 +324,21 @@ on), and every lasting one is listed under Active changes, where it can be put b
 - **Staying light.** What only the window shows (the suggestions, the known-issue notes, the next-clear line) is
   worked out at most once a minute while the window is visible, never per sample. Incidents and the Pool causes
   rankings keep only what they print; a released tag keeps its ranking until the window hides (a released row shows
-  no cause; only Copy summary reads it). Hiding the window releases every page's data that its first refresh after
-  showing works out again (`MainForm.ReleaseWhileHidden`): the rankings and the Pool causes list, the graph's points
-  and clears and its RAM columns (the Advanced view's, with Show RAM on; that refresh reads the graph and the header
-  even without a new sample), and the Tasks and startup apps rows with what each costs, in the tab and in its list,
-  and the detail panel's text (a read of them that ends while the window is hidden works out no row). What no refresh
-  rebuilds stays: the Services list (read again only after a change, Refresh or a change of PoolWatch's record, and it
+  no cause; only Copy summary reads it). While Services or Tasks and startup apps is open, the window drops the graph's
+  points, clear marks and RAM columns, and skips refreshing the graph and its growth stats. The graph is read again as
+  soon as you return to it, even without a new sample. Hiding the window also releases data the first refresh after
+  showing can rebuild (`MainForm.ReleaseWhileHidden`): the rankings and the Pool causes list, the graph's points, clear
+  marks and RAM columns (with Show RAM on in the Advanced view), and the Tasks and startup apps rows with what each
+  costs, in the tab and in its list, and the detail panel's text (a read of them that ends while the window is hidden
+  works out no row). What no refresh rebuilds stays: the Services list (read again only after a change, Refresh or a change of PoolWatch's record, and it
   holds your ticks), the tasks and startup apps as read (every 5 minutes while their tab shows), the Simple view's
   cards (made again only when what they say changes) and the short texts of the header and the tiles. Opening the
   Advanced view on a tab reads only that tab. A switch of view or tab is laid out once, with the header that changes
   with it (`MainForm.LayOutOnce`): the smaller header of the Services tabs moves everything under it, and laid out one
   change at a time a switch laid the whole view out twice. A new sample lays the header out again only when a text its
-  size is measured from changed (the ring of the next clear moves every sample and only repaints). A compacting full
-  collection of PoolWatch's own heap, with `EmptyWorkingSet`, runs at 30 s, 90 s and 3 minutes after start-up, when
+  size is measured from changed. A change to the next clear's ring alone repaints only in the full header. The smaller
+  header keeps the current ring value for when the full header returns. A compacting full collection of PoolWatch's own
+  heap, with `EmptyWorkingSet`, runs at 30 s, 90 s and 3 minutes after start-up, when
   the window hides, and when any other window of PoolWatch's stops showing (About, Report an issue, Active changes,
   Settings and its Advanced grid, setup, and every other: `OtherWindows`, which counts them each time the UI thread
   goes idle, as WinForms raises no event when any window closes). Building a window touches pages that stay in the
