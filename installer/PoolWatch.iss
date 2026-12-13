@@ -3927,7 +3927,7 @@ begin
             'with what was not done.', [PartCount - MaxShown])
         else if PartCount = MaxShown + 1 then
           Text := Text + #13#10#13#10 + 'The other change put back only in part is named next, with what was not done.';
-      MsgBox(Text + #13#10#13#10 + 'PoolWatch''s reports, logs and settings (' + DataDir + ') are to be deleted too.',
+      MsgBox(Text + #13#10#13#10 + 'AI Dev Companion''s reports, logs and settings (' + DataDir + ') are to be deleted too.',
         mbInformation, MB_OK);
       ShowRestPutBackInPart(DataDir);
     end;

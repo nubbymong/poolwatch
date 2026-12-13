@@ -887,7 +887,7 @@ public sealed class UninstallerTests
         Assert.Equal(told, BlocksAround("DeleteDataWanted", "Text := PutBackDone(DataDir); if SummaryNamesMore(DataDir, PartCount) then if PartCount > MaxShown + 1 then " +
             "Text := Text + #13#10#13#10 + Format('The other %d changes put back only in part are named next, ' + 'with what was not done.', [PartCount - MaxShown]) " +
             "else if PartCount = MaxShown + 1 then Text := Text + #13#10#13#10 + 'The other change put back only in part is named next, with what was not done.'; " +
-            "MsgBox(Text + #13#10#13#10 + 'PoolWatch''s reports, logs and settings (' + DataDir + ') are to be deleted too.', mbInformation, MB_OK); " +
+            "MsgBox(Text + #13#10#13#10 + 'AI Dev Companion''s reports, logs and settings (' + DataDir + ') are to be deleted too.', mbInformation, MB_OK); " +
             "ShowRestPutBackInPart(DataDir);"));
         Assert.Equal(4, Block("DeleteDataWanted", told).Count);
         Assert.Equal(asked, BlocksAround("DeleteDataWanted", "Result := MsgBox(Text + #13#10#13#10 + 'Also delete AI Dev Companion''s reports, logs and settings (' + DataDir + ')?', " +
@@ -1206,7 +1206,7 @@ public sealed class UninstallerTests
                         'with what was not done.', [PartCount - MaxShown])
                     else if PartCount = MaxShown + 1 then
                       Text := Text + #13#10#13#10 + 'The other change put back only in part is named next, with what was not done.';
-                  MsgBox(Text + #13#10#13#10 + 'PoolWatch''s reports, logs and settings (' + DataDir + ') are to be deleted too.',
+                  MsgBox(Text + #13#10#13#10 + 'AI Dev Companion''s reports, logs and settings (' + DataDir + ') are to be deleted too.',
                     mbInformation, MB_OK);
                   ShowRestPutBackInPart(DataDir);
                 end;
@@ -6401,7 +6401,7 @@ public sealed class UninstallerTests
             "if SummaryNamesMore(DataDir, PartCount) then if PartCount > MaxShown + 1 then Text := Text + #13#10#13#10 + " +
             "Format('The other %d changes put back only in part are named next, ' + 'with what was not done.', [PartCount - MaxShown]) " +
             "else if PartCount = MaxShown + 1 then Text := Text + #13#10#13#10 + 'The other change put back only in part is named next, with what was not done.'; " +
-            "MsgBox(Text + #13#10#13#10 + 'PoolWatch''s reports, logs and settings (' + DataDir + ') are to be deleted too.', mbInformation, MB_OK); ShowRestPutBackInPart(DataDir);"));
+            "MsgBox(Text + #13#10#13#10 + 'AI Dev Companion''s reports, logs and settings (' + DataDir + ') are to be deleted too.', mbInformation, MB_OK); ShowRestPutBackInPart(DataDir);"));
         Assert.Equal(4, Block("DeleteDataWanted", "if HasSwitch('DELETEDATA') then", "if not UninstallSilent then").Count);
         Assert.Equal(["if HasSwitch('DELETEDATA') then"], BlocksAround("DeleteDataWanted", "if not UninstallSilent then begin ... end; Result := True;"));
         // Only reached once every change was put back; the delete, then what it left.
@@ -7189,7 +7189,7 @@ public sealed class UninstallerTests
             notice += "\r\n\r\n" + PascalFormat("The other %d changes put back only in part are named next, with what was not done.", partCount - maxShown);
         else if (SummaryNamesMoreAsTheScript(summary) && partCount == maxShown + 1)
             notice += "\r\n\r\nThe other change put back only in part is named next, with what was not done.";
-        var boxes = new List<string> { notice + $"\r\n\r\nPoolWatch's reports, logs and settings ({dataDir}) are to be deleted too." };
+        var boxes = new List<string> { notice + $"\r\n\r\nAI Dev Companion's reports, logs and settings ({dataDir}) are to be deleted too." };
         for (int first = maxShown; first < partly.Count; first += maxShown)
         {
             var these = partly.Skip(first).Take(maxShown).ToList();
@@ -7270,7 +7270,7 @@ public sealed class UninstallerTests
         Assert.Equal(3, boxes.Count);
         Assert.StartsWith("AI Dev Companion put back these changes only in part:\r\n" + string.Concat(Enumerable.Range(1, 10).Select(Line)) + "\r\nAnd 13 more.", boxes[0]);
         Assert.EndsWith("\r\nAnd 2 more.\r\n\r\nThe other 13 changes put back only in part are named next, with what was not done." +
-                        "\r\n\r\nPoolWatch's reports, logs and settings (C:\\ProgramData\\PoolWatch) are to be deleted too.", boxes[0]);
+                        "\r\n\r\nAI Dev Companion's reports, logs and settings (C:\\ProgramData\\PoolWatch) are to be deleted too.", boxes[0]);
         Assert.Equal("AI Dev Companion put back these changes only in part (11 to 20 of 23):\r\n" + string.Concat(Enumerable.Range(11, 10).Select(Line)), boxes[1]);
         Assert.Equal("AI Dev Companion put back these changes only in part (21 to 23 of 23):\r\n" + string.Concat(Enumerable.Range(21, 3).Select(Line)), boxes[2]);
         // Every one of them is named once, across the boxes.
@@ -7314,7 +7314,7 @@ public sealed class UninstallerTests
                (SummaryNamesMoreAsTheScript(summary)
                    ? $"\r\n\r\nuninstall-summary.txt in {dataDir} names them all{(partCount > 0 ? ", with what was not done" : "")}. Answer No to keep it."
                    : "") +
-               $"\r\n\r\nAlso delete PoolWatch's reports, logs and settings ({dataDir})?";
+               $"\r\n\r\nAlso delete AI Dev Companion's reports, logs and settings ({dataDir})?";
     }
 
     /// <summary>
@@ -7362,11 +7362,11 @@ public sealed class UninstallerTests
 
         string eleven = DeleteQuestionAsTheScript(Summary(11, 0), DataDir);
         Assert.EndsWith("\r\nAnd 1 more.\r\n\r\nuninstall-summary.txt in C:\\ProgramData\\PoolWatch names them all, with what was not done. Answer No to keep it." +
-                        "\r\n\r\nAlso delete PoolWatch's reports, logs and settings (C:\\ProgramData\\PoolWatch)?", eleven);
+                        "\r\n\r\nAlso delete AI Dev Companion's reports, logs and settings (C:\\ProgramData\\PoolWatch)?", eleven);
         // Eleven put back plainly and none in part: the file names them all, and nothing was left undone, so it says
         // nothing of what was not done.
         Assert.EndsWith("\r\nAnd 1 more.\r\n\r\nuninstall-summary.txt in C:\\ProgramData\\PoolWatch names them all. Answer No to keep it." +
-                        "\r\n\r\nAlso delete PoolWatch's reports, logs and settings (C:\\ProgramData\\PoolWatch)?", DeleteQuestionAsTheScript(Summary(0, 11), DataDir));
+                        "\r\n\r\nAlso delete AI Dev Companion's reports, logs and settings (C:\\ProgramData\\PoolWatch)?", DeleteQuestionAsTheScript(Summary(0, 11), DataDir));
         // Eleven put back plainly and one in part (named in the box): the file says what was not done for that one too.
         Assert.Contains("names them all, with what was not done. Answer No to keep it.", DeleteQuestionAsTheScript(Summary(1, 11), DataDir));
         Assert.True(SummaryNamesMoreAsTheScript(Summary(11, 10)));
