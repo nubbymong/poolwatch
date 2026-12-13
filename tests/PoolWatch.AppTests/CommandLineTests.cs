@@ -560,6 +560,7 @@ public sealed class CommandLineTests
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null && program is null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, "PoolWatch.slnx")))
                 program = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Path.Combine(dir.FullName, "src", "PoolWatch", "Program.cs")), @"\s+", " ");
+        Assert.NotNull(program);
         Assert.Contains("var tell = TellingFor(opt, consoleMode); if (!MeetsWindowsFloor", program);
 
         int launch = program.IndexOf("Engine.LaunchGate.Check(args,", StringComparison.Ordinal);

@@ -100,7 +100,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     /// <summary>The lines under the box, always shown: what you will notice, how long it lasts and how to stop it.</summary>
     public const string TokenGuardHint =
         "While it is on, other programs can bring their windows to the front by themselves and take your keystrokes; most people find that rare. " +
-        "It lasts until you sign out, and AI Dev Companion turns it on again each time it starts, until you untick this to end it.";
+        "It lasts until you sign out. The app turns it on again each time it starts, until you untick this to end it.";
     /// <summary>
     /// The box's tooltip, one sentence a line (a tooltip wraps only at the screen's edge). True to
     /// <see cref="Core.TokenGuard.GuardPolicy"/>: the workaround goes on unless two tests in a row on the build were clean, and
@@ -110,8 +110,8 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
         "Windows 11 24H2 and 25H2 leak a little of the kernel pool each time one program starts another.\n" +
         "AI Dev Companion checks for the leak when it starts, and when you turn this on.\n" +
         "Unless two tests in a row on this build found none, it turns the workaround on.\n" +
-        "Windows lets only the program in front turn it on, so AI Dev Companion may ask you for one click.\n" +
-        "Unticking this puts back the setting AI Dev Companion changed; Save says if Windows did not allow it.";
+        "Windows lets only the program in front turn it on. The app may ask you for one click.\n" +
+        "Unticking this puts back the setting AI Dev Companion changed.\nSave says if Windows refused.";
 
     /// <summary>The update notices' box and the line under it, as the setup guide says them.</summary>
     public const string UpdatesLabel = "Tell me when a new version is out.";
@@ -144,9 +144,9 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
 
     /// <summary>The one-line explanation under Deeper capture, honest about whether it does anything with the current settings.</summary>
     public static string DeeperCaptureHint(Settings s) =>
-        "Traces AI Dev Companion records by itself also record file activity, which helps name the process behind the growth (a heavier trace)." +
+        "Automatic captures include file activity to help identify the process behind the growth. This uses a heavier trace." +
         // The governor: a pool alert records only with CaptureOnAlert, a lag trip only with CpuTraceEnabled (CaptureGovernor).
-        (s.CaptureOnAlert || s.CpuTraceEnabled ? "" : " It has no effect yet: turn on a trace for new incidents under Advanced first.");
+        (s.CaptureOnAlert || s.CpuTraceEnabled ? "" : " To use it, turn on tracing for new incidents in Advanced.");
 
     /// <summary>
     /// What a clear is like while it runs: said once wherever a button starts clearing (here, the setup guide's step and

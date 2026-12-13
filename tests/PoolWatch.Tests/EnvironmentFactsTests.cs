@@ -257,7 +257,7 @@ public class EnvironmentFactsTests
     }
 
     [Fact]
-    public void AnArmPcIsToldThisBuildIsUntestedThere()
+    public void AnArmPcIsToldThisBuildRunsThroughX64Emulation()
     {
         var arm = Sample() with { Architecture = "ARM64" };
         Assert.Equal("ARM64 processor. AI Dev Companion runs through Windows x64 emulation on this PC.", arm.PlainLines()[1]);

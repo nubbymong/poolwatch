@@ -1183,7 +1183,7 @@ public sealed class TokenLeakHelperStartTests : IDisposable
         Assert.Contains("new(() => Path.Combine(TokenLeakGuard.GuardDirOf(paths), FileName), paths.Guard.CheckReal, TokenGuardNative.SignInId, TokenGuardNative.GetForegroundLockTimeout, TokenGuardNative.SetForegroundLockTimeout, log);", setting);
         string editor = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(RepoDir(), "src", "PoolWatch", "Ui", "SettingsEditor.cs")));
         Assert.Contains("else if (apply.TurnsGuardOff(running)) guardOff = _analysis.Diagnostics.Guard.TurnOff();", editor);
-        Assert.Contains("foreach (string? more in new[] { guardOff, clearStaysOff }) if (more is not null) said += \"\\n\\n\" + more; MessageBox.Show(owner, said, \"PoolWatch\");", editor);
+        Assert.Contains("foreach (string? more in new[] { guardOff, clearStaysOff }) if (more is not null) said += \"\\n\\n\" + more; MessageBox.Show(owner, said, \"AI Dev Companion\");", editor);
     }
 
     [Fact]
