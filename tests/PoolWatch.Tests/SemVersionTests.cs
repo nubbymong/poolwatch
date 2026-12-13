@@ -1,3 +1,4 @@
+using PoolWatch.Core;
 using PoolWatch.Core.Updates;
 
 namespace PoolWatch.Tests;
@@ -88,6 +89,10 @@ public class SemVersionTests
     [InlineData("https://GitHub.com/nubbymong/poolwatch/releases/tag/v1.2.0", false)]
     [InlineData("https://github.com/nubbymong/poolwatch-fork/releases/tag/v1.2.0", false)]
     [InlineData("https://github.com/someone/poolwatch/releases/tag/v1.2.0", false)]
+    [InlineData("https://github.com/Nubbymong/poolwatch/releases/tag/v1.2.0", false)]
+    [InlineData("https://github.com/nubbymong/poolwatch/releases/Tag/v1.2.0", false)]
+    [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/v1..2", false)]
+    [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/v\uFF11.2.0", false)]
     [InlineData("https://github.com.example.net/nubbymong/poolwatch/releases/tag/v1.2.0", false)]
     [InlineData("https://github.com/nubbymong/poolwatch/releases/../../other/releases", false)]
     [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/%2e%2e", false)]
@@ -97,7 +102,14 @@ public class SemVersionTests
     [InlineData("https://github.com/nubbymong/poolwatch/releases/tag/v1\\x", false)]
     [InlineData(" https://github.com/nubbymong/poolwatch/releases/tag/v1.2.0", false)]
     [InlineData(null, false)]
-    public void OpensOnlyPoolWatchReleasePages(string? url, bool valid) => Assert.Equal(valid, ReleasePage.IsValid(url));
+    public void OpensOnlyPoolWatchReleasePages(string? url, bool valid)
+    {
+        foreach (string? page in new[] { url, url?.Replace("/poolwatch", "/ai-dev-companion", StringComparison.Ordinal) })
+        {
+            Assert.Equal(valid, ReleasePage.IsValid(page));
+            if (page is not null) Assert.Equal(valid, Credits.IsAllowedLink(page));
+        }
+    }
 
     [Fact]
     public void NamesAReleasesPageByItsTag()

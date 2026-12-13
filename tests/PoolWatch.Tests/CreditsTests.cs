@@ -92,6 +92,10 @@ public class CreditsTests
     [InlineData("https://evil.example/")]
     [InlineData("http://github.com/nubbymong/poolwatch")]
     [InlineData("https://github.com/nubbymong/poolwatchx")]
+    [InlineData("https://github.com/nubbymong/ai-dev-companion")]
+    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=x")]
+    [InlineData("https://github.com/nubbymong/AI-Dev-Companion/releases/tag/v1.2.0")]
+    [InlineData("https://github.com/nubbymong/PoolWatch/releases/tag/v1.2.0")]
     [InlineData("https://github.com/nubbymong/poolwatch/")]
     [InlineData("https://github.com/nubbymong/poolwatch/issues/new")]
     [InlineData("https://github.com/nubbymong/poolwatch/issues/new?title=\"x\" calc.exe")]
@@ -107,6 +111,21 @@ public class CreditsTests
     [Fact]
     public void AnIssueAddressOverTheLimitMayNotBeOpened() =>
         Assert.False(Credits.IsAllowedLink(IssueReport.NewIssueUrl + "?title=" + new string('a', IssueReport.MaxUrlLength)));
+
+    [Fact]
+    public void BothRepositoryNamesOpenOnlyReleasePages()
+    {
+        const string oldPath = "https://github.com/nubbymong/poolwatch/releases/tag/";
+        const string newPath = "https://github.com/nubbymong/ai-dev-companion/releases/tag/";
+        foreach (var path in new[] { oldPath, newPath })
+        {
+            Assert.True(ReleasePage.IsValid(path + "v1.1.2"));
+            Assert.True(Credits.IsAllowedLink(path + "v1.1.2"));
+            Assert.True(ReleasePage.IsValid(path.PadRight(200, 'a')));
+            Assert.False(ReleasePage.IsValid(path.PadRight(201, 'a')));
+            Assert.False(Credits.IsAllowedLink(path.PadRight(201, 'a')));
+        }
+    }
 
     [Fact]
     public void AnUpdateNoticeMayOpenItsReleasesOwnPageAndNothingElseThere()

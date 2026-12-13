@@ -36,10 +36,8 @@ internal sealed record UpdateResult(DateTime CheckedUtc, UpdateOutcome Outcome);
 internal sealed class UpdateCheck : IDisposable
 {
     /// <summary>
-    /// github.com/nubbymong/poolwatch by its number, not its name: the number stays with the repository through a rename
-    /// or a transfer and is never given to another one, so whoever holds the name later cannot answer for PoolWatch. The
-    /// release page must still be on that name's pages (<see cref="ReleasePage"/>), so after a rename the check fails
-    /// quietly rather than follow it.
+    /// The number stays with the repository through a rename or a transfer, so whoever holds the name later cannot
+    /// answer for PoolWatch. Only the two exact release paths in <see cref="ReleasePage"/> are accepted.
     /// </summary>
     public const string RepositoryId = "1435312349";
     public const string LatestUrl = "https://api.github.com/repositories/" + RepositoryId + "/releases/latest";
@@ -275,7 +273,7 @@ internal sealed class UpdateCheck : IDisposable
     }
 
     /// <summary>
-    /// GitHub's latest release: a stable SemVer tag and that release's own page (<see cref="ReleasePage.For"/>, so a notice
+    /// GitHub's latest release: a stable SemVer tag and that release's own page (<see cref="ReleasePage.IsFor"/>, so a notice
     /// never names one release and opens another), or why not.
     /// </summary>
     private static Answer ParseRelease(byte[] json)
@@ -289,7 +287,7 @@ internal sealed class UpdateCheck : IDisposable
             if (!SemVersion.TryParse(tag, out var version)) return Answer.Fail("the release tag is not a version");
             if (version.IsPreRelease || Flag(root, "prerelease") || Flag(root, "draft")) return Answer.NotStable;
             string? page = Text(root, "html_url");
-            return page == ReleasePage.For(tag) && ReleasePage.IsValid(page)
+            return ReleasePage.IsFor(page, tag)
                 ? new(version, page, null)
                 : Answer.Fail("the release page is not PoolWatch's page for that release");
         }
@@ -373,7 +371,7 @@ internal sealed class UpdateCheck : IDisposable
             string? latestText = Text(root, "latest"), page = Text(root, "page");
             if (latestText is not null || page is not null) // none yet when no check has worked
             {
-                if (!SemVersion.TryParse(latestText, out var latest) || latest.IsPreRelease || !ReleasePage.IsValid(page) || !IsPageOf(latest, page)) return null;
+                if (!SemVersion.TryParse(latestText, out var latest) || latest.IsPreRelease || !IsPageOf(latest, page)) return null;
                 _latest = (latest, page!);
             }
             Available = NewerThanRunning();
@@ -416,12 +414,12 @@ internal sealed class UpdateCheck : IDisposable
     }
 
     /// <summary>
-    /// Whether <paramref name="page"/> is the page of the release <paramref name="version"/> under a tag that
-    /// <see cref="ParseRelease"/> takes for it (the version with a small or a capital "v" before it, or alone: "v1.2.0",
-    /// "1.2.0"), so a saved notice never names one release and opens another, as an answer from GitHub never does.
+    /// The cache saves the version without its tag prefix. The saved page must match that version under either
+    /// repository name, with the prefix "v", "V" or none.
     /// </summary>
     private static bool IsPageOf(SemVersion version, string? page) =>
-        page == ReleasePage.For("v" + version) || page == ReleasePage.For("V" + version) || page == ReleasePage.For(version.ToString());
+        ReleasePage.IsFor(page, "v" + version) || ReleasePage.IsFor(page, "V" + version) ||
+        ReleasePage.IsFor(page, version.ToString());
 
     /// <summary>A plain handler for the one request: no cookies, and no redirects (the address is fixed, so one is a failure, never followed).</summary>
     internal static SocketsHttpHandler NewHandler() => new() { AllowAutoRedirect = false, UseCookies = false };

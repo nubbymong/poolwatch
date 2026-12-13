@@ -22,6 +22,11 @@ public sealed class UpdateCheckPropertyTests : IDisposable
     private readonly Log _log;
     private static readonly DateTime Now = new(2026, 10, 28, 9, 0, 0, DateTimeKind.Utc);
     private static readonly SemVersion Running = new(1, 2, 3);
+    private static readonly string[] ReleasePaths =
+    [
+        "https://github.com/nubbymong/poolwatch/releases/",
+        "https://github.com/nubbymong/ai-dev-companion/releases/",
+    ];
 
     public UpdateCheckPropertyTests()
     {
@@ -80,20 +85,21 @@ public sealed class UpdateCheckPropertyTests : IDisposable
             from prefix in Gen.Elements("v", "", "V")
             from prerelease in Gen.Elements(false, false, true)
             from draft in Gen.Elements(false, false, true)
+            from path in Gen.Elements(ReleasePaths)
             from page in Gen.Elements("its own", "another release's", "a download")
-            select (v, tag: prefix + v, prerelease, draft, page);
+            select (v, tag: prefix + v, prerelease, draft, path, page);
         ForAll(200, releases, r =>
         {
             string url = r.page switch
             {
-                "its own" => ReleasePage.For(r.tag),
-                "another release's" => ReleasePage.For("v9.9.9"),
-                _ => ReleasePage.Prefix + "download/" + r.tag + "/PoolWatch.exe",
+                "its own" => r.path + "tag/" + r.tag,
+                "another release's" => r.path + "tag/v9.9.9",
+                _ => r.path + "download/" + r.tag + "/PoolWatch.exe",
             };
             var (result, available) = Ask(Encoding.UTF8.GetBytes(Release(r.tag, url, r.prerelease, r.draft)));
             bool stable = !r.v.IsPreRelease && !r.prerelease && !r.draft;
             var expected = !stable ? UpdateOutcome.UpToDate
-                : url != ReleasePage.For(r.tag) || !ReleasePage.IsValid(url) ? UpdateOutcome.Failed
+                : r.page != "its own" ? UpdateOutcome.Failed
                 : r.v.CompareTo(Running) > 0 ? UpdateOutcome.Newer
                 : UpdateOutcome.UpToDate;
             Assert.Equal(new UpdateResult(Now, expected), result);
@@ -107,15 +113,22 @@ public sealed class UpdateCheckPropertyTests : IDisposable
         string[] values =
         [
             "\"v1.2.4\"", "\"v99.0.0\"", "\"V2.0.0\"", "\"1.2.4\"", "\"v1.2.4+build\"", "\"v1.2.4-rc.1\"", "\"v1.2.3\"",
-            JsonSerializer.Serialize(ReleasePage.For("v99.0.0")), JsonSerializer.Serialize(ReleasePage.Prefix + "download/v99.0.0/PoolWatch.exe"),
-            "\"https://github.com/someone-else/poolwatch/releases/tag/v99.0.0\"", JsonSerializer.Serialize(ReleasePage.For("v99.0.0") + "?x=1"),
+            "\"https://github.com/someone-else/poolwatch/releases/tag/v99.0.0\"",
+            .. ReleasePaths.SelectMany(path => new[]
+            {
+                JsonSerializer.Serialize(path + "tag/v99.0.0"),
+                JsonSerializer.Serialize(path + "download/v99.0.0/PoolWatch.exe"),
+                JsonSerializer.Serialize(path + "tag/v99.0.0?x=1"),
+            }),
         ];
-        string[] newer = [Release("v1.2.4", ReleasePage.For("v1.2.4"), false, false), Release("v2.0.0", ReleasePage.For("v2.0.0"), false, false)];
-        var seeds = Gen.Elements(newer.Append(Release("v2.0.0-rc.1", ReleasePage.For("v2.0.0-rc.1"), true, false)).ToArray());
+        var newer = from path in Gen.Elements(ReleasePaths)
+                    from tag in Gen.Elements("v1.2.4", "v2.0.0")
+                    select Release(tag, path + "tag/" + tag, false, false);
+        var seeds = Gen.OneOf(newer, Gen.Elements(ReleasePaths).Select(path => Release("v2.0.0-rc.1", path + "tag/v2.0.0-rc.1", true, false)));
         // And an answer that would offer an update but for its size: just over the limit, so it must be refused.
         var bodies = Gen.OneOf(
             AsBytes(Mutated(seeds, values)),
-            JustOver(Gen.Elements(newer), UpdateCheck.MaxResponseBytes).Select(t => Encoding.UTF8.GetBytes(t)),
+            JustOver(newer, UpdateCheck.MaxResponseBytes).Select(t => Encoding.UTF8.GetBytes(t)),
             AnyBytes);
         var answers = from body in bodies from statesLength in Gen.Elements(true, false) select (body, statesLength);
         ForAll(300, answers, a =>
@@ -129,7 +142,11 @@ public sealed class UpdateCheckPropertyTests : IDisposable
             Assert.False(version!.IsPreRelease);
             Assert.True(version.CompareTo(Running) > 0, available.Version);
             Assert.True(ReleasePage.IsValid(available.PageUrl), available.PageUrl);
-            Assert.Contains(available.PageUrl, new[] { ReleasePage.For("v" + version), ReleasePage.For("V" + version), ReleasePage.For(version.ToString()) });
+            using var answer = JsonDocument.Parse(a.body);
+            string tag = answer.RootElement.GetProperty("tag_name").GetString()!;
+            Assert.Contains(tag, new[] { "v" + version, "V" + version, version.ToString() });
+            Assert.Contains(available.PageUrl, ReleasePaths.Select(path => path + "tag/" + tag));
+            Assert.Equal(answer.RootElement.GetProperty("html_url").GetString(), available.PageUrl);
         });
     }
 

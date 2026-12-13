@@ -339,13 +339,16 @@ public class UntrustedInputPropertyTests
     [Fact]
     public void AReleasePageIsOnlyEverOneOfPoolWatchsReleases()
     {
-        string tagPage = ReleasePage.For("");
-        var urls = Gen.OneOf(AnyText, Edited(Gen.Elements(tagPage + "v1.2.0", tagPage + "v1.0.0-rc.1", ReleasePage.Prefix, ReleasePage.Prefix + "download/v1.0.0/PoolWatch.exe")));
+        string[] paths = ["https://github.com/nubbymong/poolwatch/releases/", "https://github.com/nubbymong/ai-dev-companion/releases/"];
+        var seeds = from path in Gen.Elements(paths)
+                    from suffix in Gen.Elements("tag/v1.2.0", "tag/v1.0.0-rc.1", "", "download/v1.0.0/PoolWatch.exe")
+                    select path + suffix;
+        var urls = Gen.OneOf(AnyText, Edited(seeds));
         ForAll(1000, urls, url =>
         {
             if (!ReleasePage.IsValid(url)) return;
-            Assert.StartsWith(tagPage, url);
-            Assert.InRange(url.Length, tagPage.Length + 1, ReleasePage.MaxLength);
+            string tagPage = Assert.Single(paths.Select(p => p + "tag/"), p => url.StartsWith(p, StringComparison.Ordinal));
+            Assert.InRange(url.Length, tagPage.Length + 1, 200);
             string tag = url[tagPage.Length..];
             Assert.DoesNotContain("..", tag);
             Assert.All(tag, c => Assert.True(char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_', url));

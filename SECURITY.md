@@ -375,9 +375,12 @@ PoolWatch run their code, change the wrong thing, or leak data.
   `PoolWatch/<version>` and an `Accept` header asking for GitHub's JSON (`application/vnd.github+json`). GitHub sees
   the IP address it comes from, and it goes through the PC's proxy when one is set. Redirects are not followed,
   the request gives up after 15 seconds, and an answer over 1 MiB is refused (unread when its length says so). Only a
-  stable release is offered (a pre-release or a draft never is), and only when its page is that release's own page under
-  `https://github.com/nubbymong/poolwatch/releases/tag/`. The check never downloads or runs anything: the notice only
-  opens that page in your browser when you click. There is no telemetry, crash upload or symbol server.
+  stable release is offered (a pre-release or a draft never is). Its page must be exactly
+  `https://github.com/nubbymong/poolwatch/releases/tag/<tag>` or
+  `https://github.com/nubbymong/ai-dev-companion/releases/tag/<tag>`, with the tag exactly as GitHub returned it.
+  These are the two names of the same repository before and after the planned rename. A saved page is checked again
+  against the saved version at start-up. The check never downloads or runs anything. The notice opens that page in
+  your browser only when you click. There is no telemetry, crash upload or symbol server.
 - **Known-issue packs** (`knowledge/*.json`) are built into PoolWatch and change only with a release; PoolWatch does not
   download them. Each is still read as untrusted (at most 32 KB, strict JSON, every field checked, links only to
   github.com, learn.microsoft.com and support.microsoft.com). A pack holds text, pool tags, program names, numbers and

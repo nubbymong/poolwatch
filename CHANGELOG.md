@@ -4,6 +4,15 @@ What changed in each PoolWatch release, newest first, in plain words.
 
 ## Unreleased
 
+## 1.1.2 - 2026-12-13
+
+- **Update notices will keep working when the GitHub repository changes its name.** PoolWatch recognises release
+  pages under both `nubbymong/poolwatch` and `nubbymong/ai-dev-companion`. The daily check is still optional.
+  A change of name alone gives no second alert.
+- **If you already use PoolWatch**, install 1.1.2 before the rename to keep getting update notices. If you miss it,
+  get the latest installer from the [new releases page](https://github.com/nubbymong/ai-dev-companion/releases/latest)
+  after the rename and run it to update.
+
 ## 1.1.1 - 2026-11-29
 
 - **The token-leak warning no longer passes over the program that makes nearly all the starts.** When the kernel's
