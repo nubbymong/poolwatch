@@ -2296,14 +2296,14 @@ end;
   after the restart too, and when it is at one of the launcher's names (LauncherLeftNew), every old file does. The
   folders only new files were in go (DropNewFolders). The uninstaller's program it replaced (PutUninstallerBack), the
   Apps and Features entry (PutEntryBack), notification values (PutNoticeBack) and Start menu entry (LinkBefore) are put
-  back as they were. When an old file goes back only at the restart, or stays set aside (OldAtRestart), an uninstaller made
-  before the launcher is held until then when it can be (HoldOldUninstaller; this version's uninstaller starts no
-  cleanup until then of itself, unless Windows refused some of this work: RunCleanup), and the log, and a box when
-  someone is at the setup, say so: what starts PoolWatch until then, read from the folder (UntilRestart), what Windows
+  back as they were. If an old file goes back at the restart or stays set aside (OldAtRestart), Setup holds an
+  uninstaller made before the launcher until the restart when it can (HoldOldUninstaller). This version's uninstaller
+  waits until the restart to run cleanup unless Windows refused some of the work (RunCleanup). The log and, during
+  interactive setup, a box say what starts PoolWatch until then, read from the folder (UntilRestart), what Windows
   would not take for that restart (Refused) and what the setup did about it, what the uninstaller does until then (or,
   when one made before the launcher could not be held, not to start it before the restart, and what it would do), and
   the first MaxShown files in use then, each with what has it open, and how many more (HeldFiles; the log names every
-  one). Only once the setup got to ssInstall (InstallBegun), where it first changes one of PoolWatch's files or entries:
+  one). Rollback runs only after Setup reaches ssInstall (InstallBegun), where it first changes a file or entry:
   before that it may only have asked PoolWatch to exit, ended a token-leak test helper and deleted what an earlier
   setup left in its own folder for a restart that has happened since (WhenToReplace), none of which a step puts back
   (it closes no program: CloseApplications is off), and the install folder may not be known yet, so expanding the app
@@ -3180,12 +3180,13 @@ begin
   RemoveDir(App + '\' + UninstallFolder);
 end;
 
-{ At ssInstall: that the setup got there is noted first (InstallBegun, for DeinitializeSetup), then whether the install
-  folder has a launcher of its program's version (OldUninstaller), and the Start menu entry and the Apps and Features
-  entry and notification values are saved (SaveLinkBefore, SaveEntryBefore, SaveNoticeBefore). When the setup replaces
-  the files now, every old file is set aside (SetAllAside). Once it is known where this run writes its uninstaller,
-  the one it replaces in the install folder is copied (SaveUninstallerBefore). At ssPostInstall, once the files are in place: a setup that finishes at the
-  next restart first gives Windows its files to move then (SwapAtRestart), and the earlier layout's files to delete
+{ At ssInstall, Setup records that installation began (InstallBegun, for DeinitializeSetup) and checks whether the
+  install folder has a launcher of its program's version (OldUninstaller). Setup saves the Start menu entry, Apps and
+  Features entry and notification values (SaveLinkBefore, SaveEntryBefore, SaveNoticeBefore). If Setup replaces the
+  files immediately, it sets each old file aside (SetAllAside). Once Setup chooses where to write the uninstaller,
+  it copies the one it replaces in the install folder (SaveUninstallerBefore).
+  At ssPostInstall, once the files are in place, a setup that finishes at the next restart first gives Windows its
+  files to move then (SwapAtRestart), and the earlier layout's files to delete
   after that (RemoveOldLayout, which also deletes one set aside to go back then), unless Windows could not be given
   them all (the restart then puts in place only a file another program keeps from being taken back whose move could not
   be undone, and no file that starts PoolWatch is left at the launcher's names after that restart unless Windows would
