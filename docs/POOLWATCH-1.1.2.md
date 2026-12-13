@@ -1,6 +1,7 @@
 # PoolWatch 1.1.2 screenshots
 
-These screenshots show the stable PoolWatch 1.1.2 interface on a GitHub test runner. The test programs and example
+These historical CI screenshots accompanied the PoolWatch 1.1.2 guide. Report an issue and About show PoolWatch
+1.1.0. The other images illustrate the stable guide’s interface. The test programs and example
 data belong to the runner. Leaker grows the pool for the tests. Runner.Worker and HostedComputeAgent belong to
 GitHub. The captures were taken shortly after startup, before a cache clear.
 
@@ -52,6 +53,6 @@ GitHub. The captures were taken shortly after startup, before a cache clear.
 
 ![PoolWatch 1.1.2, active changes](screenshots/7-active-changes.png)
 
-![PoolWatch 1.1.2, report an issue](screenshots/8-report-issue.png)
+![PoolWatch 1.1.0, report an issue](screenshots/8-report-issue.png)
 
-![PoolWatch 1.1.2, about PoolWatch, with the credits and licences](screenshots/9-about.png)
+![PoolWatch 1.1.0, About PoolWatch, with the credits and licences](screenshots/9-about.png)

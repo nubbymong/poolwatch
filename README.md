@@ -84,8 +84,8 @@ Coding agents start thousands of short programs an hour and touch files all day.
 for themselves to track that work: the kernel pool. On some developer PCs part of it is never handed back: a Dev
 Drive's file records stay pinned by the file cache, a Windows 11 bug leaks a little with every program started, and
 NTFS file records pile up while some AI desktop apps run. No app in Task Manager accounts for it, so the PC just gets
-slower until you restart. PoolWatch was built after the kernel pool on one developer PC reached about 23 GB and slowed
-even typing ([how PoolWatch started](docs/DESIGN.md#1-why-it-exists)).
+slower until you restart. The app was built after the kernel pool on one developer PC reached about 23 GB and slowed
+even typing ([how the original PoolWatch started](docs/DESIGN.md#1-why-it-exists)).
 
 ### Is this you?
 
@@ -111,12 +111,12 @@ The chart above uses illustrative numbers. For the stable interface, see the [Po
 At first start, the setup guide opens before the main window: eight short steps, about 3 minutes. It
 reads your PC and lists each known cause of a growing kernel pool with how much it affects this PC, the highest first
 (high, medium, low, not known where it could not check, then none), and, for a cause setup has a fix for, the step with
-that fix. Then you choose when PoolWatch empties the standby cache (on a schedule, at a pool size, whichever comes
+that fix. Then you choose when the app empties the standby cache (on a schedule, at a pool size, whichever comes
 first, or decide later; with a choice that clears, a switch, on to begin with, also clears at once while the non-paged
-pool is over its limit and still rising) and the fixes that fit this PC: start PoolWatch when you sign in, the
+pool is over its limit and still rising) and the fixes that fit this PC: start the app when you sign in, the
 token-leak guard if this Windows build has the leak, and, if the Codex app is installed, a Codex shortcut without its
-shader cache. For Microsoft Defender on a Dev Drive it shows you where the setting is; PoolWatch never changes
-Defender. Setup changes no services: it shows where to trim them later, in the app. Last, you choose what PoolWatch
+shader cache. For Microsoft Defender on a Dev Drive it shows you where the setting is; the app never changes
+Defender. Setup changes no services: it shows where to trim them later, in the app. Last, you choose what the app
 keeps on disk: **Reports only** (the default: a report each time the pool grows, and no record of the day) or
 **Detailed recording** (the reports, plus a record of the whole day). Nothing changes until you press **Next** on the
 step where you chose it. [Setup in the user guide](docs/USER-GUIDE.md#at-first-start)
@@ -127,43 +127,43 @@ The window opens in the view you chose in setup (the **Simple view** unless you 
 shows the kernel pool now, which way it went in the last 10 minutes, when the next cache clear runs and what the last
 one freed; four tiles (over the last 6 hours, how fast the pool grew per hour with the clears added back, what the
 clears freed and the net change, and the memory in use now); the graph, with a mark at each cache clear; and **Get
-more from PoolWatch**, up to three cards for what PoolWatch found on this PC and for parts of the app you may not have
+more from AI Dev Companion**, up to three cards for what the app found on this PC and for parts of the app you may not have
 found yet. It stays calm, because growth often goes away by itself, and turns red only for a real risk.
 
 Switch on **Advanced view** for the details: a graph of the last hour, 6 or 24 hours with the growth and clears beside
 it (and **Show RAM** for the PC's memory behind it), and **Pool causes**, which lists what grew, what the clears freed
-of it, its impact, the likely cause and how sure PoolWatch is
+of it, its impact, the likely cause and how sure the app is
 ([the Advanced view in the user guide](docs/USER-GUIDE.md#advanced-view)).
 
 ### 3. It recognises known issues
 
-When what PoolWatch measures on your PC matches a known issue, it says what it is, what helps and who found it.
+When what the app measures on your PC matches a known issue, it says what it is, what helps and who found it.
 
-| Known issue | What PoolWatch can do |
+| Known issue | What the app can do |
 |---|---|
 | The Windows 11 token leak (pool tag `Toke`), documented by [bentoner](https://github.com/bentoner/windows-token-leak); how to keep the fix on after sign-in found by [gunrgbcr](https://github.com/gunrgbcr/windows-token-leak-logon-fix) | the token-leak guard |
 | ReFS file records kept in the kernel pool by the file cache | the automatic cache clear |
 | NTFS file records piling up while the Codex desktop app or a Code-tab session of the Claude desktop app runs (only a Restart frees them: a Shut down with Fast Startup on keeps them) | for one cause, junctions and links under AppData that the apps' tools go through ([traced by peterlau03](https://github.com/anthropics/claude-code/issues/96870)): the **Links under AppData** window finds them, also in each app's own copy of AppData, replaces each such entry of your own PATH with the folder it leads to or removes one whose link leads nowhere (an entry on the machine's PATH is advice only), and sets uv's, pnpm's, the Codex command-line tool's and Claude Code's temp folder's own variables so they live outside AppData (you reinstall what they hold, with a prompt for your AI agent). For an app's data folder made a junction, a venv on PATH behind uv's link, and Claude Code hooks that start Python, it gives the steps and a prompt, and changes nothing. Each change can be put back in Active changes. For the other causes, the note says what helped others |
-| NTFS file records piling up while the Codex desktop app (its program is ChatGPT.exe) opens its GPU shader cache files thousands of times a second | a desktop shortcut that starts the app without that cache: worth trying, not a sure fix ([traced and measured by Faarfarin](https://github.com/openai/codex/issues/31212#issuecomment-5635622083); [a report where it did not help](https://github.com/openai/codex/issues/56160)). PoolWatch never changes the Codex app itself |
+| NTFS file records piling up while the Codex desktop app (its program is ChatGPT.exe) opens its GPU shader cache files thousands of times a second | a desktop shortcut that starts the app without that cache: worth trying, not a sure fix ([traced and measured by Faarfarin](https://github.com/openai/codex/issues/31212#issuecomment-5635622083); [a report where it did not help](https://github.com/openai/codex/issues/56160)). The app never changes the Codex app itself |
 
 **The token-leak guard.** On some Windows 11 24H2 and 25H2 builds, a Windows bug leaks a little of the kernel pool
 every time one program starts another, and coding assistants start thousands of programs an hour. A Windows setting
-stops it, but Windows resets it at each sign-in, so the guard sets it again each time PoolWatch starts. What you will
+stops it, but Windows resets it at each sign-in, so the guard sets it again each time the app starts. What you will
 notice: another program can bring its window to the front by itself, even while you type somewhere else, and your
 typing then goes into that window. Most people find that rare and easy to live with. To stop it, turn it off in Active
 changes, which also puts back the setting it changed when Windows allows it (one it found already changed lasts until
-you sign out). A restart frees what has already leaked. When setup did not find the leak, PoolWatch keeps watching for
+you sign out). A restart frees what has already leaked. When setup did not find the leak, the app keeps watching for
 it, checks again after a Windows update, and offers the guard if it appears.
 
-The known issues live in [`knowledge/`](knowledge), one file each, built into every release; PoolWatch does not
-download them. A file holds only text, pool tags, program names, numbers and links: nothing PoolWatch would run. Know
+The known issues live in [`knowledge/`](knowledge), one file each, built into every release; the app does not
+download them. A file holds only text, pool tags, program names, numbers and links: nothing the app would run. Know
 another one? Add it with a pull request ([how to write a known-issue file](docs/knowledge-packs.md)), or describe it
 with the [known-issue form](https://github.com/nubbymong/poolwatch/issues/new?template=known_issue.yml).
 
 ### 4. It trims background work, if you want
 
 In the Advanced view, the **Services** tab lists the background services you may not need, with what each one costs
-now and what you lose by turning it off. Windows' own services come first, each with the source PoolWatch follows
+now and what you lose by turning it off. Windows' own services come first, each with the source the app follows
 (Microsoft's virtual-desktop optimisation tool, the CIS security checklist for company PCs, or no official source);
 those sources were written for virtual desktops and company PCs, so check what you lose first. For the services of
 other apps there is no official source, so **Decide with your AI agent** saves a prompt for Claude Code, Codex or any
@@ -175,7 +175,7 @@ WSL, core) are never changed ([services, tasks and the AI agent in the user guid
 
 ### 5. It writes reports for whoever makes the program or driver
 
-When something keeps growing, PoolWatch writes a report with a timeline, the likely causes and the evidence for each.
+When something keeps growing, the app writes a report with a timeline, the likely causes and the evidence for each.
 The reports stay on your PC. **Export report** makes a copy to share, with your user and PC names, home paths and
 anything that looks like a password or key taken out, as best it can. Read it before you post it. With **Detailed
 recording** (setup's Records step, or **Records** in Settings) it also keeps a record of the whole day, for a leak that
@@ -183,9 +183,9 @@ builds up slowly over days: up to about 60 MB a day on a PC doing heavy agentic 
 
 ## You stay in control
 
-Nothing changes without your OK. Every change PoolWatch made to your PC that is still in effect is listed under
+Nothing changes without your OK. Every change the app made to your PC that is still in effect is listed under
 **Active changes**: the features you turned on (starting at sign-in, the automatic cache clear, the token-leak guard,
-the Codex shortcut), each with **Turn off** (the shortcut: **Remove**), and what PoolWatch turned off (services,
+the Codex shortcut), each with **Turn off** (the shortcut: **Remove**), and what the app turned off (services,
 scheduled tasks, startup apps, and a RAMMap clear task of yours it replaced), each with **Put back**, and any other
 change it made (a service set to its Windows default, a task or startup app turned on), also with **Put back**.
 **Put all back** does them all, after one question. A few things cannot fully come back, and the list says which.
@@ -195,13 +195,13 @@ it put back and what it could not
 
 **Why it asks for administrator rights.** Reading the kernel pool by tag, seeing every program that starts, recording a
 trace and clearing the standby cache all need them. Watching happens on its own. Every change to your PC waits for your
-click or a setting you turned on, apart from creating PoolWatch's own data folder and tidying up after an older
-PoolWatch (SECURITY.md lists each). It never installs a driver, runs only from inside Program Files and refuses a copy
+click or a setting you turned on, apart from creating the app's own data folder and tidying up after an older
+the app (SECURITY.md lists each). It never installs a driver, runs only from inside Program Files and refuses a copy
 there that you could change without administrator rights, starts as administrator only through its launcher (the
 install folder's `PoolWatch.exe`, also there as `PoolWatch-selfcontained.exe` in a copy unpacked from a zip, which
-everything that starts PoolWatch starts), with an environment the launcher
+everything that starts the app starts), with an environment the launcher
 builds from Windows' own values (so nothing a program running as you put in your environment reaches it;
-SECURITY.md's known limitations say what PoolWatch's inner program, `app\PoolWatch.exe`, still gets when an
+SECURITY.md's known limitations say what the app's inner program, `app\PoolWatch.exe`, still gets when an
 administrator starts it as administrator by hand), and before each write looks for a file-system link (a junction or
 symbolic link) on the path and does not write through one it finds (that is a look at the path before the write:
 SECURITY.md's known limitations say what it does not cover in a folder given with `--out` that others can change).
@@ -217,28 +217,28 @@ signed build provenance, a record of the commit and the workflow run that built 
 **Nothing leaves your PC except the update check**, which is on by default and easy to turn off. Once a day,
 the app asks GitHub whether a newer stable release is out:
 
-- It sends one request for PoolWatch's latest release on GitHub, which carries PoolWatch's own version in its
-  User-Agent line ("PoolWatch/1.1.2"). No sign-in, no cookies, nothing about you or your PC. The full request is in
+- It sends one request for the app's latest release on GitHub, which carries the app's own version in its
+  User-Agent line (`PoolWatch/1.1.2` on stable, `PoolWatch/1.2.0-beta.1` in the preview). No sign-in, no cookies, nothing about you or your PC. The full request is in
   [SECURITY.md](SECURITY.md#security-model).
 - GitHub sees your IP address and the time, as it does for any web page.
 - The first check waits until you have finished setup; its last step has the switch.
 - When a newer stable version is out, the window and tray menu link to its release page. The check only provides
   information. It does not offer beta releases to stable users.
-- Turn it off with **Tell me when a new version is out** on setup's last step, or under **Update notices** in Settings
-  (in the Advanced view).
+- Turn it off with **Tell me when a new version is out** on setup's last step, or under **Update notices** in Settings. Use the Settings button in Simple or on the Pool causes tab in Advanced,
+  or open **Settings...** from the tray in either view.
 
 Your browser opens a web page only when **you** click one: Report an issue (its address holds only the title,
-PoolWatch's version and Windows), the links in About and in setup's explanations, or an update notice. PoolWatch has no
+the app's version and Windows), the links in About and in setup's explanations, or an update notice. The app has no
 telemetry, no crash upload and no symbol server.
 
-**Your coding agents' transcripts stay on your PC.** PoolWatch reads Claude Code transcripts on this PC only, to name
+**Your coding agents' transcripts stay on your PC.** the app reads Claude Code transcripts on this PC only, to name
 the session behind a growth, and never sends them. To explain a growth it also reads every program's command line and,
 for a program that runs under Claude Code, its working folder; for setup, it looks at your installed Store apps and AI
 tools. It keeps what it finds in its data folder and sends none of it: Report an issue takes out session names and ids,
 project folders and command lines before it shows you the preview, and the update check sends nothing about your PC.
 An export you choose to share can contain session ids and project names (see below).
 
-**What it keeps on disk is your choice.** By default (**Reports only**) PoolWatch keeps no record of your day: it
+**What it keeps on disk is your choice.** By default (**Reports only**) the app keeps no record of your day: it
 writes a report folder each time the pool grows (and one when Windows crashed or restarted by itself, or for an
 experiment you run), and beside the reports only its log, its settings, a summary of each boot and the Since boot report
 made from them. The window and the tray notices work from what it holds in memory. **Detailed recording** adds a record
@@ -252,10 +252,10 @@ PC and are never sent.
 **The AI agent prompt is yours to give.** **Decide with your AI agent** shows every word of its prompt before you save
 or copy it: the names and publishers of the services, scheduled tasks and startup apps on this PC, what each does, and
 your Windows version. Never your name, user or PC name, folder paths, or anything from your files (as best it can, as
-with an export). PoolWatch saves it only where you pick, or copies it, and nothing is sent until you give it to your
+with an export). The app saves it only where you pick, or copies it, and nothing is sent until you give it to your
 agent yourself.
 
-**Redact before you share.** The reports in PoolWatch's data folder hold full command lines (which can contain
+**Redact before you share.** The reports in the app's data folder hold full command lines (which can contain
 passwords or tokens), your user and PC names, paths, your account's ID (SID), and, for a program a coding agent
 started, the session, project, sub-agent and the command from its transcript. They are for you, and each says "NOT
 REDACTED" at the top. To share one, use **Export report** (or **Export vendor bundle** in the tray menu) and keep the
@@ -283,11 +283,12 @@ installation in place and keeps settings, reports and recorded changes in `%Prog
 shortcut remains **PoolWatch**. Windows on Arm runs the x64 build through emulation. CI exercises selected x64
 scenarios on a Windows 11 Arm runner. Use the installer or the self-contained zip on Arm.
 
-First-time setup opens before the main window and resumes after interruption. If an earlier setup was finished
-without a Records choice, the app opens just that step. Your saved Simple or Advanced view is kept. In Simple
+First-time setup opens before the main window. If you close it before finishing, setup opens again at Welcome and
+keeps changes already applied with **Next**, including a committed Records choice. If setup was completed without a
+Records choice, it opens just the Records step. Your saved Simple or Advanced view is kept. In Simple
 view, **Clear now** and **Settings** are available together. The tray menu also opens Settings in either view.
 
-If a file is still in use during the upgrade, setup explains which files are in use and what can start before the restart. Use the last page's instructions. Setup leaves restarting to you.
+If a file is still in use during the upgrade, setup names it and explains what can start before the restart. Use the last page's instructions. Setup leaves restarting to you.
 
 Update notices check stable releases only. The preview will keep running while 1.1.2 is Latest and can offer
 stable 1.2.0 when it is published. Choose **Update notices** in Settings to turn checks off.

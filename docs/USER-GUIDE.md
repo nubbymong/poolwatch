@@ -8,55 +8,55 @@ This guide covers the opt-in AI Dev Companion preview. For the stable interface,
 ## At first start
 
 At first start, the setup guide opens before the main window: eight short steps, about 3 minutes. The
-main window waits until you finish: setup is how PoolWatch fits itself to your PC. The first time, its close button (or
-Esc) asks before it closes setup; if you close it, PoolWatch keeps running in the tray and watching the kernel pool,
-any change you already made with Next stays, and setup opens again when you open PoolWatch and at its next start, as
-it does if PoolWatch stops before you finish. Later, **Run setup again...** in the tray menu opens it at any time, and
-then closing it cancels it at once. **How PoolWatch works**, at
+main window waits until you finish: setup is how the app fits itself to your PC. The first time, its close button (or
+Esc) asks before it closes setup; if you close it, the app keeps running in the tray and watching the kernel pool,
+any change you already made with Next stays, and setup opens again when you open the app and at its next start, as
+it does if the app stops before you finish. Later, **Run setup again...** in the tray menu opens it at any time, and
+then closing it cancels it at once. **How AI Dev Companion works**, at
 the bottom of every step, explains the kernel pool, why it grows with AI agents, and why emptying the standby cache is
 safe.
 
-1. **Welcome.** What PoolWatch does, and a choice: **Simple** or **Advanced**. It picks the view the app opens in;
+1. **Welcome.** What the app does, and a choice: **Simple** or **Advanced**. It picks the view the app opens in;
    you can switch it later in the app. Both run the same eight steps.
-2. **How your PC is impacted.** PoolWatch reads your PC (the Windows version, memory, drives, Microsoft Defender, AI
+2. **How your PC is impacted.** the app reads your PC (the Windows version, memory, drives, Microsoft Defender, AI
    tools and background services) and shows, for each known cause of a growing kernel pool, how much it affects this PC:
    **None**, **Low impact**, **Medium impact** or **High impact**, and where setup fixes it ("Fix in step 4"; for
-   background services "Trim in the app"; a cause at None says "Still watching"). None means PoolWatch looked and found
+   background services "Trim in the app"; a cause at None says "Still watching"). None means the app looked and found
    nothing, or, for the token leak, that the leak cannot build up here (a Windows build without it, or the token-leak
    guard on). When it could not look, because it could not read what a cause's level depends on or its check could not
    run or gave no clear answer, the row says so and shows **Not known** in grey, with the meter empty and "Still
-   watching", not None. That includes a drive PoolWatch could not read whole (its file system, or whether it is a Dev
-   Drive): the row names it ("PoolWatch could not read E:."). The rows are
+   watching", not None. That includes a drive the app could not read whole (its file system, or whether it is a Dev
+   Drive): the row names it ("The app could not read E:."). The rows are
    listed by level: High impact, Medium impact, Low impact, then Not known and a check still running ("Checking..."),
    then None. The causes: Dev Drive records piling up (a Dev Drive or another ReFS drive: high), Defender scanning your
    Dev Drives, called Defender checking your files on a PC with no Dev Drive (medium when performance mode does not
    cover a Dev Drive; low on a PC with no Dev Drive; none when real-time protection is off or performance mode covers
-   every Dev Drive; not known when PoolWatch could not read these settings), the Codex shader cache (low, when the Codex
+   every Dev Drive; not known when the app could not read these settings), the Codex shader cache (low, when the Codex
    app is installed), background services (low, when services you may not need are running) and the Windows token leak.
-   On Windows 11 24H2 and later PoolWatch checks this build for the leak by itself (usually about 20 seconds; nothing is
+   On Windows 11 24H2 and later the app checks this build for the leak by itself (usually about 20 seconds; nothing is
    changed): found, it is high; not found, it is none and the row says "Still watching", because a Windows update can
    bring it back. Its row moves to its level's place when the check ends. When the check could not run (something on the
    PC that already works around the leak stops it too) or gave no clear answer, the row says so and shows Not known.
-3. **You stay in control.** Three promises: nothing changes without your OK; anything PoolWatch changes can be put
+3. **You stay in control.** Three promises: nothing changes without your OK; anything the app changes can be put
    back, one at a time or all at once; uninstalling puts each change back, or says why it could not. The few changes
    that cannot fully come back say so in [Active changes](#active-changes), and the uninstaller lists them too, as it
    does a change Windows would not let it put back.
-4. **When should PoolWatch empty the standby cache?** **On a schedule** (every 1 hour to begin with), **At a pool
+4. **When should the app empty the standby cache?** **On a schedule** (every 1 hour to begin with), **At a pool
    size** (when the kernel pool reaches 8 GB to begin with), **Whichever comes first** (recommended) or **Decide
-   later**, which leaves automatic clearing off: PoolWatch watches the pool and suggests turning it on when it helps.
+   later**, which leaves automatic clearing off: the app watches the pool and suggests turning it on when it helps.
    With a choice that clears, a switch under the choices, **Also clear at once if the non-paged pool is over 5 GB and
    still rising** (on to begin with), adds the urgent clear (see
    [When the cache is cleared](#when-the-cache-is-cleared)); turn it off there, or later in Settings.
    The step says that video or the mouse may stutter for a few seconds while the cache is emptied. If you already clear
    the cache with a RAMMap task of your own, the step says so: choosing a rule replaces that task, so the two never both
    run, and your task is saved so you can put it back.
-5. **Fixes for this PC.** **Start when you sign in** (on to begin with; a copy not installed with PoolWatch's installer
-   gets a note that it needs the installer instead; a sign-in task that is turned off, whose sign-in trigger is turned
+5. **Fixes for this PC.** **Start when you sign in** (on to begin with; a properly unpacked ZIP in Program Files can enable sign-in too;
+   a copy running elsewhere shows the Program Files requirement; a sign-in task that is turned off, whose sign-in trigger is turned
    off, or that has no sign-in trigger shows as Off, saying which and where to set it up again; and one that is there
-   but does not start PoolWatch for another reason says why, and that finishing with the switch on replaces it);
+   but does not start the app for another reason says why, and that finishing with the switch on replaces it);
    **Defender performance mode** for the Dev Drives it does not cover, with **Show me how** (a Windows setting:
-   PoolWatch shows you where it is and never changes Defender); **Create a Codex shortcut without its shader cache?**
-   (Yes or No; only when the Codex app is installed; PoolWatch does not change the Codex app, the shortcut only starts
+   the app shows you where it is and never changes Defender); **Create a Codex shortcut without its shader cache?**
+   (Yes or No; only when the Codex app is installed; the app does not change the Codex app, the shortcut only starts
    it without that cache); and the **Token-leak guard** when the check found the leak, with its **Why?** open: what
    you will notice and how to undo it (see the
    [README](../README.md#3-it-recognises-known-issues)). While the check still runs, the step says so; if it finds the
@@ -64,23 +64,23 @@ safe.
    example), its row says so and that you turn it off in Active changes, and its **Why?** still says what you will
    notice and how to undo it.
 6. **Trim background services, when you're ready.** For later, in the app: setup changes no services. Windows services
-   PoolWatch knows, and the services of other apps, which you decide about with your AI agent (see
+   the app knows, and the services of other apps, which you decide about with your AI agent (see
    [Services](#services)).
-7. **What should PoolWatch keep on disk?** PoolWatch watches the kernel pool and tells you when it grows either way;
+7. **What should the app keep on disk?** the app watches the kernel pool and tells you when it grows either way;
    this decides what it writes down. **Reports only** (recommended, and chosen to begin with): a report each time the
    pool grows (what grew, the programs behind it, and a draft bug report), and no record of the day. **Detailed
-   recording**: the reports, plus a record of everything PoolWatch watches, all day (the pool and its memory tags,
+   recording**: the reports, plus a record of everything the app watches, all day (the pool and its memory tags,
    programs and their handles, services, every program started), for a leak that builds up over days, to compare a
    good day with a bad one, or when a developer asks for more than a report: up to about 60 MB a day on a PC doing
    heavy agentic coding. Under them, **Clean up reports and records after** (7 days to begin with; 1 to 90): the same
    cleanup for reports, records and exports, counted in the time the PC is awake. You can change both later under
    **Records** in Settings (**Settings...** in the tray menu, in either view). Both stay on this PC and are never
    sent; they hold full command lines, which can contain passwords, so look before you share one.
-8. **PoolWatch is watching.** What setup set (the standby cache, the Codex shortcut, the token leak, the records,
+8. **AI Dev Companion is watching.** What setup set (the standby cache, the Codex shortcut, the token leak, the records,
    Active changes), **Tell me when a new version is out** (ticked to begin with; see [Privacy](../README.md#privacy))
-   and where PoolWatch lives: next to the clock. **Open PoolWatch** finishes setup.
+   and where the app lives: next to the clock. **Open AI Dev Companion** finishes setup.
 
-**After an upgrade from 1.0.0-beta.2**, whose setup had no Records step and which always recorded, PoolWatch uses
+**After an upgrade from 1.0.0-beta.2**, whose setup had no Records step and which always recorded, the app uses
 Reports only and opens that step alone at its first start (the same page, its rail listing only Records, with **Done**
 and no Back). Done is greyed for a second as the step opens. Done keeps your choice and it does not open again;
 closed without Done, Reports only stays and the step opens again at each start until you press Done, or save a
@@ -89,10 +89,10 @@ then shows it, so its Done keeps it). What beta.2 recorded is cleaned up by the 
 awake time without a write.
 
 **After an update from 1.0.0 or earlier**, which had no urgent clear, the urgent clear is off until you choose. With
-automatic clearing on, PoolWatch asks once when it starts, with **Turn on**, **Leave off** and **Decide later** (see
+automatic clearing on, the app asks once when it starts, with **Turn on**, **Leave off** and **Decide later** (see
 [When the cache is cleared](#when-the-cache-is-cleared)).
 
-Steps 4 and 5 wait until PoolWatch has read the PC ("Looking at your PC... Next is ready in a moment."), at most a
+Steps 4 and 5 wait until the app has read the PC ("Looking at your PC... Next is ready in a moment."), at most a
 minute; after that, setup goes on with what it knows. Nothing changes until you press **Next** on step 4 (the cache
 rule) or step 5 (the fixes you switched on); each change is then listed under [Active changes](#active-changes). On
 the Standby cache and Fixes steps, Next is greyed for a second when the step appears, when new results arrive on it,
@@ -111,23 +111,23 @@ The window opens in the view you chose in setup, and later in the view you used 
   went in the last 10 minutes (an arrow and the amount, or "Steady"), when the next cache clear runs with a ring that
   fills as it comes closer ("Next clear in 37 min or at 8 GB"), and what the last one freed ("Last at 08:59: freed
   914 MB"). Point at the trend for a sentence about it, and at the next clear for the whole line about clearing. A
-  drop that follows PoolWatch's own cache clear is that clear's result, never the pool shrinking. A note shows only
-  when there is something to watch: a likely cause PoolWatch is sure of ("PoolWatch is keeping an eye on ..."), a
+  drop that follows the app's own cache clear is that clear's result, never the pool shrinking. A note shows only
+  when there is something to watch: a likely cause the app is sure of ("AI Dev Companion is keeping an eye on ..."), a
   saturated PC, or where to look while the pool makes the tray icon amber or red. It turns red only for a real risk.
   The header follows the pool alone: while the token-leak guard is not protecting this sign-in, the tray icon's
   tooltip and menu say so.
 - **Clear now**, which empties the standby cache at once. It takes a few seconds, and video or the mouse may stutter
   while it runs.
 - The preview also offers **Settings** alongside **Clear now**.
-- **Four tiles**, over the graph's 6 hours: **Growth per hour** (how fast the kernel pool grew with PoolWatch's own
+- **Four tiles**, over the graph's 6 hours: **Growth per hour** (how fast the kernel pool grew with the app's own
   clears added back: "without the clears"), **Cleared** (what the clears freed, and how many), **Net change** ("up 307
   MB") and **Memory in use** now ("41 GB", "of 127 GB, 71 GB cache"). See [Growth and clears](#growth-and-clears).
 - **A graph** of the kernel pool over the last 6 hours: the paged and non-paged pool, as Task Manager counts them.
-  Each cache clear has a mark: point at it to see what that clear freed. The lines break where PoolWatch was not
+  Each cache clear has a mark: point at it to see what that clear freed. The lines break where the app was not
   measuring, for example while the PC was asleep.
-- **Get more from PoolWatch**: up to three cards. First what PoolWatch found on this PC that one click puts right: the
+- **Get more from AI Dev Companion**: up to three cards. First what the app found on this PC that one click puts right: the
   token-leak guard once the leak shows, the automatic clear while it is off and clearing is shown to help on this PC,
-  and a report about an incident PoolWatch captured. Then cards for parts of the app you may not have found yet
+  and a report about an incident the app captured. Then cards for parts of the app you may not have found yet
   (Pool causes, trimming background services, and **Mark** for a slow moment). **Hide** keeps a suggestion away for 30
   days, and a feature card for good.
 - **The footer**: **Active changes** with how many changes are in effect, the **Advanced view** switch and, while a
@@ -138,59 +138,59 @@ The window opens in the view you chose in setup, and later in the view you used 
 Switch on **Advanced view** for the details. The header stays, and the window adds:
 
 - **The graph** with a **1 h / 6 h / 24 h** choice (6 hours to begin with). The graph follows it: its title ("Kernel
-  pool, last 24 hours"), its time axis and its clear marks. Before PoolWatch has run that long, the time before it
+  pool, last 24 hours"), its time axis and its clear marks. Before the app has run that long, the time before it
   started is a labelled band. A clear from before today says so ("Cache clear yesterday at 23:00 (automatic): freed
-  1.2 GB"). PoolWatch keeps the window you picked until it exits.
+  1.2 GB"). The app keeps the window you picked until it exits.
 - **Show RAM**, a switch on the graph: RAM in use, the cache (standby) and free, as pale columns behind the pool's
   lines, on a right axis in percent of the PC's RAM. Point at a column for the gigabytes. It is on at first, and
-  PoolWatch remembers what you chose.
+  the app remembers what you chose.
 - **Growth and clears**, a panel beside the graph, for the window picked: the rate, Grew, Cleared, Fell on its own,
-  Net change and how long PoolWatch measured.
+  Net change and how long the app measured.
 - **Settings**, in the header on the Pool causes tab (in either view, **Settings...** in the tray menu opens the same
   window).
 - Three tabs:
   - **Pool causes**: one list of what grew or was released, what is happening now first. Each row says what grew (the
-    pool tag in words, with its driver), how much it grew, what PoolWatch's own cache clears freed of it, its net
-    change, how fast it grows, the likely cause, how sure PoolWatch is, its **Impact** and when. Select a row for its
-    evidence, with a line saying what PoolWatch already does about it ("Handled: the standby cache is emptied every
+    pool tag in words, with its driver), how much it grew, what the app's own cache clears freed of it, its net
+    change, how fast it grows, the likely cause, how sure the app is, its **Impact** and when. Select a row for its
+    evidence, with a line saying what the app already does about it ("Handled: the standby cache is emptied every
     hour, or at 8 GB."). **Export report** is always there (the row's report, else the newest incident's); **Copy
     summary** shows when the row has a summary or evidence to copy, and **Open report folder** once the row's report
     folder exists. A known issue that matches shows as a note here. In a small window the details scroll: Tab reaches
     them at their top, then their words and each button, and the arrow keys scroll them; switching away and back keeps
-    your place. What PoolWatch's own cache clear frees is
-    that clear's result, not a release: it shows in the clear's own row. Incidents from before PoolWatch last started
+    your place. What the app's own cache clear frees is
+    that clear's result, not a release: it shows in the clear's own row. Incidents from before the app last started
     come from their report folders, however many spawn-storm reports came after them. An open incident's evidence and
-    its Copy summary are live, from what PoolWatch knows of it now; its report folder is brought up to date as its write
+    its Copy summary are live, from what the app knows of it now; its report folder is brought up to date as its write
     budget allows (on a busy PC with many incidents open, about once an hour), and the details say when it was last
     written. **Export report** on an open incident writes its folder whole first, so the export is up to date, and
     **Report an issue** offers the same live summary. About says what the write budget held back. A **spawn storm** row
     is a program starting more than 30
     short commands in 30 seconds; the copies Git Bash makes of itself to run a pipeline are not counted, what they
-    start is. With Detailed recording, one program's storms within an hour share one report folder, and PoolWatch makes
+    start is. With Detailed recording, one program's storms within an hour share one report folder, and the app makes
     at most 10 new ones an hour (a storm past that has its row and no folder); with Reports only, the default, a storm
     has its row and its notice, and no folder.
   - **Services**: see [Services](#services).
   - **Tasks and startup apps**: see [Tasks and startup apps](#tasks-and-startup-apps).
 
 **Impact** is the same scale setup uses, from a row's growth per hour: **None** under 10 MB an hour, **Low** under 5 GB
-a day, **Medium** under 10 GB a day, and **High** at 10 GB a day or more (1 GB is 1,073,741,824 bytes, as PoolWatch
+a day, **Medium** under 10 GB a day, and **High** at 10 GB a day or more (1 GB is 1,073,741,824 bytes, as the app
 shows sizes). Where a row's figures follow the window picked (the rows about a tag that has reached 4 MB and is
 growing, held or in an open incident now; see [Growth and clears](#growth-and-clears)), that growth is over the window
-with PoolWatch's own clears added back, and the cell is empty until PoolWatch has measured 30 minutes. A row with a
+with the app's own clears added back, and the cell is empty until the app has measured 30 minutes. A row with a
 growth per hour of its own (a smaller tag's rise over the last 10 minutes, an incident's own growth, the pool charged
 to a process) shows its impact at once. A smaller tag that is held, not growing, shows None. A row with no growth per
 hour, such as a release, a cache clear, a warning or an alert, leaves the cell empty.
 
-**Settings** (the Advanced view's header button, or **Settings...** in the tray menu in either view: one window, which
-comes to the front when it is open already) is a short form in plain words: starting at sign-in; update notices;
+**Settings** opens from the header in Simple or on **Pool causes** in Advanced. **Settings...** in the tray menu
+opens the same window in either view. If it is already open, it comes forward. The form covers starting at sign-in; update notices;
 automatic cache clearing, by name
 (**On a schedule**, **At a pool size** or **Whichever comes first**, recommended) with how often and at what pool size,
 and the urgent clear's box under them ([When the cache is cleared](#when-the-cache-is-cleared));
 **Notifications**, which kernel pool notices you get (**Every growth**, the default; **Only when it needs attention**,
 only when the tray icon turns red, and each growth that is part of a non-paged pool over its limit and rising; or
 **Off**; the token-leak guard's notices, which need your click, always appear);
-deeper automatic captures (traces PoolWatch records by itself also record file activity); the token-leak guard; and
-**Records**, what PoolWatch keeps on disk, as setup's Records step asks it: **Reports only** (the default: a report each
+deeper automatic captures (traces the app records by itself also record file activity); the token-leak guard; and
+**Records**, what the app keeps on disk, as setup's Records step asks it: **Reports only** (the default: a report each
 time the pool grows) or **Detailed recording** (the reports, plus a record of everything, all day), with the line of the
 one chosen under them and more on each in its tooltip, and **Clean up reports and records after** (1 to 90 days, 7 to
 begin with). Turning Detailed recording on starts the day's files at the next sample; turning it off stops them at once
@@ -198,26 +198,26 @@ begin with). Turning Detailed recording on starts the day's files at the next sa
 Under automatic clearing it says that clearing takes a few seconds, and video or the mouse may stutter while it runs,
 how often at most, and that turning it on offers to remove any RAMMap task of yours (pointing at the box says why:
 so the two never both run).
-When the Codex app is installed, PoolWatch was installed with its setup and its Codex shortcut is not on your desktop,
+When the Codex app is installed, the app was installed with its setup and its Codex shortcut is not on your desktop,
 Settings offers **Create shortcut**. **Advanced...** opens the settings in a grid, with a short description of
-the one selected in the box under it: what it does and its default, its unit, and the limits PoolWatch keeps
+the one selected in the box under it: what it does and its default, its unit, and the limits the app keeps
 it within (a number's range, a text's length, a local drive path), where it has them. Three are set elsewhere:
 starting at sign-in (in this form), **Show RAM** (on the graph) and the service profiles (on the Services tab).
 Starting at sign-in changes as soon as you tick it; **Save** puts automatic clearing, the token-leak guard,
-notifications, update notices, records and their cleanup into effect at once, and the other settings when PoolWatch next starts. The sign-in box is ticked
-only while PoolWatch really starts when you sign in. When its task is there but does not start PoolWatch, the box
+notifications, update notices, records and their cleanup into effect at once, and the other settings when the app next starts. The sign-in box is ticked
+only while the app really starts when you sign in. When its task is there but does not start the app, the box
 is not ticked and a line under it says why: the task or its sign-in trigger is turned off (in Task Scheduler, or
-kept so when PoolWatch replaced it with its own), it has no sign-in trigger, it runs without the highest privileges
-PoolWatch needs, PoolWatch could not read it, or PoolWatch asks you about it at each start. Ticking the box sets
+kept so when the app replaced it with its own), it has no sign-in trigger, it runs without the highest privileges
+the app needs, the app could not read it, or the app asks you about it at each start. Ticking the box sets
 the task up again, turned on. When a tick or an untick cannot change the task, a message says why and the box goes
 back to how it was. Unticking the token-leak guard and saving also puts back the Windows setting it changed since
-you signed in, also when an earlier run of PoolWatch changed it, when Windows allows it. If Windows does not allow
+you signed in, also when an earlier run of the app changed it, when Windows allows it. If Windows does not allow
 that just then, the message after Save says so, and Active changes lists the setting with **Put back** to try again;
 signing out also puts it back. A setting the guard found already changed, and did not change itself, is left as it is.
 
 ### When the cache is cleared
 
-With automatic clearing on, PoolWatch empties the standby cache on its schedule (every hour to begin with), when the
+With automatic clearing on, the app empties the standby cache on its schedule (every hour to begin with), when the
 kernel pool reaches its size (8 GB to begin with), whichever comes first, and never twice within 30 minutes.
 
 - **A clear at the size that frees little** (less than a tenth of the pool or 512 MB, whichever is more) means the
@@ -231,27 +231,27 @@ kernel pool reaches its size (8 GB to begin with), whichever comes first, and ne
   another 2 GB or a quarter.
 - **The urgent clear** (on to begin with on a new install, and off after an update until you choose, below; **Clear at
   once if the non-paged pool climbs** in Settings, and setup's switch): while the non-paged pool is over its alert level
-  (5 GB to begin with) and rose at least 100 MB in the last 10 minutes (the non-paged alert's two limits; PoolWatch
-  never goes below 1 GB and 10 MB for them), PoolWatch empties the standby cache at once, without waiting for the
+  (5 GB to begin with) and rose at least 100 MB in the last 10 minutes (the non-paged alert's two limits; the app
+  never goes below 1 GB and 10 MB for them), the app empties the standby cache at once, without waiting for the
   schedule, the size or the 30 minutes. It empties the whole cache, or only its light part if you chose light clears
   only in the Advanced settings. Never within 10 minutes of a clear, 30 minutes after a clear that failed, and never
   while an experiment runs. Urgent clears in a row wait longer each time: 10 minutes, then 20, then 30 (or the spacing
   you set), until a clear finds the non-paged pool back under its alert level. An urgent clear is judged on the
   non-paged pool only: when one frees little of it (less than a tenth of it or 256 MB, whichever is more), the non-paged
-  pool's growth is not the cache's (a driver's leak, say), and PoolWatch waits until a clear frees more of it or it
+  pool's growth is not the cache's (a driver's leak, say), and the app waits until a clear frees more of it or it
   grows past what that clear saw by 2 GB or a quarter, rather than clearing every 10 minutes for nothing. It runs only
   with automatic clearing on and a schedule or a size set. The log, the timeline and the Simple view's line say "urgent"
   for such a clear. Turning automatic clearing on from the hourly clear's card, or by replacing a RAMMap task, turns the
   urgent clear on with it unless you turned it off: the card says so before you click, under its reason, and what
-  PoolWatch says then, and the row in Active changes, say so too.
+  the app says then, and the row in Active changes, say so too.
 - **After an update from a version without the urgent clear** (1.0.0 and earlier), the urgent clear is off until you
-  choose. If automatic clearing is on, PoolWatch asks once when it starts, in a small window at the bottom right of the
+  choose. If automatic clearing is on, the app asks once when it starts, in a small window at the bottom right of the
   screen with the taskbar, as the non-paged pool's notice is ([The tray icon](#the-tray-icon)): **Clear at once if the
   non-paged pool is over its limit and still rising**, with **Turn on**, **Leave off** and **Decide later**. Its buttons
   are greyed for a second as it opens, so a click meant for what was in that corner does not answer it. Turn on turns it
-  on. Leave off keeps it off, and PoolWatch does not ask again. Decide later, or closing the window, keeps it off, and
-  PoolWatch asks again the next time it starts. The window never takes the keyboard from the program you are typing in,
-  and PoolWatch's log says what you chose. If automatic clearing is off, PoolWatch does not ask, as the urgent clear
+  on. Leave off keeps it off, and the app does not ask again. Decide later, or closing the window, keeps it off, and
+  the app asks again the next time it starts. The window never takes the keyboard from the program you are typing in,
+  and the app's log says what you chose. If automatic clearing is off, the app does not ask, as the urgent clear
   only acts while that is on: when you turn automatic clearing on later, setup's switch, the box in Settings and the
   hourly clear's card offer the urgent clear as on a new install (on to begin with), and what you choose there is your
   answer. Settings and setup can change it at any time.
@@ -262,28 +262,28 @@ clear for 45 minutes. Both changes above come from that night.
 
 ### Growth and clears
 
-The Simple view's tiles and the Advanced view's panel say what the kernel pool did over a window, with PoolWatch's own
+The Simple view's tiles and the Advanced view's panel say what the kernel pool did over a window, with the app's own
 cache clears counted apart. The tiles cover the graph's 6 hours; the panel, the window you pick, with Grew, Fell on its
-own and how long PoolWatch measured:
+own and how long the app measured:
 
-- **Grew** or **Fell on its own**: the pool's change over the window with what PoolWatch's clears freed added back, so
+- **Grew** or **Fell on its own**: the pool's change over the window with what the app's clears freed added back, so
   growth before a clear still counts. A rise shows as Grew, a fall as Fell on its own.
-- **Cleared (N clears)**: what PoolWatch's own cache clears freed.
-- **Net change**: how much the pool rose or fell while PoolWatch was measuring: Grew, less Cleared, less Fell on its
+- **Cleared (N clears)**: what the app's own cache clears freed.
+- **Net change**: how much the pool rose or fell while the app was measuring: Grew, less Cleared, less Fell on its
   own. A change while the PC was asleep is not counted (the [technical page](TECHNICAL.md#how-it-decides) gives the
   one exception).
 - **The rate** ("Without the clears it would grow 1.26 GB/h" in the panel; "Growth per hour ... without the clears"
-  on the tile): that change with the clears added back, for each hour PoolWatch measured. When the pool fell even with
+  on the tile): that change with the clears added back, for each hour the app measured. When the pool fell even with
   the clears added back, the panel says "Without the clears it would fall"; with no clear in the window it says "It
-  grows" or "It falls". It shows once PoolWatch has measured 30 minutes; until then it says when it will be known
+  grows" or "It falls". It shows once the app has measured 30 minutes; until then it says when it will be known
   ("known in 22 min"). The rate times the hours measured, less Cleared, is the net change: 1.26 GB/h over 18 hours is
   22.7 GB, and less the 21.3 GB cleared that is up 1.4 GB.
-- **Measured over** (in the panel): time PoolWatch was not measuring, such as while the PC was asleep, does not count
+- **Measured over** (in the panel): time the app was not measuring, such as while the PC was asleep, does not count
   ("Measured over 18 h of the 24: the rest was not sampled, for example while the PC was asleep.").
 
-PoolWatch keeps these figures, and the graph, in memory, so they start again each time PoolWatch starts. Until it has
+The app keeps these figures, and the graph, in memory, so they start again each time the app starts. Until it has
 run for the whole window, the tiles say since when ("since 08:05"), and once the rate shows, the panel says when
-PoolWatch started ("PoolWatch started at 12:20").
+the app started ("The app started at 12:20").
 
 In Pool causes, **Grew**, **Cleared**, **Net** and **Per hour** follow the window picked on the graph for the rows
 about a tag that has reached 4 MB and is growing, held or in an open incident now; the line above the list says which
@@ -291,7 +291,7 @@ window. Other rows show their own figures: a smaller tag its recent rise and its
 much it holds; an incident what it grew; a process what its pool charge rose by, or, on a row about its handles, how
 many handles it gained, or, when it kept running after its parent exited, its I/O operations a second; and a clear or
 a release what it freed. Select a row about a tag that has reached 4 MB and its details give the window's figures in a
-sentence ("Last 6 hours: it grew 4.9 GB, PoolWatch's own cache clears freed 4.8 GB of it, and it is 103 MB higher.").
+sentence ("Last 6 hours: it grew 4.9 GB, the app's own cache clears freed 4.8 GB of it, and it is 103 MB higher.").
 
 Click a column header in any list to sort by it; click it again to reverse the order. The header shows an arrow for
 the order.
@@ -301,43 +301,42 @@ the order.
 The Services tab lists the background services you may not need. On this tab and the next, the graph steps aside, so
 its room goes to the list.
 
-- **The groups.** **Windows services**, which PoolWatch knows, each with where the advice to turn it off comes from:
+- **The groups.** **Windows services**, which the app knows, each with where the advice to turn it off comes from:
   "Microsoft's virtual-desktop optimisation tool turns this off", "The CIS security checklist for company PCs turns
   this off", both, or "No official source". These sources were written for virtual desktops and company PCs, so the
   group says to check what you lose first. **From other apps**: no official source, so decide about them with your AI
-  agent (below). With **Show protected** ticked, a third group lists the protected services, which PoolWatch never
-  changes. A group with no service to show is left out: the test machine in the screenshot shows only Windows
-  services.
+  agent (below). With **Show protected** ticked, a third group lists the protected services, which the app never
+  changes. The list omits groups with no visible services.
 - **The columns**: Service, You lose, Cost (what it costs the processor now: None, Low, Medium or High), State and
   Source. Rest the pointer on a row for its note and the whole source line. **Find a service** filters the list.
 - **Show not running** and **Show protected** are off at first: the list shows what runs now, and leaves out the
-  services PoolWatch never changes (security, Windows Update, input and audio, Hyper-V and WSL, and Windows' core). A
-  service you ticked always shows. A service PoolWatch turned off is not running, so it waits with the others that are
+  services the app never changes (security, Windows Update, input and audio, Hyper-V and WSL, and Windows' core). A
+  service you ticked always shows. A service the app turned off is not running, so it waits with the others that are
   off: put it back from Active changes or **Put all back**, or tick **Show not running** to select it.
 - **Ticking.** Tick a service, or a group's header to tick its shown services. To tick several at once, select them
   (Shift or Ctrl and click, or Ctrl+A for all) and press Space, or right-click and choose **Tick selected** or
   **Untick selected**.
 - **Turn off N services**, on the right, lists the services it changes and asks before it changes anything: those it
-  stops and sets to not start, and apart from them those it sets to Manual without stopping them. PoolWatch saves how
-  each one was set first, so you can put it back. Services of other apps that PoolWatch does not recognise get a
+  stops and sets to not start, and apart from them those it sets to Manual without stopping them. The app saves how
+  each one was set first, so you can put it back. Services of other apps that the app does not recognise get a
   second question.
-- **Put back...** has three items: **Put back the selected service** (how it was before PoolWatch changed it), **Set
-  the selected service to its Windows default** (for a service that was turned off outside PoolWatch; PoolWatch saves
+- **Put back...** has three items: **Put back the selected service** (how it was before the app changed it), **Set
+  the selected service to its Windows default** (for a service that was turned off outside the app; the app saves
   your setting first) and **Put all back**.
 
-Turning a service off sets it to Disabled and stops it. For some, mostly updaters and helpers, PoolWatch sets Manual
+Turning a service off sets it to Disabled and stops it. For some, mostly updaters and helpers, the app sets Manual
 instead and does not stop it: Windows then starts it only when something asks for it. A service that is already
 Disabled stays Disabled. So a service counts as off when it is as turning it off leaves it: Disabled and stopped, or
-set to Manual if it is one PoolWatch turns off to Manual. A Disabled service that is running, paused, or still
+set to Manual if it is one the app turns off to Manual. A Disabled service that is running, paused, or still
 starting or stopping, or whose state Windows could not give, is not off yet, so turning it off tries to stop it. Any
 other service set to Manual counts as on, and turning it off sets it to Disabled. Turn off leaves a ticked service
 that is off already as it is and records nothing for it: its question lists only the services it changes and says how
 many ticked ones are off already, and when all of them are, it says there is nothing to turn off. One exception: a
-service PoolWatch turned off that was then changed again outside it, so that Put back refuses it ("it was changed
+service the app turned off that was then changed again outside it, so that Put back refuses it ("it was changed
 since"), is turned off and recorded again, so Put back works again.
 
-Windows does not stop a service while a service that depends on it has not stopped. When you turn off both, PoolWatch
-stops the one that depends on the other first, and when you put them back, the other comes back first. PoolWatch never
+Windows does not stop a service while a service that depends on it has not stopped. When you turn off both, the app
+stops the one that depends on the other first, and when you put them back, the other comes back first. The app never
 stops or changes a service you did not choose: if a service you did not tick depends on one you turn off and has not
 stopped (it is running, or paused, starting or stopping), the one you turn off is set to Disabled but not stopped (it
 keeps running, or stays paused if it was paused), and Turn off names each such service and what it is doing ("AcmeSync
@@ -348,9 +347,9 @@ stopped and what it was doing: still running, still paused, or still starting, s
 Windows could not say). It stops when Windows restarts, if not before, and until it has stopped it does not count as
 off, so turning it off again tries to stop it again.
 
-Put back sets a service back to how it was before PoolWatch changed it, and starts it again if it was running then
-(paused or starting counts as running). PoolWatch saves whether it was running from what it saw when it turned the
-service off; if it does not know (Windows could not say, PoolWatch could not save what it saw, or PoolWatch
+Put back sets a service back to how it was before the app changed it, and starts it again if it was running then
+(paused or starting counts as running). The app saves whether it was running from what it saw when it turned the
+service off; if it does not know (Windows could not say, the app could not save what it saw, or the app
 1.0.0-beta.1 turned it off when it did not see it running: that version did not tell paused or starting from
 stopped), Put back does not start it. Its row in Active changes then says "not known if it was running", and Put back,
 in the app and in the uninstaller, says so unless the service is running by then: start it from Services
@@ -360,8 +359,8 @@ not, so its row says only "was Disabled", never whether it was running before, a
 The State column says what each
 service is doing: running, stopped, paused, starting or stopping
 (never "off" for a service that is paused), "state not known" when Windows could not say, and "could not read" for a
-service PoolWatch cannot open (Put back leaves such a service as it is, and says so, until PoolWatch can read it
-again). If PoolWatch cannot read the list of services at all, the Services tab says so, and Turn
+service the app cannot open (Put back leaves such a service as it is, and says so, until the app can read it
+again). If the app cannot read the list of services at all, the Services tab says so, and Turn
 off, Put back and the profile applied at start change nothing until it can.
 
 #### Decide with your AI agent
@@ -383,15 +382,15 @@ The prompt is at most 96 KB: on a PC with more than fits, a list stops there and
 Nothing is sent until you give the file to your agent.
 
 **Import answer** reads the answer and shows a review before anything changes: what **Apply** would turn off, what
-PoolWatch will not turn off and why (protected services, anything that is not on this PC, Microsoft's own startup apps
+the app will not turn off and why (protected services, anything that is not on this PC, Microsoft's own startup apps
 and tasks), and what stays as it is. It lists every change and every refusal with its reason; what stays as it is is
 listed up to 50 and counted. An item whose name another shares says where it lives (a startup app's place, a task's
 folder). Use Tab to reach the list, then the arrow keys, Page Up, Page Down, Home and End. Nothing changes until
-**Apply**; services of other apps that PoolWatch does not recognise are asked about again, by name (up to 15, and how
+**Apply**; services of other apps that the app does not recognise are asked about again, by name (up to 15, and how
 many more). A message then says what was turned off and what was not, and why: each line names up to 15 items and
 counts the rest, and it gives up to ten reasons, with the items of any other reasons counted on one more line. If a
 service is gone since the review was read, the others are still turned off, and the message says which was not. Every
-change is listed under Active changes and can be put back; Put all back and uninstalling put them back too. PoolWatch
+change is listed under Active changes and can be put back; Put all back and uninstalling put them back too. The app
 refuses an answer in any other form, and never runs or opens anything from it.
 
 #### Profiles
@@ -403,25 +402,25 @@ refuses an answer in any other form, and never runs or opens anything from it.
 - One of your own ticks all of its services on this PC, also those that are off already (Turn off leaves those as
   they are).
 - **Custom (tick by hand)** keeps the ticks you made yourself; they come back when you pick it again.
-- Your profiles are kept for the PC, not for your Windows account: another administrator who runs PoolWatch on this PC
+- Your profiles are kept for the PC, not for your Windows account: another administrator who runs the app on this PC
   sees the same profiles, and the same one applies at start.
 - **Save as profile...** saves the ticked services under a name of your own (or replaces one of yours); you can keep up
-  to 50. A profile holds only services PoolWatch recognises; the dialog says how many ticked services it leaves out.
+  to 50. A profile holds only services the app recognises; the dialog says how many ticked services it leaves out.
   **Rename...** and **Delete** work on your own profiles. Deleting a profile changes no service. To change which
   services one of yours keeps off, pick it, change the ticks and save it under the same name: the dialog fills in its
   name and whether it applies at start.
 
 Picking a profile only ticks its services: press **Turn off** to turn them off. The line under **Profile** says what
 the picked profile keeps off, how many of its services are on now, and whether it applies at start ("Build box: keeps
-9 services off; 2 of them are on now. Applied when PoolWatch starts, after 3 minutes."). The tab opens on the profile
+9 services off; 2 of them are on now. Applied when the app starts, after 3 minutes."). The tab opens on the profile
 that applies at start, with its services ticked; nothing changes until you press **Turn off**.
 
-**Apply a profile when PoolWatch starts.** In the save dialog, tick **Apply this profile when PoolWatch starts, after N
+**Apply a profile when the app starts.** In the save dialog, tick **Apply this profile when AI Dev Companion starts, after N
 minutes** (1 to 15; 3 to begin with). One profile at a time can do this; **Profile** shows it as "(at start)". Each time
-PoolWatch starts, after that many minutes, it turns off any of the profile's services that are on, without asking. That
-includes one you turned on yourself outside PoolWatch, in the Windows Services app for example: to keep it on, pick the
+the app starts, after that many minutes, it turns off any of the profile's services that are on, without asking. That
+includes one you turned on yourself outside the app, in the Windows Services app for example: to keep it on, pick the
 profile, untick the service and save the profile again under the same name. A service that is already off is left alone:
-Disabled and stopped, or set to Manual if PoolWatch turns it off to Manual (mostly updaters and helpers). Any other
+Disabled and stopped, or set to Manual if the app turns it off to Manual (mostly updaters and helpers). Any other
 service of the profile found at Manual, for example after a Windows update put it back to its default, is set to
 Disabled and stopped if it runs, with no click: that is what the profile is for. (As with Turn off, one that a service
 the profile does not list depends on, while that service has not stopped, is set to Disabled but not stopped: it stops
@@ -430,23 +429,23 @@ a protected service is never touched. When it turned something off, a notice by 
 2 services that were on: MapsBroker, SysMain. Click here to see them in Active changes."), and each change is listed
 under Active changes: a click on the notice opens it. When it could not turn one off, the notice says so too, and
 where the reason is ("Build box could not turn off 1 service: C:\ProgramData\PoolWatch\poolwatch.log says why."). When
-another program kept PoolWatch from writing `poolwatch.log` during that run, the notice names the file next to it that
-the log went on in, which can be read once PoolWatch has stopped. A reason written before that is in an earlier file
+another program kept the app from writing `poolwatch.log` during that run, the notice names the file next to it that
+the log went on in, which can be read once the app has stopped. A reason written before that is in an earlier file
 of that run: `poolwatch.log`, a file the log went on in before, or the `.1` of one of them after it rolled over at
-2 MB (PoolWatch keeps the newest five such files, from any run). Each such new file's first line names the file it went
+2 MB (the app keeps the newest five such files, from any run). Each such new file's first line names the file it went
 on from (once that new file has rolled over, that line is in its `.1`, until a second roll-over replaces it). When you
-save such a profile while some of its services are on, PoolWatch offers to turn those off now, with Turn off's own
-question. A change you make to the profile while PoolWatch waits to apply it never makes that run turn off more: a
+save such a profile while some of its services are on, the app offers to turn those off now, with Turn off's own
+question. A change you make to the profile while the app waits to apply it never makes that run turn off more: a
 service you add, or another profile you choose, waits for the next start, and a service you take out, or a profile you
-delete or no longer apply at start, is left alone. If PoolWatch is still waiting to apply that profile from this start,
+delete or no longer apply at start, is left alone. If the app is still waiting to apply that profile from this start,
 the question also says that the services it listed then go off when that wait ends, whatever you answer.
 
 To stop a profile applying at start, pick it in **Profile**, choose **Save as profile...**, untick **Apply this
-profile when PoolWatch starts** and press **Save**, or delete the profile. Save keeps the services that are ticked
+profile when the app starts** and press **Save**, or delete the profile. Save keeps the services that are ticked
 then, so check the ticks first. Either way, the services it turned off stay off until you put them back.
 
 **Putting back a service that profile lists.** If you put back (in Active changes, or with **Put back...** on the
-Services tab) a service that the profile applied at start lists, and the service is on afterwards, PoolWatch first says
+Services tab) a service that the profile applied at start lists, and the service is on afterwards, the app first says
 that the profile would turn it off again at the next start. If you go ahead, it also takes the service out of the
 profile, so the profile no longer turns it off. It takes out only the services its question named: one that was turned
 off after you were asked, by the profile at start for example, stays in the profile, and the result says so. **Put all
@@ -461,12 +460,12 @@ This tab lists startup apps, scheduled tasks and apps busy in the background, ra
 
 - **All**, **Startup apps**, **Scheduled tasks** or **Busy in the background** picks what the list shows; **Find**
   filters it. **Show not running** and **Show Microsoft** are off at first: the list shows what is running, and leaves
-  out Microsoft's own startup apps, which PoolWatch leaves alone.
+  out Microsoft's own startup apps, which the app leaves alone.
 - **The columns**: Name, Kind, Cost now and Starts. **Cost now** is the latest sampling window, with the same meter as
   the Services tab (None, Low, Medium, High); for an app busy in the background listed as a row of its own it is its
   30-minute average (a busy app that a startup app or task runs is that one's row, with the latest window). A row reads
   "measuring" until
-  PoolWatch has its first sample. An empty list says why.
+  the app has its first sample. An empty list says why.
 - **The detail panel**, under the list, says what the selected row runs and when, and what it costs (a program that
   runs through a shared launcher, such as PowerShell, cannot be measured on its own, and the panel says so). The full
   command scrolls in its box and can be selected and copied. **Open file location** shows the program in File
@@ -481,18 +480,18 @@ This tab lists startup apps, scheduled tasks and apps busy in the background, ra
 
 ### The tray icon
 
-The preview shows a key by the clock. Stable PoolWatch shows binoculars. In both versions the badge shows the app’s state.
+The preview shows a key by the clock. Stable the app shows binoculars. In both versions the badge shows the app’s state.
 
-- **Green**: all is well, also while something grows for a while (PoolWatch keeps an eye on it).
-- **Amber**: an incident is open (a growth PoolWatch is writing a report on), or something keeps memory after the
+- **Green**: all is well, also while something grows for a while (the app keeps an eye on it).
+- **Amber**: an incident is open (a growth the app is writing a report on), or something keeps memory after the
   program that grew it has stopped, or the token-leak guard is not protecting this sign-in right now (below).
-- **Red**: something needs attention: the non-paged pool past PoolWatch's alert level and still rising, or a growth
+- **Red**: something needs attention: the non-paged pool past the app's alert level and still rising, or a growth
   whose cause a trace confirmed.
 - **Grey** means the app is waiting for its first reading.
 
-When PoolWatch opens an incident for a growth, a notice by the clock says so, with what grows as its title ("Kernel
+When the app opens an incident for a growth, a notice by the clock says so, with what grows as its title ("Kernel
 pool: Open files (File) is growing"). It names a likely cause only when the evidence is strong; otherwise it says
-"Click here to open PoolWatch for details." A pool that falls gives no notice. A notice by the clock leaves the screen
+"Click here to open AI Dev Companion for details." A pool that falls gives no notice. A notice by the clock leaves the screen
 after a few seconds (Windows' own setting) for the notification centre, so the one that matters most, **Non-paged pool
 over the limit**, is a small window at the bottom right of the screen with the taskbar instead, as the token-leak
 guard's are. It stays above other windows until you close it, with **Open app** and **Close** in the preview (Esc also
@@ -504,18 +503,18 @@ for how long. A newer one puts its words in the one open. To get fewer, choose u
 **Notifications** in Settings **Only when it needs attention**: a notice only when the icon turns red, once (for a
 growth, that is when a trace confirms its cause, which comes after the growth started, so its notice names that cause),
 and for each growth that is part of the rise of a non-paged pool over its limit, once; or **Off**. The change applies at
-once. When PoolWatch's own check finds the token leak while the guard is off, a notice says so; a click on it opens the
+once. When the app's own check finds the token leak while the guard is off, a notice says so; a click on it opens the
 window on the guard.
 
-A click on a notice opens PoolWatch's window and brings it to the front (a notice about changes PoolWatch made at start
-opens Active changes instead). Starting PoolWatch while it runs, from the Start menu, does the same. If PoolWatch's
-icon goes from the tray when Windows' taskbar restarts, it comes back by itself. To turn PoolWatch's notices off in
+A click on a notice opens the app's window and brings it to the front (a notice about changes the app made at start
+opens Active changes instead). Starting the app while it runs, from the Start menu, does the same. If the app's
+icon goes from the tray when Windows' taskbar restarts, it comes back by itself. To turn the app's notices off in
 Windows, or see their settings there, use Settings > System > Notifications.
 
 The token-leak guard shows a small window at the bottom right of the screen only when it needs your click, and only
-for its check when PoolWatch starts (or you turn the guard on) or for what you clicked. Windows lets only the program
+for its check when the app starts (or you turn the guard on) or for what you clicked. Windows lets only the program
 in front turn its setting on, so when Windows refuses that from the background, one asks you to click **OK** (which
-puts PoolWatch in front); when the setting is still not on after the start's check or **Turn on** in a notice, one
+puts the app in front); when the setting is still not on after the start's check or **Turn on** in a notice, one
 says this sign-in is not protected, with **Turn on** and **Not now**, and that one closes when the guard next asks you
 for **OK**; after a click on the tray icon none does, as the tray still says it. When the guard turns the setting on
 by itself or after your click, nothing is shown.
@@ -525,8 +524,8 @@ setting on again by itself when Windows lets it, at its regular check (about eve
 cannot, the tray icon's dot is amber (a red dot stays red), and its tooltip and the top of its right-click menu say
 **Token-leak guard: not protected right now. Click to turn it on.** A click on the icon, or on that line, turns it on
 (if Windows still refuses, the guard's small window asks you to click **OK**); once it is on, the dot and the line go.
-What the guard writes then names the program that was in front as PoolWatch saw the setting change, or, when Windows
-did not tell PoolWatch of the change, the one in front when its check found it: it names the program that was in
+What the guard writes then names the program that was in front as the app saw the setting change, or, when Windows
+did not tell the app of the change, the one in front when its check found it: it names the program that was in
 front, which Windows lets change this setting (other programs may be able to as well); this is not proof that it
 changed it.
 
@@ -545,42 +544,42 @@ experiments, **Report an issue...** and **About**. **Exit** at the bottom stops 
 opening the app opens setup. In the preview a second start brings an open Records step forward, then opens the saved
 view when that step closes.
 
-To pin PoolWatch to the taskbar, pin its Start menu entry, or the window of a PoolWatch you started from that entry.
-The window of a PoolWatch started any other way (at sign-in, or by opening `PoolWatch.exe` in Explorer) offers no
-**Pin to taskbar**: such a pin would start PoolWatch's inner program instead of its launcher. That window belongs to
+To pin the app to the taskbar, pin its Start menu entry, or the window of an instance of the app you started from that entry.
+The window of an instance of the app started any other way (at sign-in, or by opening `PoolWatch.exe` in Explorer) offers no
+**Pin to taskbar**: such a pin would start the app's inner program instead of its launcher. That window belongs to
 the same app as the Start menu entry, so pin the entry instead. A copy unpacked from a zip has no Start menu entry: to
 pin it, right-click its `PoolWatch.exe` in Explorer and choose **Pin to taskbar** (under **Show more options** on
 Windows 11).
 
 ## Active changes
 
-Every change PoolWatch made to your PC that is still in effect is in one window. Open it from the window's footer or
+Every change the app made to your PC that is still in effect is in one window. Open it from the window's footer or
 the tray menu. It has up to three groups (a group with nothing in it is left out):
 
-- **Features you turned on**: starting at sign-in ("Start PoolWatch when you sign in"; when its task is there but
-  does not start PoolWatch, the row says why, as Settings does), the automatic cache clear
+- **Features you turned on**: starting at sign-in ("Start the app when you sign in"; when its task is there but
+  does not start the app, the row says why, as Settings does), the automatic cache clear
   ("Empty the standby cache", with its rule), the token-leak guard and the Codex shortcut ("Codex shortcut on the
-  desktop"). Each has **Turn off**; the shortcut has **Remove**, which deletes it only if it is still as PoolWatch
-  made it, and so does a sign-in task that does not start PoolWatch, which Remove deletes.
-- **Turned off by PoolWatch**: background services (by the name Windows shows), scheduled tasks, startup apps
-  ("<name> at sign-in"), and a RAMMap clear task of yours that PoolWatch replaced. Each has **Put back**. A service one
+  desktop"). Each has **Turn off**; the shortcut has **Remove**, which deletes it only if it is still as the app
+  made it, and so does a sign-in task that does not start the app, which Remove deletes.
+- **Turned off by the app**: background services (by the name Windows shows), scheduled tasks, startup apps
+  ("<name> at sign-in"), and a RAMMap clear task of yours that the app replaced. Each has **Put back**. A service one
   of your own profiles turned off says which ("profile Build box", and "at start" when it applied at start). A clear
-  task PoolWatch cannot put back by itself, for example one that ran with your saved password, is saved in
+  task the app cannot put back by itself, for example one that ran with your saved password, is saved in
   `C:\ProgramData\PoolWatch\removed-tasks` for you to import in Task Scheduler. One whose RAMMap you could change
   without administrator rights, or whose RAMMap is no longer there, is put back only after a warning you accept.
-- **Other changes PoolWatch made**: a service you set to its Windows default with **Put back...** on the Services tab
+- **Other changes the app made**: a service you set to its Windows default with **Put back...** on the Services tab
   ("service · set to its Windows default"), a scheduled task or startup app that was off until you turned it on in
-  PoolWatch ("scheduled task · was off", "startup app · was off"), and a PATH entry or an environment variable the
+  the app ("scheduled task · was off", "startup app · was off"), and a PATH entry or an environment variable the
   [Links under AppData](#links-under-appdata) window changed or removed. Each has **Put back**, which sets it back to how
-  it was before: a replaced PATH entry goes back only where PoolWatch's folder still is on that PATH, a removed one
-  exactly while your PATH is still as PoolWatch left it (else at its old place among the entries there now, and not a
-  second time when it is on your PATH again), and a variable only while it is still what PoolWatch set it to (one you
+  it was before: a replaced PATH entry goes back only where the app's folder still is on that PATH, a removed one
+  exactly while your PATH is still as the app left it (else at its old place among the entries there now, and not a
+  second time when it is on your PATH again), and a variable only while it is still what the app set it to (one you
   changed since is yours, and stays).
 
 **Put all back**, at the bottom, asks once and then does them all. Some rows carry a note. The token-leak guard's row
 says that Turn off also puts back the Windows setting it changed when Windows allows it, and that one it found already
 changed stays until you sign out; if Windows did not allow that when the guard was turned off, that setting has a row of
-its own under the other changes, whose **Put back** tries again. A row PoolWatch cannot put back says so, and a row the
+its own under the other changes, whose **Put back** tries again. A row the app cannot put back says so, and a row the
 uninstaller would leave says "Uninstalling does not put this back", with why. A service that the profile applied at
 start lists, and that putting back turns on again, carries a warning: putting it back also takes it out of that profile,
 and **Put all back** says so once for all of them (see [Profiles](#profiles)). When anything is listed, the footer says
@@ -602,7 +601,7 @@ Only a **Restart** frees what has built up. With Fast Startup on (Windows' defau
 these records stayed through a Shut down and went with a Restart ([DraftingDreamer](https://github.com/anthropics/claude-code/issues/96870#issuecomment-6732419760)).
 No cache clear frees them.
 
-PoolWatch looks for such links while it runs, at most once an hour, only when one of the two apps is installed for
+The app looks for such links while it runs, at most once an hour, only when one of the two apps is installed for
 your account (it reads your Store app list), and reads only:
 
 - your PATH and the machine's, and winget's Links folder when it is on PATH;
@@ -626,25 +625,25 @@ and what fixes it:
   the app starts. **Replace on PATH** puts the folder its link leads to in its place, after a question that names
   both. Only that entry changes; every other entry, and whether the value fills in `%NAME%` variables, stay as they
   were. When that folder is on your PATH already (`codex update` puts its link back in front after each fix), the
-  button is **Remove from PATH**: PoolWatch removes the entry rather than add the folder a second time. If the tool
+  button is **Remove from PATH**: the app removes the entry rather than add the folder a second time. If the tool
   later changes where its link leads (to switch versions, say), your PATH keeps the folder it leads to now: **Put back**
-  in Active changes puts the entry back. PoolWatch does not replace an entry whose folder is reached through another
+  in Active changes puts the entry back. The app does not replace an entry whose folder is reached through another
   link under AppData: the row says why.
 - **An entry on the machine's PATH**: advice only. Every account and Windows' own services read the machine's PATH,
-  so PoolWatch changes only your own: change such an entry yourself in Windows' Environment Variables window, to a
+  so the app changes only your own: change such an entry yourself in Windows' Environment Variables window, to a
   folder only administrators can change.
 - **A PATH entry whose link leads nowhere** (an uninstall left the link and the entry): every command lookup that
   reaches it still keeps blocks, and a command that is not found looks in every entry, wherever this one is on PATH.
-  PoolWatch shows it only when, as administrator, it sees the drive and not the folder: a drive it does not see (one
+  The app shows it only when, as administrator, it sees the drive and not the folder: a drive it does not see (one
   mapped or `subst`'ed only in your own sign-in, or not connected now) or a folder it may not open is left out.
   **Remove from PATH** removes it from your own PATH, after a question that names it and the folder it leads to (say
   No if that folder is on a drive you connect only some of the time); the link itself is not deleted. **Put back** in
-  Active changes puts it back: exactly while your PATH is still as PoolWatch left it, or else at its old place among
+  Active changes puts it back: exactly while your PATH is still as the app left it, or else at its old place among
   the entries there then, and not a second time when it is on your PATH again already. An entry on the machine's PATH
-  is yours to remove: PoolWatch removes entries only from your own PATH, and never the only one.
+  is yours to remove: the app removes entries only from your own PATH, and never the only one.
 - **uv, pnpm and the Codex command-line tool kept under AppData**: **Set the variables...** sets, for your account,
   `UV_PYTHON_INSTALL_DIR` and `UV_CACHE_DIR` (to `.uv\python` and `.uv\cache` in your profile), `PNPM_HOME` (`.pnpm`)
-  or `CODEX_INSTALL_DIR` (`.codex\bin`), after a question that lists them. That is all PoolWatch does: it never
+  or `CODEX_INSTALL_DIR` (`.codex\bin`), after a question that lists them. That is all the app does: it never
   reinstalls, moves or deletes your tools or files. A window then shows the steps left (reinstall the Pythons, rebuild
   the venvs and tools, reinstall pnpm's global packages, run `codex update` again), and **Copy prompt for your AI
   agent** copies them as a prompt your agent can follow with you. The prompt names no user or folder of yours: the
@@ -656,22 +655,22 @@ and what fixes it:
   its tray menu) before you start it again.
 - **An app's data folder as a junction** (to keep it on another drive, say): about 2.2 GB an hour for the Claude app's,
   150 MB a minute for the Codex app's. Making it an ordinary folder again stopped it. That moves the app's data, so
-  PoolWatch never does it: **Show the steps...** shows how to do it safely with the app closed (keep the junction under
+  the app never does it: **Show the steps...** shows how to do it safely with the app closed (keep the junction under
   another name, copy the data, check it, keep the old copy until the app works), with a prompt for your AI agent.
 - **A venv on your PATH whose Python is behind uv's link** (PlatformIO's `.platformio\penv`, Hermes Agent's venv): every
   `python` a program of the app runs goes through the link, 188 to 383 blocks a start. **Show the steps...** shows how
-  to rebuild it on a Python outside AppData while keeping its packages. PoolWatch never changes another tool's venv.
+  to rebuild it on a Python outside AppData while keeping its packages. The app never changes another tool's venv.
 - **Claude Code hooks that start Python** while uv's Pythons are behind its links: hooks run on every tool call, so
   they are often the largest part. **Show the steps...** shows how to have each hook start Python by its full path
-  outside AppData. PoolWatch reads only that one settings file (not plugins' hooks), names it in the row, never changes
+  outside AppData. The app reads only that one settings file (not plugins' hooks), names it in the row, never changes
   it, and never puts a hook's command in the prompt.
-- **What is in an app's own copy of AppData**: shown with where it is, as advice only. PoolWatch changes nothing there.
+- **What is in an app's own copy of AppData**: shown with where it is, as advice only. The app changes nothing there.
   A variable it sets for another row reaches the app's programs too, but what they already made there stays until you
   rebuild or remove it from a terminal in the app.
 - **winget's Links folder**: advice only. Running a tool through one of its links keeps a block each time; a lookup
   that misses there keeps nothing. Leave the folder on your PATH: every portable app winget installed needs it.
 - **Your projects** (a `node_modules` that is a junction, a venv on one of uv's links, a `.python-version` without an
-  exact patch): advice only. PoolWatch does not look inside your projects. TEMP is not reliably safe: a test run in a
+  exact patch): advice only. The app does not look inside your projects. TEMP is not reliably safe: a test run in a
   worktree under TEMP whose `node_modules` was a junction grew the kernel pool by about 15 GB in an hour on one PC,
   while two others kept nothing; `CLAUDE_CODE_TMPDIR` moves Claude Code's scratchpads and their worktrees out of
   AppData. Running big test suites from a normal terminal keeps nothing.
@@ -687,14 +686,14 @@ Above the list, the window adds what else it can tell, as hints rather than proo
 since Windows started, when it matches the size an open through one of the links found keeps (the size follows the
 link); that Fast Startup is on, and when Windows last started from a Shut down with it, that what NtFC holds may be from
 before then; and, after a change, the Claude and Codex apps' programs that started before it and still run, so do not
-see it yet. Quit the app fully (Quit in its tray menu) and check in Task Manager that they are gone: PoolWatch never
+see it yet. Quit the app fully (Quit in its tray menu) and check in Task Manager that they are gone: the app never
 ends them.
 
 A program sees a new PATH or variable only when it starts, so quit the Claude and Codex apps fully and start them again
 after a change. Every change is listed in [Active changes](#active-changes), where **Put back** undoes it, and
-uninstalling puts them back too. If a tool puts back what PoolWatch fixed (`codex update` puts its link back on PATH,
-an installer sets its variable back into AppData), PoolWatch notices at its next look, says so once in a notice that
-names it, and offers the fix again. PoolWatch changes the PATH and the variables of the account it runs as: when you
+uninstalling puts them back too. If a tool puts back what the app fixed (`codex update` puts its link back on PATH,
+an installer sets its variable back into AppData), the app notices at its next look, says so once in a notice that
+names it, and offers the fix again. The app changes the PATH and the variables of the account it runs as: when you
 elevated it with another administrator's password, that administrator's.
 
 ### Who measured it
@@ -733,19 +732,19 @@ Fast Startup on).
 
 ## Report an issue
 
-From the tray menu, from About, or from a card after PoolWatch recorded an incident:
+From the tray menu, from About, or from a card after the app recorded an incident:
 
 1. Write what happened.
 2. Read the preview: it is exactly the text that goes into the issue, with your user name, PC name, paths, e-mail
    and network addresses, and anything that looks like a password or key replaced.
-3. Press **Open in browser**. PoolWatch copies the text and opens GitHub's issue form with only the title, PoolWatch's
+3. Press **Open in browser**. The app copies the text and opens GitHub's issue form with only the title, the app's
    version and Windows filled in. Paste the text into "What happened", tick the **Redaction** box (the preview already
    took your names out), and press **Submit** when you are ready (you need a free GitHub account). Nothing is public
    until you do.
 
-What goes in: PoolWatch's version and how it was installed; the Windows version, build and processor type; the amount
+What goes in: the app's version and how it was installed; the Windows version, build and processor type; the amount
 of memory and number of Dev Drives; the kernel pool now and over the last hour; the automatic clear and its last
-result; the token-leak guard; PoolWatch's own CPU and memory use; the 8 largest pool tags; and, for an incident, its
+result; the token-leak guard; the app's own CPU and memory use; the 8 largest pool tags; and, for an incident, its
 summary and likely causes. Never: command lines, other programs' paths, window titles, the names of AI assistant
 sessions (the issue may say a program ran under Claude Code or Codex), project or account names, the services list or
 your environment variables.
@@ -753,7 +752,7 @@ your environment variables.
 **Copy all** and **Save as file** keep the text without opening anything. A security problem goes to the private
 link in the same window, never to a public issue (see [SECURITY.md](../SECURITY.md)).
 
-Asking an AI assistant to look at PoolWatch's data? Point it at `C:\ProgramData\PoolWatch\AGENTS.md` first: it explains
+Asking an AI assistant to look at the app's data? Point it at `C:\ProgramData\PoolWatch\AGENTS.md` first: it explains
 every file, and asks the assistant to change nothing and post nothing.
 
 ## The zips (install by hand)
@@ -768,14 +767,13 @@ The releases list includes zip options. These are the files for the current stab
 The AI Dev Companion preview requires Windows 11 build 22000 or later. Use the self-contained zip on Windows on Arm
 to run the x64 build under emulation. See the [preview filenames](TECHNICAL.md#preview-assets).
 
-Start PoolWatch with `PoolWatch.exe`. That program is PoolWatch's launcher: it asks for administrator rights and starts
-PoolWatch itself, `app\PoolWatch.exe` in the `app` folder beside it, with an environment it builds from Windows' own
+Start the app with `PoolWatch.exe`. The launcher asks for administrator rights and starts `app\PoolWatch.exe` in the `app` folder beside it, with an environment it builds from Windows' own
 values. Each zip has the launcher a second time, as `PoolWatch-selfcontained.exe` (see the last point below). PoolWatch
 runs only from inside Program Files, from a folder that only administrators can change, so unpack the **whole** zip
 into `C:\Program Files\PoolWatch` (the launcher, the `app` folder and the files beside them). Unpack it straight there:
 a folder unpacked somewhere else, such as Downloads, and then moved keeps the permissions it had, and PoolWatch refuses
-to run from it. Starting at sign-in works there too; the Codex shortcut (see
-[Known issues](../README.md#3-it-recognises-known-issues)) needs the setup.
+to run from it. A ZIP unpacked directly into Program Files can start at sign-in. The Codex shortcut needs the
+installer. [Known issues](../README.md#3-it-recognises-known-issues)
 
 - **The .NET runtime, for the framework-dependent zip**: install it with Microsoft's installer, which installs it for
   all users. A runtime unpacked into your own folders (found through `DOTNET_ROOT`) is not used: PoolWatch starts as
@@ -811,7 +809,7 @@ preview, then select **Uninstall**. Both versions use the **PoolWatch** shortcut
    folder back to `C:\ProgramData\PoolWatch` when it can, and deletes the record once you have deleted the folder); if
    you will not install PoolWatch again, you can delete that key yourself;
 4. if everything was put back, says what it put back, first anything it put back only in part with what was not done,
-   and asks whether to also delete PoolWatch's reports, logs and settings (`C:\ProgramData\PoolWatch`); the default is
+   and asks whether to also delete the app's reports, logs and settings (`C:\ProgramData\PoolWatch`); the default is
    No. It names the first ten of each list and counts the rest; when it counts some, it says that
    `uninstall-summary.txt` names them all (with what was not done, when it put one back only in part), and answering
    No keeps it. If something could not be put back, it says

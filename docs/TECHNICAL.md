@@ -444,7 +444,7 @@ UI test (`--ui-smoke`) and the token-leak test's hidden helper skip the place ch
 
 The CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: the unit tests (also on Linux),
 the native self-test, the CSV checks, end-to-end leak scenarios with `tools/Leaker`, thirteen diagnostics scenarios,
-the installer (install, a real change, uninstall, checks), and the UI test that takes the README's screenshots. A
+the installer (install, a real change, uninstall, checks), and the UI test that produces the `ui-screenshots` artifact. A
 45-minute soak under a busy-PC load and an overhead check run on demand and before every release; PoolWatch's budget,
 judged on the CI runner, is under 0.5% of one core and a working set under 100 MB. Pull requests also get a dependency
 review, and the repository has code scanning, secret scanning and Dependabot turned on. A `v*` tag builds, signs,
