@@ -31,7 +31,9 @@ public class AdvancedSettingsTests
         Assert.True(shown.Count >= 60, $"the grid shows {shown.Count} settings");
         var missing = shown.Where(p => string.IsNullOrWhiteSpace(p.Description)).Select(p => p.Name).ToList();
         Assert.True(missing.Count == 0, "no description: " + string.Join(", ", missing));
-        Assert.False(string.IsNullOrWhiteSpace(shown[0].Description)); // the grid opens on it
+        Assert.Equal(nameof(Settings.AccumulationIntervalSeconds), shown[0].Name); // the grid opens on it
+        Assert.Equal("How often the app counts the running processes of each program and owner, to find helpers that are started and never exit, " +
+            "in seconds (5 to 3,600; default 300).", shown[0].Description);
         Assert.All(Shown(new GrowthRule()), p => Assert.False(string.IsNullOrWhiteSpace(p.Description), p.Name));
         Assert.Equal(["AutoClearUrgentAsk", "ServiceProfiles", "SettingsVersion", "ShowRam"],
             TypeDescriptor.GetProperties(typeof(Settings)).Cast<PropertyDescriptor>().Where(p => !p.IsBrowsable).Select(p => p.Name).Order(StringComparer.Ordinal));
@@ -39,6 +41,7 @@ public class AdvancedSettingsTests
         {
             Assert.True(char.IsUpper(p.Description[0]) || char.IsDigit(p.Description[0]) || p.Description.StartsWith("tags.csv", StringComparison.Ordinal), $"{p.Name}: \"{p.Description}\"");
             Assert.EndsWith(".", p.Description);
+            Assert.DoesNotContain("PoolWatch", p.Description, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("—", p.Description); // the repo's plain style
             // A pool tag's code is said to be one ("the token leak (pool tag Toke)"); "the Toke leak" read as a word.
             if (Regex.IsMatch(p.Description, @"\bToke\b"))
