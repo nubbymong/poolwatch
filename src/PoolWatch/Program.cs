@@ -43,6 +43,7 @@ internal static class Program
         opt.ResolvePaths(Engine.LaunchGate.StartedIn(Environment.GetEnvironmentVariables(), Environment.CurrentDirectory));
         UseOwnFolder();
         var tell = TellingFor(opt, consoleMode);
+        if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);
         try
         {
             // An elevated PoolWatch runs only from an administrator-only folder, in every mode that does
@@ -53,7 +54,7 @@ internal static class Program
             if (Engine.InstallGuard.Applies(opt) &&
                 Engine.InstallGuard.RefuseElevatedFromUserWritable(out string where))
             {
-                if (!consoleMode) MessageBox.Show(where, "PoolWatch: install to an administrator-only folder", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!consoleMode) MessageBox.Show(where, "AI Dev Companion: install to an administrator-only folder", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Console.Error.WriteLine(where);
                 return Engine.ExitCodes.NotInAdminFolder;
             }
@@ -75,7 +76,7 @@ internal static class Program
             // that this thread holds that mutex, and make their paths with it.
             return RunAsTheOnlyMonitor(MonitorMutexName,
                 hold => opt.Headless ? HeadlessRunner.Run(opt, hold) : Ui.UiRunner.Run(opt, hold),
-                () => AlreadyRunning(opt, Engine.ShowSignal.Send, Console.Error.WriteLine, text => MessageBox.Show(text, "PoolWatch")),
+                () => AlreadyRunning(opt, Engine.ShowSignal.Send, Console.Error.WriteLine, text => MessageBox.Show(text, "AI Dev Companion")),
                 message => TellNotStarted(tell, message));
         }
         catch (Engine.DataRootRefusedException ex)
@@ -89,13 +90,30 @@ internal static class Program
             // be read once it was checked. No file was written to a data folder; the message also says what this start did
             // before (a folder moved aside, say).
             Console.Error.WriteLine(ex.Shown);
-            tell.Box?.Invoke(ex.Shown, "PoolWatch: data folder cannot be used", MessageBoxIcon.Warning);
+            tell.Box?.Invoke(ex.Shown, "AI Dev Companion: data folder cannot be used", MessageBoxIcon.Warning);
             return Engine.ExitCodes.DataNotSafe;
         }
         catch (Exception ex)
         {
             return Failed(tell, ex);
         }
+    }
+
+    /// <summary>Match Setup's Windows 11 floor while keeping uninstall and recovery available.</summary>
+    internal static bool MeetsWindowsFloor(Version windows, CommandLineOptions opt) =>
+        windows >= new Version(10, 0, 22000) ||
+        ((opt.StopRunning || opt.UninstallCleanup || opt.ChangesDump is not null) &&
+         !opt.Headless && !opt.Tray && opt.UiSmokeSeconds is null &&
+         !opt.SelfTest && opt.Mark is null && opt.CacheSetup is null && opt.TokenLeakTest is null &&
+         opt.ServicesDump is null && opt.ServiceOff is null && opt.ServiceRestore is null && opt.TasksDump is null);
+
+    /// <summary>Only an explicit desktop start gets a dialog. The refusal never opens the data folder.</summary>
+    internal static int RefuseUnsupportedWindows(CommandLineOptions opt, Telling tell)
+    {
+        const string requirement = "AI Dev Companion requires Windows 11 or later.";
+        if (!opt.Tray) tell.Box?.Invoke(requirement, "AI Dev Companion", MessageBoxIcon.Information);
+        tell.Console(requirement);
+        return Engine.ExitCodes.Failed;
     }
 
     /// <summary>Makes PoolWatch's own folder (where its program is) its current folder; left as it is when Windows refuses.</summary>
@@ -136,9 +154,9 @@ internal static class Program
     /// <summary>Never a silent exit: an error no step caught, on the console (in full), in the log and in the tray app's box. Exit 1.</summary>
     internal static int Failed(Telling tell, Exception ex)
     {
-        tell.Console("PoolWatch failed: " + ex);
-        tell.Log("PoolWatch failed: " + ex.Message);
-        tell.Box?.Invoke("PoolWatch stopped because of an error: " + ex.Message, "PoolWatch: stopped", MessageBoxIcon.Error);
+        tell.Console("AI Dev Companion failed: " + ex);
+        tell.Log("AI Dev Companion failed: " + ex.Message);
+        tell.Box?.Invoke("AI Dev Companion stopped because of an error: " + ex.Message, "AI Dev Companion: stopped", MessageBoxIcon.Error);
         return Engine.ExitCodes.Failed;
     }
 
@@ -174,7 +192,7 @@ internal static class Program
     }
 
     /// <summary>What a second tray app says when the running one could not be asked to show its window.</summary>
-    internal const string AlreadyRunningText = "PoolWatch is already running (see the tray).";
+    internal const string AlreadyRunningText = "AI Dev Companion is already running (see the tray).";
 
     /// <summary>
     /// Another PoolWatch holds the one-instance mutex. A headless run says so on the console (<paramref name="console"/>).
@@ -186,14 +204,14 @@ internal static class Program
     /// </summary>
     internal static void AlreadyRunning(CommandLineOptions opt, Func<bool> showRunning, Action<string> console, Action<string> box)
     {
-        if (opt.Headless) console("PoolWatch is already running.");
+        if (opt.Headless) console("AI Dev Companion is already running.");
         else if (opt.Tray || !showRunning()) box(AlreadyRunningText);
     }
 
     /// <summary>What a failed start says: why, and that PoolWatch is not running.</summary>
     internal static string NotStarted(Exception ex) =>
-        (ex is Engine.AdminNamespaceException ? ex.Message : $"PoolWatch could not take its one-instance name ({ex.Message}).") +
-        " PoolWatch is not running.";
+        (ex is Engine.AdminNamespaceException ? ex.Message : $"AI Dev Companion could not take its one-instance name ({ex.Message}).") +
+        " AI Dev Companion is not running.";
 
     /// <summary>
     /// The one-instance mutex's name, in PoolWatch's private namespace (throws when the namespace cannot be had): the one
@@ -209,7 +227,7 @@ internal static class Program
     {
         tell.Log(message);
         tell.Console(message);
-        tell.Box?.Invoke(message, "PoolWatch: not started", MessageBoxIcon.Warning);
+        tell.Box?.Invoke(message, "AI Dev Companion: not started", MessageBoxIcon.Warning);
     }
 
     /// <summary>PoolWatch's log, or nothing when its data folder cannot be opened (the console still has the line).</summary>
@@ -218,7 +236,7 @@ internal static class Program
         try { return new Engine.AppPaths(opt.OutDir).OpenLog().Info; }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("PoolWatch's log could not be opened: " + ex.Message);
+            Console.Error.WriteLine("The AI Dev Companion log could not be opened: " + ex.Message);
             return _ => { };
         }
     }
@@ -247,7 +265,7 @@ internal static class Program
         var paths = new Engine.AppPaths(opt.OutDir);
         // Each task is recorded with its definition before it is removed, so Active changes and the uninstaller can put it back.
         var (outcome, tasks, note) = Engine.CacheHelper.ResolveLegacy(t => opt.LegacyAnswer ??
-            MessageBox.Show(Engine.CacheHelper.LegacyQuestion(t), "PoolWatch: your own clear task", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
+            MessageBox.Show(Engine.CacheHelper.LegacyQuestion(t), "AI Dev Companion: your own clear task", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
             ChangeRecords.Open(paths, paths.OpenLog()), "the command line");
         Console.WriteLine(outcome switch
         {

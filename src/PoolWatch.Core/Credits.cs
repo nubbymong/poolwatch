@@ -23,7 +23,7 @@ public static class Credits
     [
         new("bentoner/windows-token-leak", "Documented the Windows 11 token leak: the builds it affects and its cause.", "MIT",
             "https://github.com/bentoner/windows-token-leak", false),
-        new("gunrgbcr/windows-token-leak-logon-fix", "The idea behind the token-leak guard, which PoolWatch re-implemented; no code was copied.",
+        new("gunrgbcr/windows-token-leak-logon-fix", "The app built its token-leak guard on this idea. No code was copied.",
             "No licence declared", "https://github.com/gunrgbcr/windows-token-leak-logon-fix", false),
         new("Faarfarin, openai/codex issue 31212", "Traced the Codex app's shader-cache file storm and the workaround the Codex shortcut uses.",
             "Credit only", "https://github.com/openai/codex/issues/31212#issuecomment-5635622083", false),
@@ -33,14 +33,14 @@ public static class Credits
         new("Microsoft.Diagnostics.NETCore.Client", "A part TraceEvent needs.", "MIT", "https://github.com/dotnet/diagnostics", true),
         new("Microsoft.Extensions packages", "Parts the diagnostics client needs.", "MIT", "https://github.com/dotnet/runtime", true),
         new("System.Management", "Reads Windows Management Instrumentation, such as the antivirus in use.", "MIT", "https://github.com/dotnet/runtime", true),
-        new(".NET and the Windows Desktop runtime", "Run PoolWatch; the installer and the self-contained download include them.", "MIT",
+        new(".NET and the Windows Desktop runtime", "Run AI Dev Companion. The installer and the self-contained download include them.", "MIT",
             "https://github.com/dotnet/runtime", true),
         new("Inno Setup", "Builds the installer and the uninstaller.", "Inno Setup License", "https://jrsoftware.org/isinfo.php", true),
-        new("Sysinternals RAMMap", "PoolWatch only recognises a clear task of yours that runs it.", "Not redistributed",
+        new("Sysinternals RAMMap", "The app only recognises a clear task of yours that runs it.", "Not redistributed",
             "https://learn.microsoft.com/sysinternals/downloads/rammap", false),
         new("pooltag.txt, Debugging Tools for Windows", "Names pool tags when the Debugging Tools are installed.", "Not redistributed",
             "https://learn.microsoft.com/windows-hardware/drivers/debugger/", false),
-        new("xUnit and the .NET test SDK", "Run PoolWatch's tests; not part of a release.", "Apache 2.0 and MIT", "https://xunit.net/", false),
+        new("xUnit and the .NET test SDK", "Run the app's tests. Releases exclude these tools.", "Apache 2.0 and MIT", "https://xunit.net/", false),
     ];
 
     /// <summary>

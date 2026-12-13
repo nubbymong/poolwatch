@@ -1,8 +1,18 @@
 # Changelog
 
-What changed in each PoolWatch release, newest first, in plain words.
+Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 
 ## Unreleased
+
+## 1.2.0-beta.1 - 2026-12-13
+
+- PoolWatch becomes AI Dev Companion. The preview requires Windows 11 build 22000 or later. Setup updates an
+  existing installation in place, keeps settings and reports, and keeps the **PoolWatch** shortcut in Start.
+- An opening message appears for desktop opens while the app prepares a hidden window. Sign-in starts skip the
+  opening message. The app preserves the chosen view and brings an open Records step forward.
+- The app has a violet key icon. Simple view offers **Settings** alongside **Clear now**. The token-leak
+  prompts and the persistent pool notice keep their own windows and actions.
+- Update notices still offer newer stable releases. Find the preview manually in GitHub Releases.
 
 ## 1.1.2 - 2026-12-13
 
@@ -10,8 +20,8 @@ What changed in each PoolWatch release, newest first, in plain words.
   pages under both `nubbymong/poolwatch` and `nubbymong/ai-dev-companion`. The daily check is still optional.
   A change of name alone gives no second alert.
 - **If you already use PoolWatch**, install 1.1.2 before the rename to keep getting update notices. If you miss it,
-  get the latest installer from the [new releases page](https://github.com/nubbymong/ai-dev-companion/releases/latest)
-  after the rename and run it to update.
+  open the repository’s [releases list](https://github.com/nubbymong/poolwatch/releases) after the rename and run the
+  current installer to update.
 - PoolWatch skips graph updates while you use Services or Tasks and startup apps. The graph catches up as soon as you
   return to it.
 

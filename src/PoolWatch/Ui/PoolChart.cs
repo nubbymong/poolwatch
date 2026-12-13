@@ -100,10 +100,10 @@ internal readonly record struct ChartSpan(DateTime FromUtc, DateTime ToUtc, Date
     public float X(DateTime utc, float width) => (float)((utc - FromUtc).TotalSeconds / Math.Max(1, (ToUtc - FromUtc).TotalSeconds) * width);
 
     /// <summary>The band's words: "Before PoolWatch started (00:53)", "(yesterday 23:10)" for a start before today.</summary>
-    public static string BandLabel(DateTime startedUtc, DateTime nowUtc) => $"Before PoolWatch started ({PlainWords.When(startedUtc, nowUtc)})";
+    public static string BandLabel(DateTime startedUtc, DateTime nowUtc) => $"Before AI Dev Companion started ({PlainWords.When(startedUtc, nowUtc)})";
 
     /// <summary>The band's shorter words, where the long ones do not fit.</summary>
-    public const string ShortBandLabel = "Before PoolWatch started";
+    public const string ShortBandLabel = "Before AI Dev Companion started";
 }
 
 /// <summary>

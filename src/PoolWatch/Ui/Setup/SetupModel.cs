@@ -42,9 +42,9 @@ internal enum LeakState
 /// </summary>
 internal static class SetupText
 {
-    public const string WindowTitle = "Set up PoolWatch";
-    public const string Brand = "PoolWatch";
-    public const string HowItWorks = "How PoolWatch works";
+    public const string WindowTitle = "Set up AI Dev Companion";
+    public const string Brand = "AI Dev Companion";
+    public const string HowItWorks = "How AI Dev Companion works";
     public const string Next = "Next", Back = "Back", Working = "Working...";
     /// <summary>The Records step's button when it opens alone, after an upgrade (<see cref="SetupFlow.RecordsOnly"/>).</summary>
     public const string Done = "Done";
@@ -54,11 +54,11 @@ internal static class SetupText
     public const string DoneAgain = "Press Done again to go on without it.";
     /// <summary>The question when the owner closes setup on its first run (Yes closes it).</summary>
     public const string CloseFirstRun =
-        "Close setup?\n\nPoolWatch keeps running in the tray and keeps watching the kernel pool. Changes you already made with Next stay. " +
-        "Setup opens again when you open PoolWatch, and the next time PoolWatch starts.";
+        "Close setup?\n\nAI Dev Companion keeps watching the kernel pool from the tray. Changes you already made with Next stay. " +
+        "Setup opens again the next time you open or restart the app.";
 
     // 1 Welcome
-    public const string WelcomeTitle = "Welcome to PoolWatch";
+    public const string WelcomeTitle = "Welcome to AI Dev Companion";
     public const string Mission = "Keeps your Windows 11 PC fast and stable through long days of agentic coding.";
     public static readonly IReadOnlyList<(SetupIcon Icon, string Title, string Text)> Pillars =
     [
@@ -80,11 +80,11 @@ internal static class SetupText
 
     // 2 Your PC
     public const string ImpactTitle = "How your PC is impacted";
-    public const string ImpactLead = "PoolWatch checked this PC for the known causes of a growing kernel pool.";
+    public const string ImpactLead = "AI Dev Companion checked this PC for the known causes of a growing kernel pool.";
     public const string Looking = "Looking at your PC...";
     /// <summary>Under a step whose Next waits for the scan (its choices depend on what it finds).</summary>
     public const string WaitForScan = "Looking at your PC... Next is ready in a moment.";
-    public const string NotRead = "PoolWatch could not read this PC's details. It keeps watching, and suggests fixes in the app.";
+    public const string NotRead = "AI Dev Companion could not read this PC's details. It keeps watching, and suggests fixes in the app.";
     public const string StillWatching = "Still watching";
     public const string CheckingNow = "Checking...";
     /// <summary>The level word of a cause PoolWatch could not tell about (a check that could not run or was unclear, or a value it could not read).</summary>
@@ -95,17 +95,17 @@ internal static class SetupText
     public static readonly IReadOnlyList<string> Promises =
     [
         "Nothing changes without your OK.",
-        "Anything PoolWatch changes can be put back, one at a time or all at once.",
+        "Anything AI Dev Companion changes can be put back, one at a time or all at once.",
         "Uninstalling puts each change back, or says why it could not.",
     ];
 
     // 4 Standby cache
-    public const string CacheTitle = "When should PoolWatch empty the standby cache?";
+    public const string CacheTitle = "When should AI Dev Companion empty the standby cache?";
     public const string CacheLead = "Spare copies of files already saved on disk. Emptying it also frees the kernel pool records kept for them. Nothing is lost.";
     public const string ChartLegend = "Kernel pool (paged + non-paged)";
     public const string Schedule = "On a schedule", PoolSize = "At a pool size", Either = "Whichever comes first", Later = "Decide later";
     public const string Every = "Every", WhenItReaches = "When it reaches", Or = "or";
-    public const string LaterText = "PoolWatch watches the pool and suggests when.";
+    public const string LaterText = "AI Dev Companion watches the pool and suggests when.";
     /// <summary>What a clear is like while it runs, said where clearing is turned on.</summary>
     public const string Stutter = "Video or the mouse may stutter for a few seconds while it empties.";
     /// <summary>
@@ -131,17 +131,17 @@ internal static class SetupText
     // 6 Services
     public const string LaterTag = "For later, in the app";
     public const string ServicesTitle = "Trim background services, when you're ready";
-    public const string ServicesLead = "Setup doesn't change any services. Some run all day without you needing them, and PoolWatch can help you trim them later.";
-    public const string WindowsServices = "Windows services", KnowsThese = "PoolWatch knows these";
+    public const string ServicesLead = "Setup doesn't change any services. Some run all day without you needing them, and AI Dev Companion can help you trim them later.";
+    public const string WindowsServices = "Windows services", KnowsThese = "AI Dev Companion knows these";
     public const string WindowsServicesText = "It tells you what each one does and what you'd lose, so you can turn off the ones you don't need.";
     public const string OtherServices = "Services from other apps", WithYourAgent = "Decide with your AI agent";
-    public static readonly IReadOnlyList<string> AgentSteps = ["PoolWatch gives you a prompt", "Your agent asks how you use your apps", "PoolWatch imports its answer"];
+    public static readonly IReadOnlyList<string> AgentSteps = ["AI Dev Companion gives you a prompt", "Your agent asks how you use your apps", "AI Dev Companion imports its answer"];
     public const string PutBack = "Anything you turn off can be put back, one at a time or all at once.";
-    public const string FindIt = "Find it in PoolWatch under Services.";
+    public const string FindIt = "Find it in AI Dev Companion under Services.";
 
     // 7 Records
-    public const string RecordsTitle = "What should PoolWatch keep on disk?";
-    public const string RecordsLead = "PoolWatch watches the kernel pool live and tells you when it grows, whichever you choose. This decides what it writes down.";
+    public const string RecordsTitle = "What should AI Dev Companion keep on disk?";
+    public const string RecordsLead = "AI Dev Companion watches the kernel pool live and tells you when it grows, whichever you choose. This decides what it writes down.";
     public const string ReportsOnly = "Reports only", Detailed = "Detailed recording";
     public const string ReportsWhat = "A report each time the pool grows: what grew, the programs behind it, and a draft bug report for whoever makes the cause.";
     public const string ReportsWhy = "Enough to find a leak and report it. Most people need nothing more.";
@@ -151,7 +151,7 @@ internal static class SetupText
     /// any growth; what Reports only leaves out is the day's record (data\&lt;yyyyMMdd&gt;\).
     /// </summary>
     public const string ReportsCost = "No all-day record is kept.";
-    public const string DetailedWhat = "The reports, plus a record of everything PoolWatch watches, all day: the pool and its memory tags, programs and their handles, services, and every program started.";
+    public const string DetailedWhat = "The reports, plus a record of everything AI Dev Companion watches, all day: the pool and its memory tags, programs and their handles, services, and every program started.";
     public const string DetailedWhy = "Useful when a leak builds up slowly over days, to compare a good day with a bad one, or when a developer asks for more than a report.";
     public const string DetailedCost = "Up to about 60 MB a day on a PC doing heavy agentic coding.";
     public const string CleanUpAfter = "Clean up reports and records after";
@@ -159,10 +159,10 @@ internal static class SetupText
     public const string StayLocal = "Both stay on this PC and are never sent. They hold full command lines, which can contain passwords, so look before you share one.";
 
     // 8 Ready
-    public const string ReadyTitle = "PoolWatch is watching";
+    public const string ReadyTitle = "AI Dev Companion is watching";
     public const string ReadyLead = "You can change any of this later.";
-    public const string TrayNote = "PoolWatch lives here, next to the clock.";
-    public const string OpenApp = "Open PoolWatch";
+    public const string TrayNote = "AI Dev Companion lives here, next to the clock.";
+    public const string OpenApp = "Open AI Dev Companion";
 
     /// <summary>The rail's name for a step.</summary>
     public static string Rail(SetupStep step) => step switch
@@ -349,12 +349,12 @@ internal static class ImpactRows
     /// </summary>
     public static string DrivesNotRead(EnvironmentFacts f)
     {
-        if (f.VolumesNotRead) return "PoolWatch could not read this PC's drives.";
+        if (f.VolumesNotRead) return "AI Dev Companion could not read this PC's drives.";
         var said = new List<string>();
-        if (f.UnreadVolumes.Count > 0) said.Add($"PoolWatch could not read {SetupText.Drives(f.UnreadVolumes)}.");
+        if (f.UnreadVolumes.Count > 0) said.Add($"AI Dev Companion could not read {SetupText.Drives(f.UnreadVolumes)}.");
         var unsure = f.Volumes.Where(v => v.IsDevDrive is null).Select(v => v.Root).ToList();
         if (unsure.Count > 0)
-            said.Add($"PoolWatch could not read whether {SetupText.Drives(unsure)} {(unsure.Count == 1 ? "is a Dev Drive" : "are Dev Drives")}.");
+            said.Add($"AI Dev Companion could not read whether {SetupText.Drives(unsure)} {(unsure.Count == 1 ? "is a Dev Drive" : "are Dev Drives")}.");
         return string.Join(" ", said);
     }
 
@@ -429,10 +429,10 @@ internal static class ImpactRows
             string why = f.DefenderRealTimeOn switch
             {
                 false => "Defender's real-time protection is off.",
-                null => "PoolWatch could not read Defender's settings. Another antivirus may be in use.",
+                null => "AI Dev Companion could not read Defender's settings. Another antivirus may be in use.",
                 true when level is null && f.VolumesNotAllRead => DrivesNotRead(f),
                 true when covered => "Performance mode covers your Dev Drives.",
-                true => "PoolWatch could not read whether performance mode covers your Dev Drives.",
+                true => "AI Dev Companion could not read whether performance mode covers your Dev Drives.",
             };
             return Row(Cause.Defender, SetupIcon.Shield, title, why, level, null);
         }
@@ -454,7 +454,7 @@ internal static class ImpactRows
         {
             true => "The Codex app is installed.",
             false => "The Codex app is not installed.",
-            null => "PoolWatch could not read which apps are installed.",
+            null => "AI Dev Companion could not read which apps are installed.",
         };
         return Row(Cause.CodexShaderCache, SetupIcon.Chat, "Codex shader cache", detail, ImpactRules.FromFacts.CodexShaderCache(installed), SetupStep.Fixes);
     }
@@ -464,26 +464,26 @@ internal static class ImpactRows
         int? running = f.OptionalServicesRunning > 0 ? f.OptionalServicesRunning : f.ServicesNotRead ? null : 0;
         string detail = running switch
         {
-            null => "PoolWatch could not read which services are running.",
+            null => "AI Dev Companion could not read which services are running.",
             > 0 => "Services you may not need, running all day.",
-            _ => "None of the services PoolWatch knows is running.",
+            _ => "None of the services AI Dev Companion knows is running.",
         };
         return Row(Cause.BackgroundServices, SetupIcon.Gear, "Background services", detail, ImpactRules.FromFacts.BackgroundServices(running), null, SetupText.TrimInApp);
     }
 
     private static ImpactRow TokenLeak(LeakState leak)
     {
-        const string watching = "PoolWatch keeps watching, and offers the fix if it appears.";
+        const string watching = "AI Dev Companion keeps watching, and offers the fix if it appears.";
         string detail = leak switch
         {
             LeakState.Checking => "Checking this Windows build for it (usually about 20 seconds)...",
-            LeakState.Found => "PoolWatch's check found it on this Windows build.",
+            LeakState.Found => "AI Dev Companion's check found it on this Windows build.",
             LeakState.NotFound => "Not found now. " + watching,
             LeakState.NotAffected => "This Windows build does not have it. " + watching,
             LeakState.Unclear => "The check gave no clear answer. " + watching,
-            LeakState.WorkedAround => "Something on this PC already works around it, so PoolWatch could not check. " + watching,
+            LeakState.WorkedAround => "Something on this PC already works around it, so AI Dev Companion could not check. " + watching,
             LeakState.GuardOn => "The token-leak guard is on, so it cannot build up.",
-            _ => "PoolWatch could not check for it now. " + watching,
+            _ => "AI Dev Companion could not check for it now. " + watching,
         };
         // Not known when the check could not run (a workaround already in effect stops it too) or gave no clear answer. A
         // build without the leak or the guard on is None: the leak cannot build up here.
@@ -598,7 +598,7 @@ internal static class CacheChoices
     /// <summary>The Ready step's line: "Emptied every hour, or at 8 GB", "Emptied every 2 hours", "Emptied at 8 GB", "PoolWatch suggests when".</summary>
     public static string Summary(Settings s)
     {
-        if (!s.AutoClearEnabled || (s.AutoClearEveryHours <= 0 && s.AutoClearPoolGb <= 0)) return "PoolWatch suggests when";
+        if (!s.AutoClearEnabled || (s.AutoClearEveryHours <= 0 && s.AutoClearPoolGb <= 0)) return "AI Dev Companion suggests when";
         string? every = s.AutoClearEveryHours > 0 ? (s.AutoClearEveryHours == 1 ? "every hour" : $"every {SetupText.Hours(s.AutoClearEveryHours)}") : null;
         string? size = s.AutoClearPoolGb > 0 ? $"at {SetupText.Gb(s.AutoClearPoolGb)}" : null;
         return "Emptied " + (every, size) switch { ({ } e, { } g) => $"{e}, or {g}", ({ } e, null) => e, _ => size };

@@ -257,10 +257,10 @@ public class EnvironmentFactsTests
     }
 
     [Fact]
-    public void AnArmPcIsToldThisBuildIsUntestedThere()
+    public void AnArmPcIsToldThisBuildRunsThroughEmulation()
     {
         var arm = Sample() with { Architecture = "ARM64" };
-        Assert.Equal("ARM64 processor. This PoolWatch is built for x64 and is not tested on ARM yet.", arm.PlainLines()[1]);
+        Assert.Equal("ARM64 processor. AI Dev Companion runs through Windows x64 emulation on this PC.", arm.PlainLines()[1]);
         Assert.DoesNotContain(Sample().PlainLines(), l => l.Contains("ARM"));
     }
 }

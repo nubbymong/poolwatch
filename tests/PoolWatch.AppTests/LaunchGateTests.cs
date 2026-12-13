@@ -212,16 +212,20 @@ public sealed class LaunchGateTests
             StringComparison.Ordinal);
         Assert.True(gate > 0, "Program.Main does not check the start (LaunchGate.Check)");
         Assert.True(main.IndexOf("CommandLineOptions.Parse(args)", StringComparison.Ordinal) < gate);
-        Assert.True(main.IndexOf("return 2;", StringComparison.Ordinal) < gate);
+        int badCommandLine = main.IndexOf("return Engine.ExitCodes.BadCommandLine;", StringComparison.Ordinal);
+        Assert.True(badCommandLine >= 0 && badCommandLine < gate);
+        int telling = main.IndexOf("var tell = TellingFor(opt, consoleMode);", StringComparison.Ordinal);
+        int floor = main.IndexOf("if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);", StringComparison.Ordinal);
         int resolve = main.IndexOf("opt.ResolvePaths(Engine.LaunchGate.StartedIn(Environment.GetEnvironmentVariables(), Environment.CurrentDirectory));", StringComparison.Ordinal);
         int own = main.IndexOf("UseOwnFolder();", StringComparison.Ordinal);
-        Assert.True(gate < resolve && resolve < own, "the paths are not resolved, then the folder changed, after the start check");
+        Assert.True(gate < resolve && resolve < own && own < telling && telling < floor,
+            "launch validation must come before path resolution, the app folder and the Windows floor check");
         foreach (var work in new[] { "InstallGuard.RefuseElevatedFromUserWritable", "SelfTest.Run", "MarkRequest(opt)", "CacheSetup(what, opt)", "RunHelperMode",
                                      "Services(opt)", "TasksAndStartup(", "ChangesDump(cd, opt)", "StopRunning(opt)", "UninstallCleanup(opt)",
-                                     "RunAsTheOnlyMonitor(MonitorMutexName", "HeadlessRunner.Run", "UiRunner.Run", "TellingFor(" })
+                                     "RunAsTheOnlyMonitor(MonitorMutexName", "HeadlessRunner.Run", "UiRunner.Run" })
         {
             int at = main.IndexOf(work, StringComparison.Ordinal);
-            Assert.True(at > own, $"{work} is not after the start check and the change of folder");
+            Assert.True(at > floor, $"{work} is not after the start check, path preparation and Windows floor");
         }
     }
 

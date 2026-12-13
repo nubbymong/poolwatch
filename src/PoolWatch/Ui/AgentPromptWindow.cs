@@ -16,7 +16,7 @@ internal static class AgentPromptText
     [
         ("Save the prompt", "A file with what runs on this PC and what to ask you."),
         ("Give it to your agent", $"Claude Code, Codex or any other: \"Read {AgentPrompt.FileName} and follow it.\""),
-        ("Import its answer", "Your agent saves a file. PoolWatch shows every suggestion before it changes anything."),
+        ("Import its answer", "Your agent saves a file. The app shows every suggestion before it changes anything."),
     ];
 
     public const string SharedHeading = "What your agent will see";
@@ -40,12 +40,12 @@ internal static class AgentPromptText
     public static string Saved(string path) => $"Saved {Path.GetFileName(path)}.";
 
     /// <summary>The preview when a name on this PC could not be checked for private details in time (the Core's redaction gave up).</summary>
-    public const string RedactionGaveUp = "PoolWatch could not check every name on this PC for private details in time, so it made no prompt. " +
+    public const string RedactionGaveUp = "The app could not check every name on this PC for private details in time, so it made no prompt. " +
                                           "Close this window and try again.";
 
     /// <summary>The preview when this PC could not be read.</summary>
     public static string ReadFailed(string why) =>
-        $"PoolWatch could not read what runs on this PC, so it made no prompt: {why.Trim().TrimEnd('.')}. Close this window and try again.";
+        $"Could not read what runs on this PC, so no prompt was made: {why.Trim().TrimEnd('.')}. Close this window and try again.";
 }
 
 /// <summary>
@@ -359,7 +359,7 @@ internal sealed class AgentPromptForm : AgentWindow
         if (_files.Write(path, Model.FileBytes) is { } error)
         {
             Status.Text = "";
-            _files.Tell(this, error, "PoolWatch");
+            _files.Tell(this, error, "AI Dev Companion");
             return;
         }
         Status.Text = AgentPromptText.Saved(path);

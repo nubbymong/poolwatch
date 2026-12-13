@@ -321,13 +321,13 @@ public sealed class CommandLineTests
 
         Assert.Equal(Engine.ExitCodes.NamesNotSafe, exit);
         Assert.False(ran || already);
-        Assert.Equal(NoNames.Message + " PoolWatch is not running.", said);
+        Assert.Equal(NoNames.Message + " AI Dev Companion is not running.", said);
 
         // The name refused for another reason: also said, with why.
         exit = Program.RunAsTheOnlyMonitor(() => throw new UnauthorizedAccessException("Access to the path is denied."), _ => 0, () => already = true, m => said = m);
         Assert.Equal(Engine.ExitCodes.NamesNotSafe, exit);
         Assert.False(already);
-        Assert.Equal("PoolWatch could not take its one-instance name (Access to the path is denied.). PoolWatch is not running.", said);
+        Assert.Equal("AI Dev Companion could not take its one-instance name (Access to the path is denied.). AI Dev Companion is not running.", said);
 
         // The mutex itself refused (one whose rules let no one open it, a mutex of the test's own): said, never "already
         // running", and nothing runs.
@@ -341,8 +341,8 @@ public sealed class CommandLineTests
             exit = Program.RunAsTheOnlyMonitor(() => name, _ => { ran = true; return 0; }, () => already = true, m => said = m);
             Assert.Equal(Engine.ExitCodes.NamesNotSafe, exit);
             Assert.False(ran || already);
-            Assert.StartsWith("PoolWatch could not take its one-instance name (", said);
-            Assert.EndsWith("). PoolWatch is not running.", said);
+            Assert.StartsWith("AI Dev Companion could not take its one-instance name (", said);
+            Assert.EndsWith("). AI Dev Companion is not running.", said);
         }
     }
 
@@ -436,6 +436,70 @@ public sealed class CommandLineTests
 
     private static readonly string[] Helper = ["--token-leak-test", "64", @"C:\ProgramData\PoolWatch\cache\token-test-1.json"];
 
+
+    public static TheoryData<string, string[], bool, bool> WindowsFloorModes => new()
+    {
+        { "desktop", [], false, false },
+        { "framework-dependent ZIP", ["--out", "portable-fd"], false, false },
+        { "self-contained ZIP", ["--out", "portable-sc"], false, false },
+        { "tray", ["--tray"], false, false },
+        { "token helper", Helper, false, false },
+        { "console", ["--headless"], true, false },
+        { "stop", ["--stop-running"], true, true },
+        { "cleanup", ["--uninstall-cleanup"], true, true },
+        { "cleanup with retained changes", ["--uninstall-cleanup", "--keep-changes", "--append-summary"], true, true },
+        { "changes dump", ["--changes-dump", "changes.json"], true, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(WindowsFloorModes))]
+    public void WindowsFloorPreservesRecovery(string mode, string[] args, bool consoleMode, bool recovery)
+    {
+        var opt = CommandLineOptions.Parse(args);
+        Assert.Empty(opt.Errors);
+        Assert.Equal(recovery, Program.MeetsWindowsFloor(new Version(10, 0, 21999), opt));
+        Assert.True(Program.MeetsWindowsFloor(new Version(10, 0, 22000), opt), mode);
+        Assert.True(Program.MeetsWindowsFloor(new Version(10, 0, 26100), opt), mode);
+
+        if (recovery) return;
+        var said = new Said();
+        Assert.Equal(ExitCodes.Failed, Program.RefuseUnsupportedWindows(opt, said.Telling(Program.ShowsBoxes(opt, consoleMode))));
+        Assert.Equal(["AI Dev Companion requires Windows 11 or later."], said.Console);
+        Assert.Empty(said.Log); // The unsupported startup has no installed data or log to prepare.
+        if (consoleMode || opt.Tray || opt.TokenLeakTest is not null)
+            Assert.Empty(said.Boxes);
+        else
+            Assert.Equal([("AI Dev Companion requires Windows 11 or later.", "AI Dev Companion", MessageBoxIcon.Information)], said.Boxes);
+    }
+
+
+    public static TheoryData<string[]> ConflictingWindowsFloorModes => new()
+    {
+        new[] { "--stop-running", "--selftest" },
+        new[] { "--stop-running", "--headless" },
+        new[] { "--stop-running", "--tray" },
+        new[] { "--uninstall-cleanup", "--ui-smoke", "1" },
+        new[] { "--changes-dump", "changes.json", "--mark", "a note" },
+        new[] { "--uninstall-cleanup", "--remove-clear-cache" },
+        new[] { "--uninstall-cleanup", "--services-dump", "services.json" },
+        new[] { "--uninstall-cleanup", "--service-off", "Fax" },
+        new[] { "--changes-dump", "changes.json", "--service-restore", "all" },
+        new[] { "--uninstall-cleanup", "--tasks-dump", "tasks.json" },
+        Helper.Append("--uninstall-cleanup").ToArray(),
+    };
+
+    [Theory]
+    [MemberData(nameof(ConflictingWindowsFloorModes))]
+    public void ARecoverySwitchCannotAdmitAnotherOperationUnderTheWindowsFloor(string[] args)
+    {
+        var opt = CommandLineOptions.Parse(args);
+        Assert.Empty(opt.Errors);
+
+        Assert.False(Program.MeetsWindowsFloor(new Version(10, 0, 21999), opt));
+        Assert.True(Program.MeetsWindowsFloor(new Version(10, 0, 22000), opt));
+    }
+
+
     [Fact]
     public void AStartThatCannotGoOnSaysWhyInTheLogOnTheConsoleAndInTheTrayAppsBox()
     {
@@ -443,7 +507,7 @@ public sealed class CommandLineTests
         Program.TellNotStarted(tray.Telling(box: true), NoNames.Message);
         Assert.Equal([NoNames.Message], tray.Log);
         Assert.Equal([NoNames.Message], tray.Console);
-        Assert.Equal([(NoNames.Message, "PoolWatch: not started", MessageBoxIcon.Warning)], tray.Boxes);
+        Assert.Equal([(NoNames.Message, "AI Dev Companion: not started", MessageBoxIcon.Warning)], tray.Boxes);
 
         // A run with a console, or the hidden helper: the log and the console, never a box.
         var other = new Said();
@@ -461,9 +525,9 @@ public sealed class CommandLineTests
 
         Assert.Equal(1, Program.Failed(tray.Telling(box: true), error));
 
-        Assert.Equal(["PoolWatch failed: " + error], tray.Console); // in full, with where it happened
-        Assert.Equal(["PoolWatch failed: the disk went away"], tray.Log);
-        Assert.Equal([("PoolWatch stopped because of an error: the disk went away", "PoolWatch: stopped", MessageBoxIcon.Error)], tray.Boxes);
+        Assert.Equal(["AI Dev Companion failed: " + error], tray.Console); // in full, with where it happened
+        Assert.Equal(["AI Dev Companion failed: the disk went away"], tray.Log);
+        Assert.Equal([("AI Dev Companion stopped because of an error: the disk went away", "AI Dev Companion: stopped", MessageBoxIcon.Error)], tray.Boxes);
 
         var helper = new Said();
         Assert.Equal(1, Program.Failed(helper.Telling(box: false), error));
@@ -496,10 +560,19 @@ public sealed class CommandLineTests
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null && program is null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, "PoolWatch.slnx")))
                 program = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Path.Combine(dir.FullName, "src", "PoolWatch", "Program.cs")), @"\s+", " ");
-        Assert.Contains("var tell = TellingFor(opt, consoleMode); try {", program);
+        Assert.NotNull(program);
+        Assert.Contains("var tell = TellingFor(opt, consoleMode); if (!MeetsWindowsFloor", program);
+
+        int launch = program.IndexOf("Engine.LaunchGate.Check(args,", StringComparison.Ordinal);
+        int floor = program.IndexOf("if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);", StringComparison.Ordinal);
+        int paths = program.IndexOf("opt.ResolvePaths(", StringComparison.Ordinal);
+        int ownFolder = program.IndexOf("UseOwnFolder();", StringComparison.Ordinal);
+        int telling = program.IndexOf("var tell = TellingFor(opt, consoleMode);", StringComparison.Ordinal);
+        int installation = program.IndexOf("Engine.InstallGuard.RefuseElevatedFromUserWritable", StringComparison.Ordinal);
+        Assert.True(launch >= 0 && launch < paths && paths < ownFolder && ownFolder < telling && telling < floor && floor < installation);
         Assert.Contains("message => TellNotStarted(tell, message)); }", program);
         Assert.Contains("catch (Exception ex) { return Failed(tell, ex); } }", program);
-        Assert.Contains("Console.Error.WriteLine(ex.Shown); tell.Box?.Invoke(ex.Shown, \"PoolWatch: data folder cannot be used\", MessageBoxIcon.Warning); " +
+        Assert.Contains("Console.Error.WriteLine(ex.Shown); tell.Box?.Invoke(ex.Shown, \"AI Dev Companion: data folder cannot be used\", MessageBoxIcon.Warning); " +
                         "return Engine.ExitCodes.DataNotSafe; }", program);
         // One log for the run, opened at the first message (a new Log per message would start a new file per message
         // while the log is held).

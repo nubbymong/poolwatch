@@ -28,8 +28,8 @@ public sealed record IssueFacts(string Version, string Install, string Windows, 
 /// </summary>
 public static class IssueReport
 {
-    public const string NewIssueUrl = "https://github.com/nubbymong/poolwatch/issues/new";
-    public const string AdvisoryUrl = "https://github.com/nubbymong/poolwatch/security/advisories/new";
+    public const string NewIssueUrl = Credits.RepoUrl + "/issues/new";
+    public const string AdvisoryUrl = Credits.RepoUrl + "/security/advisories/new";
 
     /// <summary>
     /// The longest address handed to explorer.exe: Explorer reads its argument into a MAX_PATH (260-character) buffer
@@ -43,7 +43,7 @@ public static class IssueReport
     public static string Details(IssueFacts f)
     {
         var sb = new StringBuilder();
-        sb.Append(CultureInfo.InvariantCulture, $"PoolWatch {f.Version}, {f.Install}\n");
+        sb.Append(CultureInfo.InvariantCulture, $"AI Dev Companion {f.Version}, {f.Install}\n");
         sb.Append(CultureInfo.InvariantCulture, $"Windows: {f.Windows}, {f.Architecture}\n");
         sb.Append(CultureInfo.InvariantCulture, $"Memory: {Fmt.Bytes(f.RamBytes)}\n");
         sb.Append(CultureInfo.InvariantCulture, $"Dev Drives: {f.DevDrives}\n");
@@ -77,7 +77,7 @@ public static class IssueReport
     {
         var sb = new StringBuilder(title.Trim()).Append("\n\n");
         if (what.Trim() is { Length: > 0 } w) sb.Append("What happened\n").Append(Lines(w)).Append("\n\n");
-        if (details.Trim() is { Length: > 0 } d) sb.Append("What PoolWatch saw\n").Append(Lines(d)).Append('\n');
+        if (details.Trim() is { Length: > 0 } d) sb.Append("What AI Dev Companion saw\n").Append(Lines(d)).Append('\n');
         return sb.ToString().TrimEnd('\n') + "\n";
     }
 

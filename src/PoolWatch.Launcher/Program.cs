@@ -70,18 +70,18 @@ internal static class Program
         Func<string, string?> changeable)
     {
         if (!elevated)
-            return "Windows started its launcher without administrator rights, which PoolWatch needs. A compatibility setting " +
+            return "Windows started its launcher without administrator rights, which AI Dev Companion needs. A compatibility setting " +
                    "may run it without them (Properties, Compatibility), or User Account Control is off for an account that is " +
                    "not an administrator. Start it as an administrator.";
         if (!IsInProgramFiles(folder, sys))
-            return $"PoolWatch runs as administrator only from a folder in {(sys.ProgramFiles.Length > 0 ? sys.ProgramFiles : "Program Files")}, " +
-                   $"where only an administrator can change its files, and this copy is in {folder}. Install PoolWatch, or unpack it, " +
+            return $"AI Dev Companion runs as administrator only from a folder in {(sys.ProgramFiles.Length > 0 ? sys.ProgramFiles : "Program Files")}, " +
+                   $"where only an administrator can change its files, and this copy is in {folder}. Install AI Dev Companion, or unpack it, " +
                    $"to {(sys.ProgramFiles.Length > 0 ? sys.ProgramFiles : "Program Files")}\\PoolWatch and start it from there.";
-        if (!exists(app)) return $"{app} is not there. Install PoolWatch again.";
+        if (!exists(app)) return $"{app} is not there. Install AI Dev Companion again.";
         foreach (var file in new[] { self, app })
             if (changeable(file) is { } open)
                 return $"{open} So a program run without administrator rights could change what this launcher starts as administrator. " +
-                       $"Install PoolWatch again, to {(sys.ProgramFiles.Length > 0 ? sys.ProgramFiles : "Program Files")}\\PoolWatch: the setup gives a " +
+                       $"Install AI Dev Companion again, to {(sys.ProgramFiles.Length > 0 ? sys.ProgramFiles : "Program Files")}\\PoolWatch: the setup gives a " +
                        "new folder and its files the permissions of Program Files.";
         return null;
     }
@@ -130,19 +130,19 @@ internal static class Program
     }
 
     /// <summary>
-    /// Says why PoolWatch could not start: on the console or in the output the caller redirected, and in a message box
+    /// Says why AI Dev Companion could not start: on the console or in the output the caller redirected, and in a message box
     /// when someone started it to use it (the Start menu shortcut, the logon task); never a box for the setup's own
     /// steps, which must not wait for a click.
     /// </summary>
     private static int Fail(string[] args, string why)
     {
-        string text = "PoolWatch could not start: " + why;
+        string text = "AI Dev Companion could not start: " + why;
         try { Console.Error.WriteLine(text); } catch { }
         if (ShowsABox(args)) Native.ShowError(text);
         return ExitCodes.NotStarted;
     }
 
-    /// <summary>A start to use PoolWatch: no arguments (the Start menu shortcut, the setup's "Start PoolWatch now") or only --tray (the logon task).</summary>
+    /// <summary>A start to use PoolWatch: no arguments (the Start menu shortcut, the setup's "Start AI Dev Companion now") or only --tray (the logon task).</summary>
     internal static bool ShowsABox(IReadOnlyList<string> args) =>
         args.Count == 0 || (args.Count == 1 && string.Equals(args[0], "--tray", StringComparison.OrdinalIgnoreCase));
 }

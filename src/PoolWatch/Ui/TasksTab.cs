@@ -320,7 +320,7 @@ internal sealed class TasksTab
     {
         if (Selected() is not { } row || TaskActions.Toggle(row) is not { } t) return;
         string? err = ServicesPageText.Switch(t.Source, t.Enable, Need.Context.Ledger.Records, Need.Tasks.SetTaskEnabled, Need.Tasks.SetStartupEnabled);
-        if (err is not null) MessageBox.Show(_owner, err, "PoolWatch");
+        if (err is not null) MessageBox.Show(_owner, err, "AI Dev Companion");
         // Every change is on the timeline, like the service changes, and under Active changes.
         else if (TaskActions.Timeline(t) is { Length: > 0 } what) Need.Analysis.Diagnostics.RecordOwnerChange(what, row.Entry.Name);
         Read();
@@ -337,20 +337,20 @@ internal sealed class TasksTab
         var row = Selected();
         var plan = TaskActions.End(row, k => Need.Engine.Registry.Get(k)?.Image,
             pid => Need.Engine.Services.Where(s => s.ProcessId == pid).Select(s => s.Name).ToList());
-        if (row is null || plan.Refusal is not null) { MessageBox.Show(_owner, plan.Refusal ?? TaskActions.SelectRunning, "PoolWatch"); return; }
+        if (row is null || plan.Refusal is not null) { MessageBox.Show(_owner, plan.Refusal ?? TaskActions.SelectRunning, "AI Dev Companion"); return; }
         string identity = row.Entry.Name;
         var problems = TaskActions.RunEnd(plan, identity, new WindowsProcessOpener(),
-            () => MessageBox.Show(_owner, TaskActions.EndQuestion(row, plan.Keys), "PoolWatch: end it now", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK,
+            () => MessageBox.Show(_owner, TaskActions.EndQuestion(row, plan.Keys), "AI Dev Companion: end it now", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK,
             key => Need.Analysis.Diagnostics.RecordOwnerChange($"Process ended by you: {identity} (PID {key.Pid})", Path.GetFileName(row.Entry.Exe ?? identity)));
-        if (problems.Count > 0) MessageBox.Show(_owner, string.Join("\n", problems), "PoolWatch");
+        if (problems.Count > 0) MessageBox.Show(_owner, string.Join("\n", problems), "AI Dev Companion");
         Recost();
     }
 
     /// <summary>"Open file location": the program's file selected in Explorer, when it is a full path to a file that is there.</summary>
     private void OpenSelected()
     {
-        if (Selected()?.Entry.Exe is not { } exe) { MessageBox.Show(_owner, "Select a row first.", "PoolWatch"); return; }
-        if (!Path.IsPathFullyQualified(exe) || !File.Exists(exe)) { MessageBox.Show(_owner, $"PoolWatch cannot find {exe}.", "PoolWatch"); return; }
+        if (Selected()?.Entry.Exe is not { } exe) { MessageBox.Show(_owner, "Select a row first.", "AI Dev Companion"); return; }
+        if (!Path.IsPathFullyQualified(exe) || !File.Exists(exe)) { MessageBox.Show(_owner, $"AI Dev Companion cannot find {exe}.", "AI Dev Companion"); return; }
         UiActions.ShowFile(exe);
     }
 }

@@ -35,7 +35,7 @@ public sealed class TokenGuardNoticeTests : IDisposable
     private const string OnByClick = "Token-leak guard: workaround ON, safe to start work. With it on, any app may take the focus.";
     private const string StillNot = "Token-leak guard: still NOT protected: click to turn on.";
     private const string StillNotFromTray =
-        "Token-leak guard: still NOT protected (Windows refused the change): click the PoolWatch icon by the clock to try again.";
+        "Token-leak guard: still NOT protected (Windows refused the change): click the AI Dev Companion icon by the clock to try again.";
     /// <summary>The program in front, as the fake says it (the guard's own look: no message came first).</summary>
     private const string Front = "Front.exe";
     private const string AtCheck =
@@ -1483,6 +1483,11 @@ public sealed class TokenGuardNoticeTests : IDisposable
         string source = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(TokenLeakHelperStartTests.RepoDir(), "src", "PoolWatch", "Ui", "GuardNotice.cs")));
         Assert.Contains("public void Withdraw(bool prompt) => _ui.Post(_ => { _notProtected?.Close(); if (prompt) _prompt?.Close(); }, null);", source);
         Assert.Contains("prompt.FormClosed += (_, _) => { done.TrySetResult(false); if (_prompt == prompt) _prompt = null; }; _prompt = prompt;", source);
+        Assert.Contains("""("Turn on", async f => { f.Close(); await _turnOn(); }), ("Not now", null)""", source);
+        Assert.Contains("""("OK", f => { done.TrySetResult(true); f.Close(); return Task.CompletedTask; })""", source);
+        Assert.Contains("""("Cancel", f => { done.TrySetResult(false); f.Close(); return Task.CompletedTask; })""", source);
+        Assert.Contains("if (i == buttons.Length - 1) f.CancelButton = b;", source);
+        Assert.Contains("if (action is null) { f.Close(); return; }", source);
         Assert.Contains("notice.FormClosed += (_, _) => { if (_notProtected == notice) _notProtected = null; }; _notProtected = notice;", source);
     }
 

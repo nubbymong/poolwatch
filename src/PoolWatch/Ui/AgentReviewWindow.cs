@@ -32,7 +32,7 @@ internal sealed record AgentReviewSection(string Heading, IReadOnlyList<AgentRev
 internal sealed class AgentReview
 {
     public const string Title = "Review your agent's answer";
-    public const string TurnedOffHeading = "Will be turned off", RefusedHeading = "PoolWatch will not turn these off", LeftHeading = "Left as they are";
+    public const string TurnedOffHeading = "Will be turned off", RefusedHeading = "Will not be turned off", LeftHeading = "Left as they are";
     public const string Reading = "Reading the answer and what runs on this PC…", Applying = "Applying…";
     public const string NothingChanged = "Nothing was changed.";
 
@@ -52,11 +52,11 @@ internal sealed class AgentReview
     public const int MaxReasons = 10;
 
     /// <summary>Why there is no review when a name on this PC could not be checked for private details in time (the Core's redaction gave up).</summary>
-    public const string RedactionGaveUp = "PoolWatch could not check every name on this PC for private details in time, so it did not read the " +
+    public const string RedactionGaveUp = "The app could not check every name on this PC for private details in time, so it did not read the " +
                                           "answer. Close this window and try again.";
 
     /// <summary>Why there is no review when checking the answer itself took too long: the answer's, not this PC's.</summary>
-    public const string AnswerTookTooLong = "PoolWatch could not check this answer in time, so it did not read it. Ask your agent for a new answer.";
+    public const string AnswerTookTooLong = "The app could not check this answer in time, so it did not read it. Ask your agent for a new answer.";
 
     private AgentReview(AgentPlan? plan, string? error, IReadOnlyList<ServiceOption>? services = null)
     {
@@ -90,14 +90,14 @@ internal sealed class AgentReview
     public static AgentReview Load(string path, IAgentFiles files, Func<AgentItemList> items, Func<byte[], AgentItemList, AgentAnswerResult>? read = null)
     {
         var (bytes, error) = files.Read(path, AgentAnswer.MaxBytes + 1);
-        if (bytes is null) return Failed(error ?? "PoolWatch could not read the file.");
+        if (bytes is null) return Failed(error ?? "Could not read the file.");
         AgentItemList list;
         try { list = items(); }
         catch (RegexMatchTimeoutException) { return Failed(RedactionGaveUp); }
         AgentAnswerResult answer;
         try { answer = (read ?? ((b, l) => AgentAnswer.Read(b, l)))(bytes, list); }
         catch (RegexMatchTimeoutException) { return Failed(AnswerTookTooLong); }
-        return answer.Plan is { } plan ? Of(plan, list.Options) : Failed(answer.Error ?? "PoolWatch could not read the answer.");
+        return answer.Plan is { } plan ? Of(plan, list.Options) : Failed(answer.Error ?? "Could not read the answer.");
     }
 
     /// <summary>How many changes Apply makes.</summary>
@@ -158,7 +158,7 @@ internal sealed class AgentReview
             bool one = names.Count == 1;
             int more = names.Count - MaxNamed;
             string rest = more > 0 ? $"\n  and {more.ToString(CultureInfo.InvariantCulture)} more (listed under Will be turned off)" : "";
-            return $"{(one ? "This service is" : "These services are")} from other apps, and PoolWatch does not recognise {(one ? "it" : "them")}:\n\n" +
+            return $"{(one ? "This service is" : "These services are")} from other apps, and the app does not recognise {(one ? "it" : "them")}:\n\n" +
                    $"  {string.Join("\n  ", names.Take(MaxNamed))}{rest}\n\n" +
                    $"Yes turns {(one ? "it" : "them")} off with the rest. No leaves {(one ? "it as it is" : "them as they are")}.";
         }
@@ -222,7 +222,7 @@ internal sealed class AgentReview
         if (s.NewStart == ServiceStartType.Manual) return "set to Manual, so it starts only when something asks for it";
         if (s.Option.Service is { Running: false, NeitherRunningNorStopped: false }) return "set to not start";
         if (s.Option.Service.StateUnknown)
-            return "set to not start, and asked to stop if Windows can say by then that it is running or paused (it could not say when PoolWatch looked)";
+            return "set to not start, and asked to stop if Windows can say by then that it is running or paused (Windows could not say earlier)";
         var dependents = _services.Where(o => (o.Service.Running || o.Service.NeitherRunningNorStopped)
                                               && o.Service.DependsOn.Contains(s.Option.Service.Name, StringComparer.OrdinalIgnoreCase))
             .Select(o => o.Service.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
@@ -354,7 +354,7 @@ internal sealed class AgentReviewForm : AgentWindow
 
     /// <summary>Reads the answer and this PC in the background, then shows the review (or why there is none).</summary>
     internal void Start() => _work.Run(this, _load, Display,
-        ex => Display(AgentReview.Failed($"PoolWatch could not read what runs on this PC: {ex.Message.Trim().TrimEnd('.')}.")));
+        ex => Display(AgentReview.Failed($"Could not read what runs on this PC: {ex.Message.Trim().TrimEnd('.')}.")));
 
     /// <summary>Shows <paramref name="review"/>; null: still reading.</summary>
     internal void Display(AgentReview? review)
@@ -411,7 +411,7 @@ internal sealed class AgentReviewForm : AgentWindow
     private void Apply()
     {
         if (Busy || Review is not { CanApply: true, Plan: { } plan } review) return;
-        bool withUnknown = review.Unknown.Count == 0 || _files.AskYesNo(this, review.UnknownQuestion, "PoolWatch: services of other apps");
+        bool withUnknown = review.Unknown.Count == 0 || _files.AskYesNo(this, review.UnknownQuestion, "AI Dev Companion: services of other apps");
         var services = review.ServicesToApply(withUnknown);
         if (services.Count + plan.Startup.Count + plan.Tasks.Count == 0)
         {
@@ -422,7 +422,7 @@ internal sealed class AgentReviewForm : AgentWindow
         ShowStatus(AgentReview.Applying);
         ShowButtons();
         _work.Run(this, () => _apply(plan, services), results => Finish(AgentReview.ResultText(results)),
-            ex => Finish($"PoolWatch could not apply the answer: {ex.Message.Trim().TrimEnd('.')}."));
+            ex => Finish($"Could not apply the answer: {ex.Message.Trim().TrimEnd('.')}."));
     }
 
     private void Finish(string result)
@@ -431,7 +431,7 @@ internal sealed class AgentReviewForm : AgentWindow
         Result = result;
         ShowStatus(null);
         ShowButtons();
-        _files.Tell(this, result, "PoolWatch: AI agent answer");
+        _files.Tell(this, result, "AI Dev Companion: AI agent answer");
         DialogResult = DialogResult.OK;
         Close();
     }

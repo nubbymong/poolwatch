@@ -96,7 +96,7 @@ internal static class ServiceRows
     public const string WindowsName = "Windows services", AppsName = "From other apps";
     public const string ProtectedName = "Protected (security, Windows Update, input/audio, Hyper-V and WSL, core)";
     public const string AppsNote = "No official source: decide with your AI agent";
-    public const string ProtectedNote = "PoolWatch never changes these";
+    public const string ProtectedNote = "The app leaves these alone";
 
     /// <summary>The groups in the order they show, each with its header's words.</summary>
     public static readonly IReadOnlyList<(string Id, string Name, string Note)> Groups =

@@ -273,7 +273,7 @@ public sealed class ServicesControllerTests : IDisposable
         Assert.Equal("2 services will be stopped and set to not start:\n\n  SysMain\n  Fax\n\n" +
                      "If a service you did not tick depends on one of them and has not stopped, Windows does not stop that one: it is set to not start " +
                      "and stops when Windows restarts.\n\n2 more ticked services are off already and are left as they are.\n\n" +
-                     "PoolWatch saves how each one was set first, so you can put it back. Continue?", Ui.ServicesPageText.ApplyQuestion(change, off));
+                     "The app saves how each one was set first, so you can put it back. Continue?", Ui.ServicesPageText.ApplyQuestion(change, off));
         Assert.Contains("\n\n1 more ticked service is off already and is left as it is.\n\n", Ui.ServicesPageText.ApplyQuestion(["SysMain"], 1));
         var (none, one) = Ui.ServicesPageText.ApplyPlan(["inventorysvc"], options);
         Assert.Equal((0, 1), (none.Count, one));
@@ -509,7 +509,7 @@ public sealed class ServicesControllerTests : IDisposable
 
         // The status line says so in short, not just a count of changes (there are none it could read); Put back says why.
         string? status = Ui.ServicesPageText.RecordProblem(ctl.RecordError);
-        Assert.Equal("PoolWatch cannot read how it changed the services, so it cannot put them back yet (Put all back says why).", status);
+        Assert.Equal("The app cannot read how it changed the services, so it cannot put them back yet (Put all back says why).", status);
 
         // Put all back and a service's own Put back go to the controller, which says why; nothing is changed.
         Assert.Null(Ui.ServicesPageText.StopsBeforeRestore(null, ctl));
@@ -527,13 +527,13 @@ public sealed class ServicesControllerTests : IDisposable
         File.Delete(ChangeFile(paths));
         ctl.Options();
         Assert.Null(Ui.ServicesPageText.RecordProblem(ctl.RecordError));
-        Assert.Equal("Nothing to put back: PoolWatch has not changed any service.", Ui.ServicesPageText.StopsBeforeRestore(null, ctl));
-        Assert.Equal("PoolWatch has not changed MapsBroker: nothing to put back.", Ui.ServicesPageText.StopsBeforeRestore("MapsBroker", ctl));
+        Assert.Equal("There are no recorded service changes to put back.", Ui.ServicesPageText.StopsBeforeRestore(null, ctl));
+        Assert.Equal("There is no recorded change to MapsBroker to put back.", Ui.ServicesPageText.StopsBeforeRestore("MapsBroker", ctl));
         Assert.Null(Assert.Single(ctl.Apply(["MapsBroker"], "test")).error);
         Assert.Null(Ui.ServicesPageText.RecordProblem(ctl.RecordError));
         Assert.Null(Ui.ServicesPageText.StopsBeforeRestore(null, ctl));
         Assert.Null(Ui.ServicesPageText.StopsBeforeRestore("mapsbroker", ctl)); // the one changed, by any case
-        Assert.Equal("PoolWatch has not changed RetailDemo: nothing to put back.", Ui.ServicesPageText.StopsBeforeRestore("RetailDemo", ctl));
+        Assert.Equal("There is no recorded change to RetailDemo to put back.", Ui.ServicesPageText.StopsBeforeRestore("RetailDemo", ctl));
     }
 
     [Fact]
@@ -543,23 +543,23 @@ public sealed class ServicesControllerTests : IDisposable
         const string ItKeepsRunning = "If a service you did not tick depends on it and has not stopped, Windows does not stop it: it is set to not start and " +
                                       "stops when Windows restarts.\n\n";
         Assert.Equal("1 service will be stopped and set to not start:\n\n  SysMain\n\n" + ItKeepsRunning +
-                     "PoolWatch saves how each one was set first, so you can put it back. Continue?",
+                     "The app saves how each one was set first, so you can put it back. Continue?",
             Ui.ServicesPageText.ApplyQuestion(["SysMain"]));
         Assert.StartsWith("2 services will be stopped and set to not start:\n\n  SysMain\n  Fax\n\nIf a service you did not tick depends on one of them and has not stopped, ",
             Ui.ServicesPageText.ApplyQuestion(["SysMain", "Fax"]));
         // Services Apply sets to Manual, which it does not stop, are said apart.
         Assert.Equal("1 service will be stopped and set to not start:\n\n  SysMain\n\n" + ItKeepsRunning +
-                     "2 services will be set to Manual, so they start only when something asks for them (PoolWatch does not stop them):\n\n  edgeupdate\n  edgeupdatem\n\n" +
-                     "1 more ticked service is off already and is left as it is.\n\nPoolWatch saves how each one was set first, so you can put it back. Continue?",
+                     "2 services will be set to Manual, so they start only when something asks for them (without stopping them):\n\n  edgeupdate\n  edgeupdatem\n\n" +
+                     "1 more ticked service is off already and is left as it is.\n\nThe app saves how each one was set first, so you can put it back. Continue?",
             Ui.ServicesPageText.ApplyQuestion(["SysMain", "edgeupdate", "edgeupdatem"], 1, ["edgeupdatem", "edgeupdate"]));
-        Assert.Equal("1 service will be set to Manual, so it starts only when something asks for it (PoolWatch does not stop it):\n\n  edgeupdate\n\n" +
-                     "PoolWatch saves how each one was set first, so you can put it back. Continue?", Ui.ServicesPageText.ApplyQuestion(["edgeupdate"], 0, ["edgeupdate"]));
+        Assert.Equal("1 service will be set to Manual, so it starts only when something asks for it (without stopping it):\n\n  edgeupdate\n\n" +
+                     "The app saves how each one was set first, so you can put it back. Continue?", Ui.ServicesPageText.ApplyQuestion(["edgeupdate"], 0, ["edgeupdate"]));
         // Which ones go to Manual: the catalogue's, unless the service is Disabled now (never loosened).
         var options = ServicePlan.Options([new ServiceView { Name = "edgeupdate", StartType = ServiceStartType.Automatic, MicrosoftSigned = true },
             new ServiceView { Name = "edgeupdatem", StartType = ServiceStartType.Disabled, Running = true, MicrosoftSigned = true },
             new ServiceView { Name = "SysMain", StartType = ServiceStartType.Automatic, MicrosoftSigned = true }], DefaultCatalogue.Shared, false, new HashSet<string>());
         Assert.Equal(["edgeupdate"], Ui.ServicesPageText.ToManual(["SysMain", "edgeupdate", "edgeupdatem"], options));
-        Assert.Equal("PoolWatch could not read the services: Access is denied. Refresh tries again.", Ui.ServicesPageText.ReadFailed("Access is denied."));
+        Assert.Equal("Could not read the services: Access is denied. Refresh tries again.", Ui.ServicesPageText.ReadFailed("Access is denied."));
     }
 
     [Fact]
@@ -1711,11 +1711,11 @@ public sealed class ServicesControllerTests : IDisposable
 
         // A name PoolWatch holds no change of (typed wrong, say): said, and not done.
         Assert.Equal(Engine.ExitCodes.NotAllPutBack, Run(null, "MapsBrokr", out said));
-        Assert.Equal("PoolWatch has not changed MapsBrokr: nothing to put back." + Environment.NewLine, said);
+        Assert.Equal("There is no recorded change to MapsBrokr to put back." + Environment.NewLine, said);
         Assert.Equal("MapsBroker", Assert.Single(ctl.Current()).Service); // nothing else was touched
         Assert.Equal(0, Run(null, "all", out said)); // put back
         Assert.Equal(0, Run(null, "all", out said)); // "all" with nothing recorded: done
-        Assert.Equal("Nothing to put back: PoolWatch has not changed any service." + Environment.NewLine, said);
+        Assert.Equal("There are no recorded service changes to put back." + Environment.NewLine, said);
 
         svc.Unreadable = true;
         Assert.Equal(Engine.ExitCodes.NotAllTurnedOff, Run("MapsBroker", null, out said));
@@ -2250,8 +2250,8 @@ public sealed class ServicesControllerTests : IDisposable
     /// read (a task's, so wrapped). Any other error gives its own message.
     /// </summary>
     [Theory]
-    [InlineData(true, "PoolWatch could not read the services: the service control manager could not be opened (error 5). Refresh tries again.")]
-    [InlineData(false, "PoolWatch could not read the services: Windows listed no services. Refresh tries again.")]
+    [InlineData(true, "Could not read the services: the service control manager could not be opened (error 5). Refresh tries again.")]
+    [InlineData(false, "Could not read the services: Windows listed no services. Refresh tries again.")]
     public async Task TheTabSaysTheServicesCouldNotBeReadOnce(bool throws, string expected)
     {
         var (ctl, svc, _) = New();
@@ -2262,7 +2262,7 @@ public sealed class ServicesControllerTests : IDisposable
 
         var other = Task.Run(new Action(() => throw new UnauthorizedAccessException("Access is denied.")));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => other);
-        Assert.Equal("PoolWatch could not read the services: Access is denied. Refresh tries again.", Ui.ServicesPageText.ReadFailed(other.Exception!));
+        Assert.Equal("Could not read the services: Access is denied. Refresh tries again.", Ui.ServicesPageText.ReadFailed(other.Exception!));
     }
 
     /// <summary>

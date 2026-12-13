@@ -99,7 +99,7 @@ public static class AgentAnswer
         if (utf8.StartsWith(bom)) utf8 = utf8[bom.Length..];
         string text;
         try { text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(utf8); }
-        catch (DecoderFallbackException) { return AgentAnswerResult.Refused("The answer is not text PoolWatch can read (it is not UTF-8)."); }
+        catch (DecoderFallbackException) { return AgentAnswerResult.Refused("The answer must use UTF-8 text."); }
         return Read(text, current);
     }
 
@@ -131,7 +131,7 @@ public static class AgentAnswer
         return new(Plan(answer, current), null);
     }
 
-    private static string TooLarge => $"The answer is larger than {MaxBytes / 1024} KB, far more than an answer needs, so PoolWatch did not read it.";
+    private static string TooLarge => $"The answer is larger than {MaxBytes / 1024} KB, far more than an answer needs, so the app did not read it.";
 
     private const string NotUnicode = "The answer is not valid JSON (it holds text that is not valid Unicode).";
 
@@ -142,7 +142,7 @@ public static class AgentAnswer
 
     private static Answer Parse(JsonElement root)
     {
-        if (root.ValueKind != JsonValueKind.Object) throw new NotOurs("The answer is not in PoolWatch's answer format: it must be one JSON object.");
+        if (root.ValueKind != JsonValueKind.Object) throw new NotOurs("The answer must be one JSON object.");
         int? version = null;
         Dictionary<string, List<string>>? turnOff = null, keep = null;
         Dictionary<string, string>? why = null;
@@ -156,10 +156,10 @@ public static class AgentAnswer
                 case "turnOff": turnOff = NameLists(p.Value, "turnOff"); break;
                 case "keep": keep = NameLists(p.Value, "keep"); break;
                 case "why": why = Reasons(p.Value); break;
-                default: throw new NotOurs($"The answer has a field PoolWatch does not know: \"{Shown(p.Name)}\". It reads only version, turnOff, keep and why.");
+                default: throw new NotOurs($"The answer has an unknown field: \"{Shown(p.Name)}\". It reads only version, turnOff, keep and why.");
             }
         }
-        if (version != Version) throw new NotOurs($"The answer is not in a format this PoolWatch reads: \"version\" must be {Version}.");
+        if (version != Version) throw new NotOurs($"Unsupported answer format: \"version\" must be {Version}.");
         return new(turnOff ?? [], keep ?? [], why ?? new(StringComparer.OrdinalIgnoreCase));
     }
 
@@ -186,7 +186,7 @@ public static class AgentAnswer
         var lists = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var p in Properties(e, $"\"{field}\""))
         {
-            if (!Lists.Contains(p.Name)) throw new NotOurs($"\"{field}\" in the answer has a list PoolWatch does not know: \"{Shown(p.Name)}\". It reads only services, startup and tasks.");
+            if (!Lists.Contains(p.Name)) throw new NotOurs($"\"{field}\" in the answer has an unknown list: \"{Shown(p.Name)}\". It reads only services, startup and tasks.");
             if (p.Value.ValueKind != JsonValueKind.Array) throw new NotOurs($"\"{field}\".\"{p.Name}\" in the answer must be a list of names.");
             var names = new List<string>();
             foreach (var x in p.Value.EnumerateArray())
@@ -251,7 +251,7 @@ public static class AgentAnswer
                 var item = new AgentPlanItem(kind, Shown(id), found.Count == 1 ? names[found[0]] : Shown(id), reason);
                 if (keepIds.Contains(id)) { refused.Add(new(item, "The answer both turns it off and keeps it, so it is left as it is.")); continue; }
                 if (found.Count == 0) { refused.Add(new(item, NotFound(kind, id, current))); continue; }
-                if (found.Count > 1) { refused.Add(new(item, "That name matches more than one item on this PC, so PoolWatch cannot tell which one is meant.")); continue; }
+                if (found.Count > 1) { refused.Add(new(item, "That name matches more than one item on this PC, so the app cannot tell which one is meant.")); continue; }
                 var match = found[0];
                 switch (kind)
                 {
@@ -340,18 +340,18 @@ public static class AgentAnswer
         if (ServiceCatalogue.ProtectedReason(s.Name, current.InsiderEnrolled) is { } protectedWhy)
             return Protected(protectedWhy);
         if (o.Group == ServiceGroup.Protected)
-            return "It is a Windows service PoolWatch does not list, which it leaves alone.";
+            return "It is a Windows service outside the app’s list, so it stays as it is.";
         // The gate itself. Only whether it throws matters here: the time goes into a record that is not kept.
         try { ServicePlan.BuildApply([s.Name], current.Options, current.InsiderEnrolled, Via, DateTime.UnixEpoch); }
-        catch (InvalidOperationException ex) { return $"PoolWatch will not change it: {ex.Message}."; }
+        catch (InvalidOperationException ex) { return $"It will stay as it is: {ex.Message}."; }
         return null;
     }
 
-    private static string Protected(string why) => $"PoolWatch never changes it. It is a protected service: {why}.";
+    private static string Protected(string why) => $"Protected service: {why}.";
 
     /// <summary>What the review says of a name that is a startup app's or task's own name on this PC, but not the one PoolWatch's list gave it.</summary>
     internal const string NamedDifferently =
-        "PoolWatch's list names it differently (with where it lives or its path, or with names hidden), so PoolWatch left it out. " +
+        "The app's list names it differently (with where it lives or its path, or with names hidden), so the app left it out. " +
         "Ask your agent to use the name the list gives.";
 
     /// <summary>
@@ -374,9 +374,9 @@ public static class AgentAnswer
         if (onThisPc) return NamedDifferently;
         return kind switch
         {
-            AgentItemKind.Service => "It is not a service on this PC now, so PoolWatch left it out.",
-            AgentItemKind.Startup => "It is not one of this PC's startup apps now (Microsoft's are left alone), so PoolWatch left it out.",
-            _ => "It is not one of this PC's scheduled tasks now (Microsoft's are left alone), so PoolWatch left it out.",
+            AgentItemKind.Service => "It is not a service on this PC now, so the app left it out.",
+            AgentItemKind.Startup => "It is not one of this PC's startup apps now (Microsoft's are left alone), so the app left it out.",
+            _ => "It is not one of this PC's scheduled tasks now (Microsoft's are left alone), so the app left it out.",
         };
     }
 }

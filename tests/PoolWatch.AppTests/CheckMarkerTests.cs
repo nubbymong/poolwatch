@@ -83,6 +83,41 @@ public class CheckMarkerTests
 
     private static string Repo(params string[] path) => File.ReadAllText(Path.Combine([TrayIconsTests.RepoRoot(), .. path]));
 
+    [Fact]
+    public void StableInstallerFixturesHavePinnedDigestsAndCheckEveryOutcome()
+    {
+        string script = Repo("ci", "installer-e2e.ps1");
+        Assert.Contains("'1.1.1'; Sha256 = '5f072e455c2457f3d186844bd1ba4508f0934b147d29ea3df7f4c061f6cc7f09'", script);
+        Assert.Contains("'1.1.2'; Sha256 = '33827b1bebbc4ae53fdc771ae82af1bbf08af8ae190b26f1af4bcca37594d84e'", script);
+        Assert.Contains("https://github.com/nubbymong/poolwatch/releases/download/v$($fixture.Version)/$file", script);
+        Assert.Contains("(Get-FileHash -LiteralPath $fixtureSetup -Algorithm SHA256).Hash -ne $fixture.Sha256", script);
+        string[] markers =
+        [
+            "stable-upgrade-rollback", "stable-upgrade-retry", "stable-upgrade-restart", "stable-upgrade-installed",
+            "stable-upgrade-keep", "stable-upgrade-restore", "stable-upgrade-from-1-1-1", "stable-upgrade-from-1-1-2",
+        ];
+        var ids = MarkersOf("installer-e2e.ps1", script).Ids;
+        foreach (string id in markers)
+        {
+            Assert.Contains(id, ids);
+            Assert.Contains($"installer-e2e.ps1 {id}", List());
+        }
+        Assert.Contains("foreach ($fixture in $stableInstallers)", script);
+        Assert.Contains("$rolledBackLauncherHash -eq $oldLauncherHash", script);
+        Assert.Contains("$rolledBackNoticeId.DisplayName -eq $stableNoticeId.DisplayName", script);
+        Assert.Contains("$rolledBackNoticeId.IconUri -eq $stableNoticeId.IconUri", script);
+        Assert.Contains("""$installedNoticeId.DisplayName -eq "AI Dev Companion" -and $installedNoticeId.IconUri -eq $noticeIcon""", script);
+        Assert.Contains("$pendingLauncherHash -eq $oldLauncherHash", script);
+        Assert.Contains("Assert-True (Test-OnlyPoolWatchStartEntry) \"$step after restart has one Start entry pointing to the launcher\"", script);
+        Assert.Contains("foreach ($path in $fixtureSettings, $fixtureReport)", script);
+        Assert.Contains("Assert-True ($hash -eq $fixtureData[$path])", script);
+        Assert.Contains("Assert-True ($installed.DisplayName -eq 'AI Dev Companion'", script);
+        Assert.Contains("""$code = Invoke-Installed "$step-changes" @('--changes-dump', "$Out\$step-changes.json", '--out', $Out)""", script);
+        Assert.Contains("""if ($code -ne 0) { throw "$step could not read the stable changes (exit $code)" }""", script);
+        Assert.Contains("""Uninstall "$step-uninstall-keep" @('/KEEPCHANGES')""", script);
+        Assert.Contains("""Uninstall "$step-uninstall-restore" @('/DELETEDATA')""", script);
+    }
+
     private static string OneLine(string text) => UninstallerTests.OneLine(text);
 
     /// <summary>Every script of the ci folder, by its file name.</summary>

@@ -78,11 +78,11 @@ public class AgentAnswerTests
         Assert.Empty(plan.Services);
         Assert.False(plan.HasChanges);
         var why = plan.Refused.ToDictionary(r => r.Item.Id, r => r.Why);
-        Assert.Equal("PoolWatch never changes it. It is a protected service: Windows security.", why["WinDefend"]);
-        Assert.Equal("PoolWatch never changes it. It is a protected service: Windows Insider service (the PC is enrolled).", why["wisvc"]);
+        Assert.Equal("Protected service: Windows security.", why["WinDefend"]);
+        Assert.Equal("Protected service: Windows Insider service (the PC is enrolled).", why["wisvc"]);
         Assert.Contains("driver or kernel service", why["exampledrv"]);
-        Assert.Equal("It is a Windows service PoolWatch does not list, which it leaves alone.", why["SomeMicrosoftSvc"]);
-        Assert.Equal("PoolWatch never changes it. It is a protected service: Windows Update.", why["wuauserv"]); // not installed here
+        Assert.Equal("It is a Windows service outside the app’s list, so it stays as it is.", why["SomeMicrosoftSvc"]);
+        Assert.Equal("Protected service: Windows Update.", why["wuauserv"]); // not installed here
     }
 
     [Fact]
@@ -332,10 +332,10 @@ public class AgentAnswerTests
     [InlineData("{ \"version\": 2 }", "\"version\" must be 1")]
     [InlineData("{ \"version\": \"1\" }", "\"version\" must be 1")]
     [InlineData("{ \"version\": 1.5 }", "\"version\" must be 1")]
-    [InlineData("{ \"version\": 1, \"command\": \"x\" }", "field PoolWatch does not know: \"command\"")]
-    [InlineData("{ \"version\": 1, \"TurnOff\": {} }", "field PoolWatch does not know: \"TurnOff\"")]
-    [InlineData("{ \"version\": 1, \"turnOff\": { \"drivers\": [\"x\"] } }", "list PoolWatch does not know: \"drivers\"")]
-    [InlineData("{ \"version\": 1, \"keep\": { \"services\": [\"a\"], \"url\": [\"x\"] } }", "list PoolWatch does not know: \"url\"")]
+    [InlineData("{ \"version\": 1, \"command\": \"x\" }", "an unknown field: \"command\"")]
+    [InlineData("{ \"version\": 1, \"TurnOff\": {} }", "an unknown field: \"TurnOff\"")]
+    [InlineData("{ \"version\": 1, \"turnOff\": { \"drivers\": [\"x\"] } }", "an unknown list: \"drivers\"")]
+    [InlineData("{ \"version\": 1, \"keep\": { \"services\": [\"a\"], \"url\": [\"x\"] } }", "an unknown list: \"url\"")]
     [InlineData("{ \"version\": 1, \"version\": 1 }", "\"version\" twice")]
     [InlineData("{ \"version\": 1, \"turnOff\": { \"services\": [\"a\"], \"services\": [\"b\"] } }", "\"services\" twice")]
     [InlineData("{ \"version\": 1, \"turnOff\": [\"MapsBroker\"] }", "must be an object")]
@@ -401,7 +401,7 @@ public class AgentAnswerTests
     [Fact]
     public void BytesMustBeUtf8AndAByteOrderMarkIsAllowed()
     {
-        Assert.Contains("not UTF-8", AgentAnswer.Read([0x7B, 0xFF, 0x7D], AgentPc.Small()).Error);
+        Assert.Equal("The answer must use UTF-8 text.", AgentAnswer.Read([0x7B, 0xFF, 0x7D], AgentPc.Small()).Error);
         byte[] withBom = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("""{ "version": 1, "turnOff": { "services": ["MapsBroker"] } }""")];
         Assert.Equal(["MapsBroker"], AgentAnswer.Read(withBom, AgentPc.Small()).Plan!.ServiceNames);
         Assert.Equal(["MapsBroker"], Plan("\uFEFF{ \"version\": 1, \"turnOff\": { \"services\": [\"MapsBroker\"] } }").ServiceNames);

@@ -70,7 +70,7 @@ internal sealed class SetupWizardView : ContainerControl
         _owner = owner;
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
         BackColor = SetupTheme.Window;
-        _rail = new StepRail(session.Flow, scale, fonts, appIcon);
+        _rail = new StepRail(session.Flow, scale, fonts);
         _content = new ContentHost { View = this, AutoScroll = true, BackColor = SetupTheme.Window };
         _footer = new Footer();
         _duration = new TextBlock { Text = SetupText.Duration, Font = fonts.Small, ForeColor = SetupTheme.Faint };

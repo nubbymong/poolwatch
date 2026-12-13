@@ -236,11 +236,11 @@ public sealed class EnvironmentProbeTests : IDisposable
         Assert.Equal(ImpactLevel.High, rows[0].Level);
         Assert.True(rows[1].NotKnown);
         Assert.Null(rows[1].Level);
-        Assert.Equal("PoolWatch could not read F: and I:. PoolWatch could not read whether G: and J: are Dev Drives.", rows[1].Detail);
+        Assert.Equal("AI Dev Companion could not read F: and I:. AI Dev Companion could not read whether G: and J: are Dev Drives.", rows[1].Detail);
         // Without G: and J:, no ReFS drive was found, and F: or I: may be one: not known, never "No Dev Drive or ReFS drive".
         var devDriveRow = ImpactRows.From(f with { Volumes = [f.Volumes[0], f.Volumes[2]] }, LeakState.NotFound)[0];
         Assert.True(devDriveRow.NotKnown);
-        Assert.Equal("PoolWatch could not read F: and I:.", devDriveRow.Detail);
+        Assert.Equal("AI Dev Companion could not read F: and I:.", devDriveRow.Detail);
         var cached = EnvironmentFacts.Parse(File.ReadAllText(Path.Combine(_paths.CacheDir, "environment.json")))!;
         Assert.Equal(f.UnreadVolumes, cached.UnreadVolumes);
         Assert.Equal(f.Volumes, cached.Volumes);

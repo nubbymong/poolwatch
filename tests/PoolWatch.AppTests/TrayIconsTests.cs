@@ -4,12 +4,37 @@ namespace PoolWatch.AppTests;
 
 /// <summary>
 /// The tray and window icons are the .ico files in src/PoolWatch/Assets. These tests read them from the checkout through
-/// the loader the app uses for its embedded copies: the binoculars everywhere, every tray state with a dot in its own
+/// the loader the app uses for its embedded copies: the keycap everywhere, every tray state with a badge in its own
 /// colour, the windows' icon with none, and Dispose frees them all. One reads the copies embedded in PoolWatch.exe, so a
 /// build that leaves one out, or embeds one under another's name, fails here, not when PoolWatch starts.
 /// </summary>
 public class TrayIconsTests
 {
+    [Fact]
+    public void TheLightThemeUsesVioletForActionsAndKeepsRiskColoursSeparate()
+    {
+        Assert.Equal(Color.FromArgb(106, 63, 214), UiColors.Accent);
+        Assert.NotEqual(UiColors.Danger, UiColors.Accent);
+        Assert.NotEqual(UiColors.Good, UiColors.Accent);
+    }
+
+    [Fact]
+    public void GuardKeepsTheOriginalTextAndHasANativeCloseAction()
+    {
+        using var notice = GuardNotices.NewNotice("Windows needs a click.", ("OK", _ => Task.CompletedTask), ("Cancel", _ => Task.CompletedTask));
+        Assert.Equal("AI Dev Companion: token-leak guard", notice.Text);
+        Assert.Equal(FormBorderStyle.FixedSingle, notice.FormBorderStyle);
+        Assert.Same(NoticeWindow.NoticeFont, notice.Font);
+        Assert.Equal("Windows needs a click.", Assert.Single(notice.Controls.OfType<TextBox>()).Text);
+        var cancel = Assert.IsType<Button>(notice.CancelButton);
+        Assert.Equal("Cancel", cancel.Text);
+        Assert.True(cancel.UseVisualStyleBackColor);
+        var ok = Assert.Single(Assert.Single(notice.Controls.OfType<FlowLayoutPanel>()).Controls.OfType<Button>(), b => b.Text == "OK");
+        if (!SystemInformation.HighContrast) Assert.Equal(UiColors.Accent, ok.BackColor);
+        Assert.Null(notice.AcceptButton);
+        Assert.False(notice.Visible);
+    }
+
     [Fact]
     public void EveryStateHasItsOwnIcon()
     {
@@ -28,23 +53,23 @@ public class TrayIconsTests
         float red = Dot(icons.For(TrayState.Red)).GetHue();
         Assert.True(red < 15 || red > 340, $"the red dot's hue is {red}");
         Assert.True(Dot(icons.Starting).GetSaturation() < 0.15, "the starting icon's dot is grey");
-        Assert.True(Colour(icons.Starting).GetSaturation() < 0.15, "the starting icon is grey binoculars");
+        Assert.True(Body(icons.Starting).GetSaturation() < 0.15, "the starting key is grey");
     }
 
     [Fact]
-    public void TheBinocularsAreOnEveryIconAndTheWindowsHaveNoStateDot()
+    public void TheKeyHasAVioletAccentAndWindowsHaveNoStateBadge()
     {
         using var icons = TrayIconSet.Load(FromCheckout);
-        // The binoculars: blue, the program's own icon and each state's alike (the body is the same picture).
+        // A violet accent on the key, away from the state indicator.
         foreach (var icon in new[] { icons.App, icons.For(TrayState.Green), icons.For(TrayState.Amber), icons.For(TrayState.Red) })
-            Assert.InRange(Body(icon).GetHue(), 190, 230);
-        // Where a state icon has its dot, the windows' icon has the binoculars' own colours: no green, amber or red.
+            Assert.InRange(Body(icon).GetHue(), 240, 295);
+        // The application icon itself has no green, amber or red state.
         float hue = Dot(icons.App).GetHue();
         Assert.False((hue is > 25 and < 170 || hue < 15 || hue > 340) && Dot(icons.App).GetSaturation() > 0.5, $"the windows' icon shows a state's colour (hue {hue})");
     }
 
     [Fact]
-    public void TheWindowsShowTheBinocularsNeverATrayState()
+    public void TheWindowsShowTheKeyNeverATrayState()
     {
         // The windows the tests can build, as they open: each has the app's own icon, the very one the app loads.
         using (var settings = new SettingsDialog(new PoolWatch.Core.Settings(), null)) Assert.Same(TrayIcons.App, settings.Icon);
@@ -168,7 +193,7 @@ public class TrayIconsTests
         return bmp.GetPixel((int)(bmp.Width * 0.74), (int)(bmp.Height * 0.74));
     }
 
-    /// <summary>The average colour of the binoculars' left half, away from the dot.</summary>
+    /// <summary>The average colour of the key's left half, away from the badge.</summary>
     private static Color Body(Icon icon) => Average(icon, new RectangleF(0, 0, 0.5f, 1));
 
     /// <summary>The average colour of the opaque pixels in a part of the icon (as fractions of its size).</summary>

@@ -81,7 +81,7 @@ public sealed class UpdateCheckTests : IDisposable
 
         Assert.Equal(new UpdateResult(_now, UpdateOutcome.Newer), result);
         Assert.Equal(new UpdateRelease("1.2.0", "https://github.com/nubbymong/poolwatch/releases/tag/v1.2.0"), check.Available);
-        Assert.Equal("PoolWatch 1.2.0 is available", check.Available!.Text);
+        Assert.Equal("AI Dev Companion 1.2.0 is available", check.Available!.Text);
         Assert.Equal(check.Available, Assert.Single(found));
 
         // One plain GET of the latest stable release: a User-Agent, GitHub's media type, no credentials, no cookies. The
@@ -159,6 +159,8 @@ public sealed class UpdateCheckTests : IDisposable
     }
 
     [Theory]
+    [InlineData("v1.2.0-beta.1", true, false)]
+    [InlineData("v1.2.0-beta.1", false, false)]
     [InlineData("v2.0.0-rc.1", false, false)]
     [InlineData("v2.0.0-beta", false, false)]
     [InlineData("v2.0.0", true, false)]  // marked as a pre-release on GitHub
@@ -170,6 +172,33 @@ public sealed class UpdateCheckTests : IDisposable
         Assert.Equal(UpdateOutcome.UpToDate, (await check.CheckNow(CancellationToken.None)).Outcome);
         Assert.Null(check.Available);
     }
+
+
+    [Fact]
+    public async Task BetaStaysCurrentUntilTheNewerStableRelease()
+    {
+        var github = new FakeGitHub(Body(Release("v1.1.2")), Body(Release("v1.2.0", NewPath + "v1.2.0")));
+        using var check = NewCheck(github, running: "1.2.0-beta.1");
+        var found = new List<UpdateRelease>();
+        check.Found += found.Add;
+
+        Assert.Equal(UpdateOutcome.UpToDate, (await check.CheckNow(CancellationToken.None)).Outcome);
+        Assert.Null(check.Available);
+        Assert.Empty(found);
+        Assert.Equal(UpdateOutcome.Newer, (await check.CheckNow(CancellationToken.None)).Outcome);
+        Assert.Equal(new UpdateRelease("1.2.0", NewPath + "v1.2.0"), Assert.Single(found));
+        Assert.All(github.Requests, request => Assert.Contains("User-Agent: PoolWatch/1.2.0-beta.1", request));
+    }
+
+    [Fact]
+    public void AboutAndReportsUseTheRunningReleaseWithoutBuildMetadata()
+    {
+        string version = PoolWatch.Ui.UiActions.AppVersion;
+        Assert.Equal(UpdateCheck.RunningVersion().ToString(), version);
+        var assembly = typeof(UpdateCheck).Assembly;
+        Assert.Equal(assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0], version);
+    }
+
 
     [Theory]
     [InlineData("")]
@@ -711,5 +740,6 @@ public sealed class UpdateCheckTests : IDisposable
         // What the build stamps ("1.0.0+<commit>", or "1.1.0-rc.1+<commit>" for a pre-release), without the build metadata.
         string stamped = typeof(UpdateCheck).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         Assert.Equal(stamped.Split('+')[0], UpdateCheck.RunningVersion().ToString());
+        Assert.Equal(stamped.Split('+')[0], PoolWatch.Ui.UiActions.AppVersion);
     }
 }

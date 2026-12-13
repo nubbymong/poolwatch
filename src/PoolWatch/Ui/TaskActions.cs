@@ -34,7 +34,7 @@ internal static class TaskActions
         {
             string image = row.Entry.Source is BusyApp b && b.Key == key ? b.Image : imageOf(key) ?? Path.GetFileName(row.Entry.Exe ?? "");
             if (EndProcessPolicy.WhyNot(key.Pid, image, hostedServices(key.Pid)) is { } why)
-                return new([], $"PoolWatch will not end {row.Entry.Name}: {why}.");
+                return new([], $"Cannot end {row.Entry.Name}: {why}.");
         }
         return new(row.Cost.EndKeys, null);
     }
@@ -45,7 +45,7 @@ internal static class TaskActions
         static string Line(ProcessKey k) => $"PID {k.Pid}" + (k.CreateTime > 0 ? $", started {Fmt.Clock(DateTime.FromFileTimeUtc(k.CreateTime))}" : "");
         string pids = string.Join("\n", keys.Take(5).Select(Line)) + (keys.Count > 5 ? $"\nand {keys.Count - 5} more" : "");
         string detail = $"{row.Entry.Name}\n{pids}\n{row.Entry.Exe ?? ""}" + (row.Entry.Source is BusyApp { CommandLine: { } cl } ? $"\n{cl}" : "");
-        return $"End it now?\n\n{detail}\n\nIt closes until it next starts, and this can't be undone. Unsaved work in it is lost. PoolWatch never uninstalls anything.";
+        return $"End it now?\n\n{detail}\n\nIt closes until it next starts, and this can't be undone. Unsaved work in it is lost. This action only ends the program.";
     }
 
     /// <summary>

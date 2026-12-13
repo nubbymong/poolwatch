@@ -1,6 +1,6 @@
-# PoolWatch design
+# AI Dev Companion design
 
-How PoolWatch works and why it is built the way it is. The code refers to these sections by number
+How AI Dev Companion works and why it is built this way. Names such as `PoolWatch.exe` in the design refer to the existing installation and code. The code refers to these sections by number
 ("DESIGN.md section 7"). What PoolWatch changes on your PC, and how each change is confirmed, is in
 [SECURITY.md](../SECURITY.md).
 
@@ -318,8 +318,9 @@ on), and every lasting one is listed under Active changes, where it can be put b
   highest privileges, which starts the launcher, avoids the daily UAC prompt; it is only ever created for an installed
   copy, and at every start an existing one is trusted only when it is exactly the task PoolWatch makes
   (`LogonTaskPolicy.Judge`).
-- Windows 11 (the setup also installs on Windows 10 22H2, untested). One x64 build, which Windows on Arm runs through
-  its built-in x64 emulation. .NET 10 (`net10.0-windows`, WinForms): a framework-dependent build and a self-contained
+- The AI Dev Companion installer and ordinary app starts require Windows 11 build 22000 or later. The app checks
+  this after launcher validation and process-local command-line path preparation, before checking the install folder
+  or opening its data. The stop, cleanup and changes dump modes remain available for recovery. One x64 build runs through emulation on Windows on Arm. .NET 10 (`net10.0-windows`, WinForms): a framework-dependent build and a self-contained
   build, which the setup installs.
 - **Staying light.** What only the window shows (the suggestions, the known-issue notes, the next-clear line) is
   worked out at most once a minute while the window is visible, never per sample. Incidents and the Pool causes
@@ -1179,32 +1180,31 @@ where coding agents would read it as contributor instructions.
 PoolWatch is meant to be simple: say what makes the pool grow, clear the cache, fix what it knows, and help trim
 background work. The window shows that and little else; the analysis behind it is the same in both of its views.
 
-**Icons and the tray.** The binoculars everywhere (`TrayIcons`, the `.ico` files in `Assets`): `poolwatch.ico` (16 to
-256 px) on every window's title bar and the taskbar, and in the tray the binoculars with a dot in the state's colour,
+**Icons and the tray.** The key in `poolwatch.ico` (16 to 256 px) appears on the title bar and taskbar. The tray
+uses a state badge with the key (`TrayIcons`, the `.ico` files in `Assets`),
 calm on purpose (`UiData.State`): red only for a real risk (an open incident of the non-paged pool over its limit and
 still rising, or an open growth whose cause a trace confirmed); amber while another incident is open or a tag keeps its
 memory after the activity that grew it stopped, and, over green, while the token-leak guard says this sign-in is not
 protected (`GuardTray.State`, from `TokenLeakGuard.NotProtectedNow`: the guard on, the workaround wanted or the guard's
 last word asking for the click, no check running, and the live timeout reported and not 0, read at each refresh);
-green otherwise, also while a tag grows for a while (watched, not alarming); grey binoculars while starting, before the
+green otherwise, also while a tag grows for a while (watched, not alarming); the grey key and badge while starting, before the
 first reading. A test reads every window's source and fails on a tray-state icon in a title bar. The tray icon's
 tooltip has the paged and non-paged totals, and, while the guard is not protected, the line "Token-leak guard: not
 protected right now. Click to turn it on." (before an experiment's status, so it is the last part the 127-character
 limit cuts). Its menu: that line at the top, only while the guard is not protected (it, and a left click on the icon,
-turn the workaround on: `GuardTray.Clicked`, `TokenLeakGuard.TurnOnFromTray`), Open PoolWatch, Settings... (in
-either view, the window the Advanced view's Settings button opens, one at a time: the Simple view's header has no
-Settings button), Run setup again..., Active changes..., "PoolWatch x.y.z is available" (only while a newer release
+turn the workaround on: `GuardTray.Clicked`, `TokenLeakGuard.TurnOnFromTray`), Open AI Dev Companion, Settings... (the same window used by the Settings button in Simple and on the Pool causes
+tab in Advanced), Run setup again..., Active changes..., "AI Dev Companion x.y.z is available" (only while a newer release
 is out and update notices are on; it opens that release's page, section 18), the tools that are not on the window
 (Capture now, Since boot report, Open incident folder, Export vendor bundle, Copy latest incident summary, Mark, the
 experiments), Remove my
-clear task and Remove old clear-cache tasks (only while there is one to remove), Report an issue..., About PoolWatch
+clear task and Remove old clear-cache tasks (only while there is one to remove), Report an issue..., About AI Dev Companion
 (version, overhead, data folder, what PoolWatch changes, credits and licences) and Exit. When a growth incident (or one
 of the non-paged pool over its limit) opens, a notice says so in the status sentence's words, with its headline as its
-title (Windows 11 shows a notice as a toast with PoolWatch's name and icon above it, so no notice's title is
-"PoolWatch"): "Kernel pool: Open files (File) is growing" ("Non-paged pool over the limit" for the second, whose text
+title (Windows 11 shows a notice as a toast with the AI Dev Companion name and icon above it, so the notice's own title
+names the event): "Kernel pool: Open files (File) is growing" ("Non-paged pool over the limit" for the second, whose text
 starts with that sentence; "Kernel pool growing" when a tag's words are too long for a title, which shows 63
-characters), then "PoolWatch is keeping an eye on X." only at strong evidence or a trace, else "Click here to open
-PoolWatch for details." (`PoolCauses.IncidentNotice`). A release or a capture gives no notice. Which of these notices
+characters), then "AI Dev Companion is keeping an eye on X." only at strong evidence or a trace, else
+"Click here to open AI Dev Companion for details." (`PoolCauses.IncidentNotice`). A release or a capture gives no notice. Which of these notices
 show is Settings' Notifications choice (`Settings.PoolNotices`, read at each notice and at each refresh of the tray
 icon, so a change applies at once): every one, as the incident opens (the default, also for a `settings.json` without
 it); only one the tray icon shows red, by the icon's own rule (`PoolCauses.NoticeWanted`), told as the incident opens
@@ -1219,7 +1219,7 @@ once it is: that growth is what the red is about (a night that ended in a hang h
 non-paged pool was over its limit). The non-paged pool's notice stays until it is closed (`NoticeText.Stays`,
 `StayingNotice`): a notice by the clock leaves the screen after Windows' few seconds, and the log said "notice closed"
 7 seconds after each such one that night. It is a window as the token-leak guard's are (bottom right, above other
-windows, a taskbar button, Open PoolWatch and Close), made with the top-most style rather than `TopMost`, and shown
+windows, a taskbar button, Open app and Close), made with the top-most style rather than `TopMost`, and shown
 without taking the focus (`ShowWithoutActivation`), so a key meant for another program never presses its button; one at
 a time, a newer one putting its words in it. It opens on the screen that holds the taskbar with the tray
 (`NoticeWindow.Area`, the `Shell_TrayWnd` window `TaskbarWatch.FindTaskbar` finds), shares one font
@@ -1335,7 +1335,7 @@ Both views share the header and the graph:
   rule); and the last clear's result ("Last at 08:59: freed 914 MB", "Last yesterday at 23:00: freed nothing", "Last at
   08:59: did not run", "No clear yet"). Every amount is rounded one way (`PlainWords.Amount`: whole megabytes below a
   gigabyte, then one decimal), as the tiles, the clear's result and Pool causes round it. A note shows only when there
-  is something to watch (`MainForm.HeaderNote`): a likely cause PoolWatch is sure of ("PoolWatch is keeping an eye on
+  is something to watch (`MainForm.HeaderNote`): a likely cause PoolWatch is sure of ("AI Dev Companion is keeping an eye on
   X."), a tag that grew while the total held, a saturated PC ("Your PC is saturated; busiest: X."), or, while the
   pool's state (`UiData.State`) is amber or red and nothing else says why, where to look; it takes that state's colour,
   red only for a real risk. The header follows the pool's state alone: the token-leak guard's amber is said by the tray
@@ -1348,7 +1348,7 @@ Both views share the header and the graph:
   MB in 10 minutes), shrinking (from the same amounts; a fall in the last 10 minutes is said first), a tag growing while
   the total holds ("Kernel pool is steady at 9.6 GB, but File system metadata (Reff, refs.sys) grew 400 MB in the last
   hour."), or too early to tell (under 3 minutes of samples). It names a cause only with strong evidence or a trace
-  behind it, in soft words ("PoolWatch is keeping an eye on X."); Pool causes keeps every suspect with its evidence. X
+  behind it, in soft words ("AI Dev Companion is keeping an eye on X."); Pool causes keeps every suspect with its evidence. X
   is the name people know the cause by (`PoolCauses.FriendlyName`): an app's own name, a service's display name
   ("Example Device Service", or "Task Scheduler and 2 other services" when one process runs several), a Claude Code
   session with its folder, else the program without ".exe"; never a PID, a service's short name only once Windows no
@@ -1357,8 +1357,7 @@ Both views share the header and the graph:
   section 6 (the clear's drop added back), and a clear of the last 10 minutes is said as its result ("The cache clear at
   03:56 freed 1.3 GB."), never as the pool shrinking. A move smaller than the shown precision is not said, and it never
   says a tag "grew 0 MB".
-- **Clear now**, in the header, empties the standby cache at once. **Settings** is beside it in the Advanced view on
-  Pool causes.
+- **Clear now**, in the header, empties the standby cache at once. **Settings** is beside it in Simple and on **Pool causes** in Advanced.
 - **One graph**: the committed paged and non-paged pool, solid lines, a legend with the current values, round axis
   steps. Its span (`PoolChart.Span`) is the last 6 hours in the Simple view and the window picked in the Advanced view
   (the last hour, 6 hours or 24 hours), and its title says so ("Kernel pool, last 24 hours"), whether or not PoolWatch
@@ -1379,14 +1378,14 @@ Both views share the header and the graph:
   Net change ("up 307 MB") and Memory in use ("41 GB", "of 127 GB, 71 GB cache", in whole gigabytes, as RAM is sold).
   They take one row, or two on a narrow window.
 - **the graph**, which keeps at least 120 logical pixels.
-- **Get more from PoolWatch**: at most three cards, those that fit. First the offers (section 16) that one click puts
+- **Get more from AI Dev Companion**: at most three cards, those that fit. First the offers (section 16) that one click puts
   right, each with its button and Hide (30 days); then the feature cards (`Discovery`: See what grows the pool, Trim
   background services, Mark a slow moment), each with a link and Hide (for good, kept in `setup.json`). They are
   worked out at most once a minute while the window is visible in this view, and right after a button or Hide; a card
   list is rebuilt only when what it says changed, so nothing flickers. A button runs its change off the UI thread; its
   answer stays a minute above the cards after its card has gone, in red when it failed.
 - **the footer**: Active changes (section 13) with a count of the changes in effect, the Advanced view switch and,
-  while a newer release is out and update notices are on, "PoolWatch x.y.z is available. See what's new", whose link
+  while a newer release is out and update notices are on, "AI Dev Companion x.y.z is available. See what's new", whose link
   opens that release's page (section 18).
 
 **The Advanced view** adds the 1 h / 6 h / 24 h choice and Show RAM on the graph, the **Growth and clears** panel beside
@@ -1406,7 +1405,7 @@ graph's row gives its room to the tab (`MainForm.AdvancedRows`); the graph is ba
   minutes or a quarter hour as the span is, on a right axis from 0% to 100% of the PC's physical RAM; the column under
   the pointer is outlined and its tooltip gives the GB ("13:25: in use 14.2 GB, cache 12.5 GB, free 5.3 GB (of 32 GB
   RAM)").
-- **Settings** is a short form in plain words, in three columns: Start PoolWatch when I sign in (the scheduled task,
+- **Settings** is a short form in plain words, in three columns: Start AI Dev Companion when I sign in (the scheduled task,
   changed at once; ticked only when that task starts PoolWatch, with a line under it when a task is there but does
   not, and put back when the change is not made) and update notices (`CheckForUpdates`); automatic cache clearing
   (`AutoClearEnabled`, `AutoClearEveryHours`, `AutoClearPoolGb`), named as its three rules (On a schedule, At a pool
@@ -1585,7 +1584,7 @@ files (File, Windows kernel)". Common tags have a fixed name; another tag uses a
 its bracketed aside, and otherwise reads "Pool tag Abcd (foo.sys)". A tag row's details start with the tag code, the
 driver and the full technical description.
 
-**Setup** (`Ui/Setup`: `SetupWizardForm`, "Set up PoolWatch"; its state in `SetupSession`, without a window, so it is
+**Setup** (`Ui/Setup`: `SetupWizardForm`, "Set up AI Dev Companion"; its state in `SetupSession`, without a window, so it is
 tested) is a window of its own with eight steps on a rail: Welcome (the mission, the four pillars, and the level
 choice, Simple or Advanced, which sets the app's view; both run the same steps), Your PC ("How your PC is impacted":
 each known cause with its impact level from `ImpactRules.FromFacts`, section 16, or Not known where PoolWatch could not
@@ -1603,7 +1602,7 @@ and how to undo it, with the pages it cites), Services (for later, in the app: s
 (what PoolWatch keeps on disk: Reports only, recommended and preselected, or Detailed recording, each with what it
 writes, who needs it and what it costs; under them when reports and records are cleaned up, 1 to 90 days, the same
 setting for both; Next writes both, `LiveSettings.Apply`) and Ready (what setup set, the Records line among it, the
-update-notice box, where PoolWatch lives). "How PoolWatch works" (`HowItWorksForm`) opens from
+update-notice box, where PoolWatch lives). "How AI Dev Companion works" (`HowItWorksForm`) opens from
 every step's footer. The window is laid out from its fonts at any scaling, cut to the working area with the page
 scrolling, opens on the screen of the window it opens over (else the one with the pointer), and is built once: a change
 updates its rows in place, so a press never rebuilds the page. Switches, choice cards and the Yes/No report their
@@ -1624,7 +1623,7 @@ main window stays hidden. Then a close the user asks for (the close box, Esc, Al
 (`ISetupHost.ConfirmCloseFirstRun`, No the default): a yes closes setup and PoolWatch keeps running in the tray, with
 any change already made with Next; every way into the main window opens setup again (`FirstRunGate`), and so does the
 next start. PoolWatch exiting, Windows shutting down or Task Manager close it without asking (`SetupFlow.MayClose`);
-the Ready step's Open PoolWatch completes it, applies the level choice, starts the update check and shows the main
+the Ready step's Open AI Dev Companion completes it, applies the level choice, starts the update check and shows the main
 window. Opened again from the tray (**Run setup again...**), closing it (the close box, Esc, Alt+F4) cancels it at
 once, without asking, and finishing it with Simple picked switches an open window to the Simple view at once.
 Once setup was completed but no record mode was ever chosen (`setup.json` without `recordsChosenUtc`: every
@@ -1662,9 +1661,8 @@ which say so before the click and turn it on with the hour. A file that has the 
 written by a build that had it on by default.
 Passing the Records step of the whole setup records the choice too, and so does a Settings Save
 that changes the record mode or the cleanup's days (`AtOnceSettings.ChoosesRecords`, `SettingsEditor.Commit`); a
-Save that changes neither chooses nothing. Settings is reachable in either view: the Simple view's header has no
-Settings button (by its approved design), so the tray menu has **Settings...**, right under Open PoolWatch, which
-opens the same window as the Advanced view's button (`SettingsWindow`: one at a time, and one asked for while it is
+Save that changes neither chooses nothing. Settings is reachable in either view. The Simple header and Advanced
+Pool causes offer **Settings**. The tray menu’s **Settings...** opens the same window (`SettingsWindow`: one at a time, and one asked for while it is
 open comes to the front), over the main window when that shows, else on its own with a taskbar button. A Save while
 setup is open (the Records step alone opens at each start until Done) that puts another record mode or cleanup into
 effect moves the Records step's choices to it (`SetupSession.FollowRecords`, on the setup window's thread, from
@@ -1702,8 +1700,7 @@ The code builds anywhere the .NET 10 SDK runs (`EnableWindowsTargeting`); it run
   the generated reports are checked.
 - The UI test opens the tray app on the runner, checks each window's texts and layout (the header and the buttons that
   show, the three tabs, each card's words in plain language with no setting's own name, the tray icon's colour against
-  the open incidents, and Pool causes listing its rows again after the window hid), and takes the screenshots the README
-  and the user guide use (in `docs/screenshots`; the README's with and without picture is an illustration): the Simple
+  the open incidents, and Pool causes listing its rows again after the window hid), and produces the CI UI screenshots (the README’s comparison chart is an illustration): the Simple
   view (`1-simple-view.png`), the Advanced view with the top cause selected (`2-advanced-view.png`), Services
   (`3-services.png`), Tasks and startup apps with its top row selected (`3b-tasks-and-startup-apps.png`), Settings and
   its grid (`4-settings.png`, `5-settings-advanced.png`), each of setup's eight steps once it has read the PC
@@ -2376,7 +2373,7 @@ including the case of any leading "v". A download never qualifies. The tag is co
 SemVer precedence. A newer release is announced once per version, also across restarts. If only the repository name
 changes, the notice uses the new page without a second alert.
 
-The window's footer says "PoolWatch x.y.z is available. See what's new" and the tray menu "PoolWatch x.y.z is
+The window's footer says "AI Dev Companion x.y.z is available. See what's new" and the tray menu "PoolWatch x.y.z is
 available". The link and the menu item open the page through the same allow-list as every other link. Both read the
 release each time they are drawn (a release taken back gives the older one, or none) and show nothing while the
 setting is off. Nothing is downloaded or run.
@@ -2548,7 +2545,9 @@ copy made at `ssInstall`; so are the uninstaller's program and messages, which I
 can still fail (`SaveUninstallerBefore`), and the Apps and Features entry, which Inno Setup deletes and writes anew after
 the files and its rollback then deletes, or, when it fails part way through writing it, leaves part written
 (`SaveEntryBefore`, `PutEntryBack`, which writes the old one back whenever it is not as it was, and deletes what was
-written of one where there was none before). Every file this
+written of one where there was none before). Setup also saves the notification registration's `DisplayName` and
+`IconUri` separately in memory. On failure it restores a saved string when the current value is missing or a different
+string. It removes an initially absent value only when the registry holds the string this setup writes. Every file this
 version has that is still there after the rollback is a new one it could not delete (another program opened it, or
 runs it), whether or not an old file was in its place, and is taken back first: renamed out of the way and deleted
 (`TakeBack`). Windows renames or deletes no file that another program has open without `FILE_SHARE_DELETE`
@@ -2604,7 +2603,7 @@ place, or, after an uninstall, nothing installed), and
 lists every file in use, however many, in a list that scrolls, each with the programs that have it open,
 their process IDs and accounts, as Restart Manager names them (`HoldersOf`, `FinishFiles`; a test holds its reading of
 Restart Manager's list to what Windows writes). The setup always writes a log (`SetupLogging`, in the TEMP folder of
-the account that ran it), which names them all too. "Start PoolWatch now" is not offered, and a silent setup ends with
+the account that ran it), which names them all too. "Start AI Dev Companion now" is not offered, and a silent setup ends with
 exit code 3010 (Windows' `ERROR_SUCCESS_REBOOT_REQUIRED`); if Windows could not be given a file, the setup deletes the
 new files, and undoes the move of one another program keeps it from deleting (renamed, so that Windows finds nothing
 to move, or, when it cannot be renamed either, with what it replaces at the restart kept now, as a copy or under a
@@ -2644,7 +2643,7 @@ layout), or, when the setup
 finishes at the next restart, gives Windows them to delete after the moves (and not at all when Windows could not be
 given the moves); one that a setup which could not put it back left set aside to go back at that restart is deleted now
 under that name, so its move finds nothing (`DropOldLayoutAside`). A logon task made by an earlier version names the install folder's `PoolWatch.exe`, the launcher now,
-and needs no step of the setup's. "Start PoolWatch now" starts the launcher with the setup's administrator rights, and
+and needs no step of the setup's. "Start AI Dev Companion now" starts the launcher with the setup's administrator rights, and
 PoolWatch's own setup appears at that first start. The Start menu entry starts the launcher. In a release, the setup,
 its uninstaller, the launcher, PoolWatch itself and the Codex shortcut's script are signed with the same certificate.
 CI's installer test upgrades 1.0.0-beta.1's own setup, pinned by its SHA-256, while it runs.
@@ -2837,5 +2836,5 @@ Remove in Active changes and the uninstaller delete it only if it still matches.
   cleared.
 - **Known issues only explain.** A pack gives a reason to a suggestion the rules already make; an issue with no
   built-in action (the NTFS records one) shows only as a note in the Advanced view.
-- **Windows on Arm and Windows 10 22H2 are not tested on real hardware.** On Arm the x64 build runs under Windows'
-  emulation, which only CI's Arm jobs (section 12) are set up to check; Windows 10 22H2 has no check at all.
+- **Windows on Arm uses the x64 build in emulation.** CI covers the scenarios listed in section 12 on its Arm runners.
+  Hardware validation for other Arm configurations remains outside that CI coverage.

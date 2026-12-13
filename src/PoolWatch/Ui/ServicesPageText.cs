@@ -18,7 +18,7 @@ internal static class ServicesPageText
 {
     /// <summary>The status line while PoolWatch's record of its service changes cannot be read; null when it was read.</summary>
     public static string? RecordProblem(string? recordError) => recordError is null ? null
-        : "PoolWatch cannot read how it changed the services, so it cannot put them back yet (Put all back says why).";
+        : "The app cannot read how it changed the services, so it cannot put them back yet (Put all back says why).";
 
     /// <summary>
     /// Why Put back (all: <paramref name="service"/> null, or one) stops before it asks the controller, or null to ask it:
@@ -72,7 +72,7 @@ internal static class ServicesPageText
         {
             bool one = setManual.Count == 1;
             text.Append($"{setManual.Count} service{(one ? "" : "s")} will be set to Manual, so {(one ? "it starts" : "they start")} only when something asks for " +
-                        $"{(one ? "it" : "them")} (PoolWatch does not stop {(one ? "it" : "them")}):\n\n  {string.Join("\n  ", setManual)}\n\n");
+                        $"{(one ? "it" : "them")} (without stopping {(one ? "it" : "them")}):\n\n  {string.Join("\n  ", setManual)}\n\n");
         }
         text.Append(offAlready <= 0 ? "" : offAlready == 1 ? "1 more ticked service is off already and is left as it is.\n\n"
             : $"{offAlready} more ticked services are off already and are left as they are.\n\n");
@@ -91,7 +91,7 @@ internal static class ServicesPageText
           "and stops when Windows restarts.";
 
     /// <summary>The end of every question before a service change.</summary>
-    public const string SavedFirst = "PoolWatch saves how each one was set first, so you can put it back. Continue?";
+    public const string SavedFirst = "The app saves how each one was set first, so you can put it back. Continue?";
 
     /// <summary>"Turn off" when every ticked service is off already: nothing to change.</summary>
     public static string AllOffAlready(int ticked) => ticked == 1
@@ -99,7 +99,7 @@ internal static class ServicesPageText
         : "The ticked services are all off already, so there is nothing to turn off.";
 
     /// <summary>The status line when the services could not be read (it never stays on "Reading services...").</summary>
-    public static string ReadFailed(string error) => $"PoolWatch could not read the services: {error.TrimEnd('.')}. Refresh tries again.";
+    public static string ReadFailed(string error) => $"Could not read the services: {error.TrimEnd('.')}. Refresh tries again.";
 
     /// <summary>
     /// The status line for the background read of the services that failed with <paramref name="error"/> (the task's
@@ -114,8 +114,8 @@ internal static class ServicesPageText
 
     /// <summary>"Nothing to put back", for every service (null) or one.</summary>
     public static string NothingToRestoreText(string? service) => service is null
-        ? "Nothing to put back: PoolWatch has not changed any service."
-        : $"PoolWatch has not changed {service}: nothing to put back.";
+        ? "There are no recorded service changes to put back."
+        : $"There is no recorded change to {service} to put back.";
 
     /// <summary>
     /// The message after Turn off, Put back or Set to its Windows default: services with the same result on one line,
@@ -184,7 +184,7 @@ internal static class ServicesPageText
     };
 
     /// <summary>Why a Microsoft startup app is not switched here.</summary>
-    public const string MicrosoftLeftAlone = "PoolWatch leaves Microsoft's own startup apps alone";
+    public const string MicrosoftLeftAlone = "The app leaves Microsoft's own startup apps alone";
 
     /// <summary>Where a switch was made, as Active changes says it.</summary>
     public const string Via = "the Tasks and startup apps tab";

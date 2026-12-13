@@ -1,7 +1,11 @@
-# PoolWatch for technical readers
+# AI Dev Companion for technical readers
 
 How it works is in [DESIGN.md](DESIGN.md); every change it can make, and its security model, in
 [SECURITY.md](../SECURITY.md).
+
+The preview requires Windows 11 build 22000 or later for the installer and ordinary app starts. The recovery
+commands `--stop-running`, `--uninstall-cleanup` and `--changes-dump` remain available below that floor, subject
+to the usual launcher and installation checks. The preview updates the existing PoolWatch installation in place.
 
 ## Why it needs administrator rights
 
@@ -368,9 +372,9 @@ be given its files for that restart (`ERROR_INSTALL_FAILURE`).
 
 ## Verify a release
 
-Each release has `SHA256SUMS.txt` with the SHA-256 of the setup and both zips. Every PoolWatch program, the setup and
-its uninstaller are signed (Authenticode, with an RFC 3161 timestamp); the other DLLs are Microsoft's, signed by
-Microsoft. In PowerShell:
+The signed stable release, PoolWatch 1.1.2, has `SHA256SUMS.txt` with the SHA-256 of the setup and both zips.
+Its programs, setup and uninstaller use Authenticode with an RFC 3161 timestamp. The other DLLs are signed by Microsoft.
+To verify the stable installer, use PowerShell.
 
 ```powershell
 (Get-FileHash .\PoolWatch-v1.1.2-setup-win-x64.exe -Algorithm SHA256).Hash   # compare with SHA256SUMS.txt
@@ -399,6 +403,20 @@ provenance made on GitHub's own runners, where the release is built. This asks G
 `--bundle .\PoolWatch-vX.Y.Z.intoto.jsonl` (the release's own copy) to check against that file instead. It fails for a
 file the release workflow did not attest.
 
+### Preview assets
+
+The existing release workflow uses the PoolWatch filenames and repository for the AI Dev Companion preview.
+The workflow uses these asset names for the preview.
+
+- `PoolWatch-v1.2.0-beta.1-setup-win-x64.exe`
+- `PoolWatch-v1.2.0-beta.1-win-x64.zip`
+- `PoolWatch-v1.2.0-beta.1-win-x64-selfcontained.zip`
+- `SHA256SUMS.txt`
+- `PoolWatch-v1.2.0-beta.1.intoto.jsonl`
+
+Use `refs/tags/v1.2.0-beta.1` with the provenance check above for that preview. The workflow and provenance
+repository remain `nubbymong/poolwatch` for these assets.
+
 ## Build from source
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The code builds on any OS
@@ -418,16 +436,15 @@ publish compiles it to native code as `PoolWatch.exe` and needs the C++ build to
 `publish/fd` and `publish/sc`, as CI does (each release zip also carries it as `PoolWatch-selfcontained.exe`). Package
 versions are locked (`packages.lock.json`); CI restores in locked mode, except for the launcher's native publish, whose
 compiler packages come at the SDK's own known versions (as the self-contained build's runtime packs do), which no lock
-file records; on Windows NuGet checks every package's signature as it restores. The SDK is not pinned (there is no
-`global.json`): CI takes the newest .NET 10 SDK (`10.0.x`), so each build gets the patch that carries .NET's latest
-security fixes, and the runtime the self-contained build and the launcher carry is that patch's. To run a build from
+file records; on Windows NuGet checks every package's signature as it restores. `global.json` specifies SDK `10.0.100` with `latestFeature` roll-forward and `allowPrerelease: false`. The build can
+use newer stable .NET 10.0 feature bands, including their patches. To run a build from
 its output folder as administrator (CI does), start `app\PoolWatch.exe` itself from an administrator console with
 `--allow-any-location` (the launcher starts nothing outside Program Files); never use that for a copy you keep. CI's
 UI test (`--ui-smoke`) and the token-leak test's hidden helper skip the place check too.
 
 The CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: the unit tests (also on Linux),
 the native self-test, the CSV checks, end-to-end leak scenarios with `tools/Leaker`, thirteen diagnostics scenarios,
-the installer (install, a real change, uninstall, checks), and the UI test that takes the README's screenshots. A
+the installer (install, a real change, uninstall, checks), and the UI test that produces the `ui-screenshots` artifact. A
 45-minute soak under a busy-PC load and an overhead check run on demand and before every release; PoolWatch's budget,
 judged on the CI runner, is under 0.5% of one core and a working set under 100 MB. Pull requests also get a dependency
 review, and the repository has code scanning, secret scanning and Dependabot turned on. A `v*` tag builds, signs,

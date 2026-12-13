@@ -37,8 +37,8 @@ public sealed class AgentFileIoTests : IDisposable
     [Fact]
     public void ASaveThatFailedSaysWhatItLeft()
     {
-        Assert.Equal("PoolWatch could not save the file: There is not enough space on the disk.", AgentFileIo.SaveFailed("There is not enough space on the disk. ", partlyReplaced: false));
-        Assert.Equal("PoolWatch could not save the file: The request could not be performed because of an I/O device error. The file you picked may now hold " +
+        Assert.Equal("Could not save the file: There is not enough space on the disk.", AgentFileIo.SaveFailed("There is not enough space on the disk. ", partlyReplaced: false));
+        Assert.Equal("Could not save the file: The request could not be performed because of an I/O device error. The file you picked may now hold " +
                      "only part of the prompt: save it again, or pick another name.",
             AgentFileIo.SaveFailed("The request could not be performed because of an I/O device error.", partlyReplaced: true));
     }
@@ -193,7 +193,7 @@ public sealed class AgentFileIoTests : IDisposable
         Assert.Null(error);
         Assert.Equal(101, bytes!.Length);
         Assert.Equal(300, AgentFileIo.Read(file, 1000).Bytes!.Length);
-        Assert.Equal("PoolWatch could not open the file: it is not there.", AgentFileIo.Read(Path.Combine(_root, "none.json"), 10).Error);
+        Assert.Equal("Could not open the file: it is not there.", AgentFileIo.Read(Path.Combine(_root, "none.json"), 10).Error);
         Assert.Equal<(byte[]?, string?)>((null, AgentFileIo.FolderNotFile), AgentFileIo.Read(_root, 10));
         Assert.Equal(AgentFileIo.FolderNotFile, AgentFileIo.Write(Directory.CreateDirectory(Path.Combine(_root, "a folder")).FullName, Prompt));
     }

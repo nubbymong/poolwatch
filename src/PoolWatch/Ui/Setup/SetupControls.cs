@@ -19,7 +19,7 @@ internal static class SetupTheme
     public static Color Accent => Pick(UiColors.Accent, SystemColors.Highlight);
     public static Color OnAccent => HighContrast ? SystemColors.HighlightText : Color.White;
     public static Color AccentSoft => Pick(UiColors.AccentSoft, SystemColors.Window);
-    public static Color AccentLine => Pick(0xb9d3ee, SystemColors.WindowFrame);
+    public static Color AccentLine => Pick(0xbfa8f5, SystemColors.WindowFrame);
     public static Color Good => Pick(UiColors.Good, SystemColors.WindowText);
     public static Color GoodSoft => Pick(UiColors.GoodSoft, SystemColors.Window);
     public static Color GoodTile => Pick(0xe9f6ec, SystemColors.Window);
@@ -349,7 +349,7 @@ internal sealed class AppMark : Control
         BackColor = Color.Transparent;
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
-        AccessibleName = "PoolWatch";
+        AccessibleName = "AI Dev Companion";
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -447,15 +447,13 @@ internal sealed class StepRail : Control
     private readonly SetupFlow _flow;
     private readonly SetupScale _s;
     private readonly SetupFonts _fonts;
-    private readonly Icon _icon;
-    private Icon? _mark;
 
-    public StepRail(SetupFlow flow, SetupScale scale, SetupFonts fonts, Icon icon)
+    public StepRail(SetupFlow flow, SetupScale scale, SetupFonts fonts)
     {
         _flow = flow;
         _s = scale;
         _fonts = fonts;
-        _icon = icon;
+        Controls.Add(new BrandBanner(RailWidth) { Dock = DockStyle.Top, Font = fonts.Brand });
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
         SetStyle(ControlStyles.Selectable, false);
         TabStop = false;
@@ -484,16 +482,7 @@ internal sealed class StepRail : Control
         using (var bg = new SolidBrush(SetupTheme.Rail)) g.FillRectangle(bg, ClientRectangle);
         using (var edge = new Pen(SetupTheme.Line)) g.DrawLine(edge, Width - 1, 0, Width - 1, Height);
 
-        int left = _s.S(18), top = _s.S(24), mark = _s.S(28);
-        if (_mark is null || _mark.Width != mark)
-        {
-            _mark?.Dispose();
-            _mark = new Icon(_icon, mark, mark);
-        }
-        g.DrawIcon(_mark, new Rectangle(left, top, mark, mark));
-        TextRenderer.DrawText(g, SetupText.Brand, _fonts.Brand, new Rectangle(left + mark + _s.S(10), top, Width, mark), SetupTheme.Ink,
-            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-
+        int left = _s.S(18);
         float dot = _s.K * 20, row = _s.K * 38, y0 = _s.K * 82;
         var steps = _flow.Shown;
         for (int i = 0; i < steps.Count; i++)
@@ -523,12 +512,6 @@ internal sealed class StepRail : Control
             TextRenderer.DrawText(g, SetupText.Rail(step), state == RailMark.Now ? _fonts.RailNow : _fonts.Rail, text,
                 state == RailMark.Ahead ? SetupTheme.Muted : SetupTheme.Ink, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
         }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing) _mark?.Dispose();
-        base.Dispose(disposing);
     }
 }
 
@@ -1163,7 +1146,7 @@ internal sealed class TrayPicture : Control
         BackColor = Color.Transparent;
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
-        AccessibleName = "PoolWatch's icon in the notification area, next to the clock";
+        AccessibleName = "AI Dev Companion's icon in the notification area, next to the clock";
         Size = Needed;
     }
 

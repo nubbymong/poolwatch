@@ -51,6 +51,12 @@ public class CreditsTests
     [Fact]
     public void TheCreditsPagesTheRepositoryAndItsAdvisoryPageMayBeOpened()
     {
+        const string home = "https://github.com/nubbymong/poolwatch";
+        Assert.Equal(home, Credits.RepoUrl);
+        Assert.Equal(home + "/blob/main/THIRD-PARTY-NOTICES.md", Credits.NoticesUrl);
+        Assert.Equal(home + "/security/advisories/new", IssueReport.AdvisoryUrl);
+        Assert.Equal(home + "/issues/new", IssueReport.NewIssueUrl);
+        Assert.True(Credits.IsAllowedLink(IssueReport.Url("Example", "1.2.0", "Windows 11")));
         Assert.All(Credits.All, c => Assert.True(Credits.IsAllowedLink(c.Url), c.Url));
         Assert.True(Credits.IsAllowedLink(Credits.RepoUrl));
         Assert.True(Credits.IsAllowedLink(Credits.NoticesUrl));
@@ -94,6 +100,7 @@ public class CreditsTests
     [InlineData("https://github.com/nubbymong/poolwatchx")]
     [InlineData("https://github.com/nubbymong/ai-dev-companion")]
     [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=x")]
+    [InlineData("https://github.com/nubbymong/ai-dev-companion/security/advisories/new")]
     [InlineData("https://github.com/nubbymong/AI-Dev-Companion/releases/tag/v1.2.0")]
     [InlineData("https://github.com/nubbymong/PoolWatch/releases/tag/v1.2.0")]
     [InlineData("https://github.com/nubbymong/poolwatch/")]
@@ -117,19 +124,21 @@ public class CreditsTests
     {
         const string oldPath = "https://github.com/nubbymong/poolwatch/releases/tag/";
         const string newPath = "https://github.com/nubbymong/ai-dev-companion/releases/tag/";
+        Assert.Equal(200, ReleasePage.MaxLength);
         foreach (var path in new[] { oldPath, newPath })
         {
             Assert.True(ReleasePage.IsValid(path + "v1.1.2"));
             Assert.True(Credits.IsAllowedLink(path + "v1.1.2"));
-            Assert.True(ReleasePage.IsValid(path.PadRight(200, 'a')));
-            Assert.False(ReleasePage.IsValid(path.PadRight(201, 'a')));
-            Assert.False(Credits.IsAllowedLink(path.PadRight(201, 'a')));
+            Assert.True(ReleasePage.IsValid(path.PadRight(ReleasePage.MaxLength, 'a')));
+            Assert.False(ReleasePage.IsValid(path.PadRight(ReleasePage.MaxLength + 1, 'a')));
+            Assert.False(Credits.IsAllowedLink(path.PadRight(ReleasePage.MaxLength + 1, 'a')));
         }
     }
 
     [Fact]
     public void AnUpdateNoticeMayOpenItsReleasesOwnPageAndNothingElseThere()
     {
+        Assert.True(Credits.IsAllowedLink("https://github.com/nubbymong/ai-dev-companion/releases/tag/v1.2.0"));
         Assert.True(Credits.IsAllowedLink(ReleasePage.For("v1.2.0")));
         Assert.False(Credits.IsAllowedLink(ReleasePage.Prefix + "tag/v1\" x"));
         Assert.False(Credits.IsAllowedLink(ReleasePage.Prefix + "download/v1.2.0/PoolWatch-v1.2.0-setup-win-x64.exe"));

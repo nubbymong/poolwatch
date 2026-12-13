@@ -266,7 +266,7 @@ public sealed class ChangeLedgerTests : IDisposable
         Assert.All(rows, r => Assert.Equal(ChangeWords.UnreadNote("Access is denied."), r.Note));
         Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
         Assert.Equal([ChangeKind.LogonTask, ChangeKind.AutoClear, ChangeKind.Service, ChangeKind.Shortcut], rows.Select(r => r.Kind));
-        Assert.Equal("PoolWatch could not read the services it changed", rows[2].What);
+        Assert.Equal("The app could not read the services it changed", rows[2].What);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class ChangeLedgerTests : IDisposable
         Assert.Contains(ChangeWords.AutoClearKeepsTaskNote, question);
         Assert.Contains("This task runs RAMMap from C:\\Tools.", question); // the warning, which a yes accepts
         Assert.DoesNotContain("a note", question);
-        Assert.Contains("PoolWatch cannot put this back. why not", question);
+        Assert.Contains("The app cannot put this back. why not", question);
 
         string results = Ui.ActiveChangesView.PutAllBackResults([(plain, new UndoResult(true, "gone")), (refused, new UndoResult(false, "why not"))]);
         Assert.Equal("Not done: the Shortcut\nwhy not\n\nDone: the LogonTask\ngone", results); // what was not done first
@@ -400,7 +400,7 @@ public sealed class ChangeLedgerTests : IDisposable
         string question = Ui.ActiveChangesView.PutAllBackQuestion([maps, sys, clear, plain]);
         Assert.DoesNotContain(maps.Warning!, question);             // not once a row
         Assert.Contains(clear.Warning!, question);
-        Assert.EndsWith("\n\nBuild box, the profile PoolWatch applies when it starts, turns 2 of these services off again then: MapsBroker, SysMain. " +
+        Assert.EndsWith("\n\nBuild box, the profile applied when the app starts, turns 2 of these services off again then: MapsBroker, SysMain. " +
                         "Put all back also takes them out of Build box, so they stay on.", question);
 
         // The yes accepts it: no box per service (each with No as its default), only the other warning is asked.
@@ -417,9 +417,9 @@ public sealed class ChangeLedgerTests : IDisposable
         // Past the first ten rows too: the sentence counts and names every service the profile holds.
         var many = Enumerable.Range(1, 12).Select(i => Held($"S{i}")).ToList();
         string long12 = Ui.ActiveChangesView.PutAllBackQuestion(many);
-        Assert.Contains("And 2 more, listed in the window.\n\nBuild box, the profile PoolWatch applies when it starts, turns 12 of these services off again then: S1, S2,", long12);
+        Assert.Contains("And 2 more, listed in the window.\n\nBuild box, the profile applied when the app starts, turns 12 of these services off again then: S1, S2,", long12);
         Assert.EndsWith("S11, S12. Put all back also takes them out of Build box, so they stay on.", long12);
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns 1 of these services off again then: S1. Put all back also takes it out of " +
+        Assert.Equal("Build box, the profile applied when the app starts, turns 1 of these services off again then: S1. Put all back also takes it out of " +
                      "Build box, so it stays on.", Ui.ActiveChangesView.PutAllBackQuestion([many[0]]).Split("\n\n")[^1]);
     }
 
@@ -1384,12 +1384,12 @@ public sealed class ChangeLedgerTests : IDisposable
         string security = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "SECURITY.md")));
         Assert.Contains("otherwise they say which of these it is, or, when PoolWatch could not read all of the task's settings, that it could not " +
                         "(Settings then offers to set the task up again, Active changes to remove it).", security);
-        Assert.StartsWith("PoolWatch could not read all of this task's settings.", ChangeWords.LogonTaskStateNotRead);
+        Assert.StartsWith("The app could not read all of this task's settings.", ChangeWords.LogonTaskStateNotRead);
         var shown = Assert.Single(new LogonTaskSource(new FakeLogonTasks(), Fine).List());
         Assert.Equal((ChangeWords.LogonTask, ChangeWords.LogonTaskDetail, (string?)null), (shown.What, shown.Detail, shown.Note));
         Assert.Equal(ChangeWords.TurnOff, ActiveChange.ButtonOf(shown));
-        Assert.Equal("Removes PoolWatch's sign-in task: PoolWatch no longer starts by itself when you sign in.", Ui.ActiveChangesView.ButtonTip(shown));
-        Assert.Equal("Deletes PoolWatch's sign-in task.", Ui.ActiveChangesView.ButtonTip(unknown));
+        Assert.Equal("Removes AI Dev Companion's sign-in task: AI Dev Companion no longer starts by itself when you sign in.", Ui.ActiveChangesView.ButtonTip(shown));
+        Assert.Equal("Deletes AI Dev Companion's sign-in task.", Ui.ActiveChangesView.ButtonTip(unknown));
         // On this PC: the state Settings reads, in both places the list is made.
         string ledger = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Engine", "Changes", "ChangeLedger.cs"));
         Assert.Equal(2, Regex.Matches(ledger, Regex.Escape("new LogonTaskSource(new Ui.WindowsLogonTasks(") + @"[a-zA-Z.]+\), Ui\.LogonTask\.AtSignIn\)").Count);

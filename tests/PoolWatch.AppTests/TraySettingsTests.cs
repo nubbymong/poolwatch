@@ -6,8 +6,8 @@ namespace PoolWatch.AppTests;
 
 /// <summary>
 /// Settings from the tray, and a Settings choice of what PoolWatch keeps on disk. Setup's Records step says "You can change
-/// both later in Settings.", and the Simple view's header has no Settings button (by its approved design), so the tray menu
-/// has Settings... for everyone, in both views, right under Open PoolWatch: the same window the Advanced view's button
+/// both later in Settings.", and the Simple and Advanced headers both offer Settings, so the tray menu
+/// has Settings... for everyone, in both views, right under Open AI Dev Companion: the same window the Advanced view's button
 /// opens, one at a time. And a Settings Save that changes the record mode or the cleanup's days is the owner's choice, as
 /// the Records step's is: after an upgrade from 1.0.0-beta.2 (a setup.json without the choice) the Records step no longer
 /// opens alone at each start.
@@ -17,7 +17,7 @@ public sealed class TraySettingsTests
     private static string Ui(string file) => File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", file));
 
     /// <summary>
-    /// The tray menu: Open PoolWatch, then Settings... (the menu's style for an item that opens a window to fill in, as Run
+    /// The tray menu: Open AI Dev Companion, then Settings... (the menu's style for an item that opens a window to fill in, as Run
     /// setup again... and Active changes... have it), then Run setup again..., with nothing between them, in either view
     /// (the menu is the same in both); the item opens Settings through the one opener, and so do the Advanced view's button
     /// and its token-leak offer. Read from the tray's code, as the tray needs the whole app to build.
@@ -28,18 +28,18 @@ public sealed class TraySettingsTests
         Assert.Equal("Settings...", TrayApp.SettingsMenuItem);
         Assert.EndsWith("...", FirstRunGate.MenuItem);
         string tray = Ui("TrayApp.cs");
-        int open = tray.IndexOf("menu.Items.Add(\"Open PoolWatch\", null, (_, _) => ShowWindow());", StringComparison.Ordinal);
+        int open = tray.IndexOf("menu.Items.Add(\"Open AI Dev Companion\", null, (_, _) => ShowWindow());", StringComparison.Ordinal);
         int settings = tray.IndexOf("menu.Items.Add(SettingsMenuItem, null, (_, _) => _actions.Guarded(null, \"Settings\", ShowSettings));", StringComparison.Ordinal);
         int setup = tray.IndexOf("menu.Items.Add(FirstRunGate.MenuItem, null, (_, _) => OpenGuide());", StringComparison.Ordinal);
-        Assert.True(open > 0 && open < settings && settings < setup, $"Open PoolWatch {open}, Settings... {settings}, Run setup again... {setup}");
-        Assert.Equal(2, Count(tray[open..setup], "menu.Items.Add(")); // nothing between Open PoolWatch and Settings..., nor after it before Run setup again...
+        Assert.True(open > 0 && open < settings && settings < setup, $"Open AI Dev Companion {open}, Settings... {settings}, Run setup again... {setup}");
+        Assert.Equal(2, Count(tray[open..setup], "menu.Items.Add(")); // nothing between Open AI Dev Companion and Settings..., nor after it before Run setup again...
         Assert.DoesNotContain("IsAdvanced", tray[open..setup]); // shown in both views
         Assert.Contains("public void ShowSettings() => _settings.Show();", tray);
         Assert.Contains("_settings = new SettingsWindow(Setup.NewSettings, ShowSettingsDialog, Bring);", tray);
         // The Advanced view's button and its token-leak offer go through the same opener; the window makes no Settings of
         // its own to show (its CI screenshots make theirs from the same factory).
         string main = Ui("MainForm.cs");
-        Assert.Contains("HeaderButton(\"Settings\", () => _actions.Guarded(this, \"Settings\", _context.Shell.ShowSettings), advancedOnly: true);", main);
+        Assert.Contains("HeaderButton(\"Settings\", () => _actions.Guarded(this, \"Settings\", _context.Shell.ShowSettings), hideOnServiceTabs: true);", main);
         Assert.Contains("_actions.Guarded(this, \"Settings\", _context.Shell.ShowSettings);", main);
         Assert.DoesNotContain("OpenSettings", main);
         Assert.Equal(Count(main, "NewSettings()"), Count(main, "_context.NewSettings()"));
@@ -208,7 +208,7 @@ public sealed class TraySettingsTests
         // then closes it. One that does not show yet is waited for.
         foreach (bool centred in new[] { true, false })
         {
-            var settings = new Form { Text = "PoolWatch settings", ShowInTaskbar = true, StartPosition = FormStartPosition.Manual };
+            var settings = new Form { Text = "AI Dev Companion settings", ShowInTaskbar = true, StartPosition = FormStartPosition.Manual };
             var screen = Screen.FromControl(settings).WorkingArea; // gives it a handle; it is never shown
             settings.Bounds = centred ? new Rectangle(screen.X + (screen.Width - 400) / 2, screen.Y + (screen.Height - 300) / 2, 400, 300) : new Rectangle(screen.X + 8, screen.Y + 8, 400, 300);
             Assert.Equal(new Size(400, 300), settings.Size);
@@ -219,7 +219,7 @@ public sealed class TraySettingsTests
             shows = true;
             Assert.True(check.Tick());
             Assert.True(settings.IsDisposed); // closed again
-            Assert.Equal("{\"opened\":true,\"title\":\"PoolWatch settings\",\"showInTaskbar\":true,\"centredOnScreen\":" + (centred ? "true" : "false") +
+            Assert.Equal("{\"opened\":true,\"title\":\"AI Dev Companion settings\",\"showInTaskbar\":true,\"centredOnScreen\":" + (centred ? "true" : "false") +
                          ",\"mainWindowShown\":false,\"simpleView\":true,\"error\":null}", Json(check.Result(simpleView: true)));
         }
         string tray = Ui("TrayApp.cs");
@@ -236,7 +236,7 @@ public sealed class TraySettingsTests
     [Fact]
     public void WhenNoSettingsWindowShowsTheTraysSettingsCheckClosesWhatTheClickOpenedAndSaysWhy()
     {
-        var hidden = new Form { Text = "PoolWatch settings" };
+        var hidden = new Form { Text = "AI Dev Companion settings" };
         var stray = new Form();
         var check = new TraySettingsCheck(() => hidden, _ => false, () => [hidden, stray], () => true);
         Assert.Equal(10_000, TraySettingsCheck.MaxTicks * TraySettingsCheck.TickMs);
@@ -253,12 +253,12 @@ public sealed class TraySettingsTests
         Assert.Equal(nothing + "\"Settings failed: no\"}", Json(failed.Result(simpleView: true)));
         Assert.Equal(nothing + "\"the click returned before a Settings window showed\"}", Json(new TraySettingsCheck(() => null, _ => true, () => [], () => false).Result(simpleView: true)));
         // A window that showed and was read, and a failure told after it (as it closed, say): not opened, with why.
-        var read = new Form { Text = "PoolWatch settings" };
+        var read = new Form { Text = "AI Dev Companion settings" };
         var both = new TraySettingsCheck(() => read, _ => true, () => [], () => false);
         Assert.True(both.Tick());
         both.Failed("Settings failed: as it closed");
         string json = Json(both.Result(simpleView: false));
-        Assert.StartsWith("{\"opened\":false,\"title\":\"PoolWatch settings\",", json);
+        Assert.StartsWith("{\"opened\":false,\"title\":\"AI Dev Companion settings\",", json);
         Assert.EndsWith(",\"simpleView\":false,\"error\":\"Settings failed: as it closed\"}", json);
 
         // The tray's hook: for the CI UI run only, a failure of the click told to the check in place of its box, and the
@@ -274,7 +274,7 @@ public sealed class TraySettingsTests
         var callers = Directory.EnumerateFiles(ui, "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) &&
             !file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && File.ReadAllText(file).Contains("SettingsFromTrayForTest()")).Select(Path.GetFileName).Order().ToList();
         Assert.Equal(["TrayApp.cs", "UiRunner.cs"], callers);
-        Assert.Contains("if (FailureTold is { } told) told(message); else MessageBox.Show(owner, message, \"PoolWatch\");", Ui("UiActions.cs"));
+        Assert.Contains("if (FailureTold is { } told) told(message); else MessageBox.Show(owner, message, \"AI Dev Companion\");", Ui("UiActions.cs"));
         Assert.Equal(2, Count(string.Concat(Directory.EnumerateFiles(ui, "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) &&
             !file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)).Select(File.ReadAllText)), "FailureTold = ")); // set and cleared by the hook alone
     }

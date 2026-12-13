@@ -266,7 +266,7 @@ public sealed class AppDataLinksAppTests : IDisposable
         Assert.Equal(PathList.Hash(left), record.Sha256);
         _pc.Values.BeforeWrite = null;
 
-        // Put back: the PATH is still as PoolWatch left it, so it comes back exactly, its kind kept.
+        // Put back: the PATH is still as AI Dev Companion left it, so it comes back exactly, its kind kept.
         var source = new RecordedSource(_f.Records, _f.Toggles, _f.ClearTasks, _f.Live(), environment: _pc.Store);
         var row = source.List().Single(c => c.Kind == ChangeKind.PathEntry);
         Assert.Equal(ChangeGroup.Other, row.Group);
@@ -701,7 +701,7 @@ public sealed class AppDataLinksAppTests : IDisposable
     {
         Assert.Equal(LinkWords.NotInstalled, AppDataLinksView.Status(LinkScan.None(DateTime.UtcNow)));
         Assert.Equal(LinkWords.NothingFound, AppDataLinksView.Status(new LinkScan(DateTime.UtcNow, true, false, [new LinkFinding { Kind = LinkKind.Projects }])));
-        Assert.StartsWith("PoolWatch found 2 things that go through links under AppData; PoolWatch can fix 2 of them.", AppDataLinksView.Status(Scan()));
+        Assert.StartsWith("Found 2 things that go through links under AppData. The app can fix 2 of them.", AppDataLinksView.Status(Scan()));
     }
 
     // ------------------------------------------------------------------ Claude Code's temp folder, the apps' data folders, their own copies
@@ -860,8 +860,8 @@ public sealed class AppDataLinksAppTests : IDisposable
         _pc.Running.Add(new AppProcess("cowork-svc.exe", LinkApps.Claude, DateTime.UtcNow.AddHours(-1)));
         string said = await View().Fix(Row(LinkKind.PathEntry), new Answers(true));
         Assert.StartsWith("Replaced " + Codex, said);
-        Assert.Contains("2 programs of the Claude app (claude.exe, cowork-svc.exe) started before PoolWatch's change", said);
-        Assert.Contains("PoolWatch never ends them", view.Hints(scan, null));
+        Assert.Contains("2 programs of the Claude app (claude.exe, cowork-svc.exe) started before AI Dev Companion's change", said);
+        Assert.Contains("AI Dev Companion leaves them running", view.Hints(scan, null));
         Assert.Equal(2, _pc.Running.Count);
     }
 

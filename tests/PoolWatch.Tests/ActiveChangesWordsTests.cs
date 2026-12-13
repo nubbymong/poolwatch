@@ -81,7 +81,7 @@ public class ActiveChangesWordsTests
     public void EachRecordedKindHasATitleAndADetailLine()
     {
         Assert.Equal("Your clear task \"Clear standby\"", ChangeWords.TitleOf(ChangeRecordTests.ClearTask()));
-        Assert.Equal("scheduled task that ran RAMMap · PoolWatch's automatic clear took its place", ChangeWords.DetailOf(ChangeRecordTests.ClearTask()));
+        Assert.Equal("scheduled task that ran RAMMap · replaced by the app's automatic clear", ChangeWords.DetailOf(ChangeRecordTests.ClearTask()));
         Assert.Equal(@"Vendor\Updater", ChangeWords.TitleOf(ChangeRecordTests.Task()));
         Assert.Equal("scheduled task · was on", ChangeWords.DetailOf(ChangeRecordTests.Task()));
         Assert.Equal("scheduled task · was off", ChangeWords.DetailOf(ChangeRecordTests.Task() with { EnabledBefore = false }));
@@ -114,18 +114,18 @@ public class ActiveChangesWordsTests
         Assert.Equal("The token-leak guard is off.", ChangeWords.TokenGuardOff);
         Assert.Equal("The token-leak guard is off, and the Windows setting it changed is back as it was.", ChangeWords.TokenGuardOffPutBack);
         // Refused just now: where to try again (the setting's own row), and that signing out puts it back too.
-        Assert.Equal("The token-leak guard is off. Windows did not let PoolWatch put its setting back just now: " +
+        Assert.Equal("The token-leak guard is off. Windows did not let the app put its setting back just now: " +
                      "Active changes lists the setting, and its Put back tries again. Signing out also puts it back.", ChangeWords.TokenGuardOffRefused);
         // Not the guard's change (it has no record of making it in this sign-in): left as it is, until sign-out.
         Assert.StartsWith("The token-leak guard is off. The guard found the Windows setting already changed and has no record of changing it itself", ChangeWords.TokenGuardOffNotOurs);
         Assert.EndsWith(" until you sign out.", ChangeWords.TokenGuardOffNotOurs);
         Assert.DoesNotContain("when PoolWatch started", ChangeWords.TokenGuardOffNotOurs); // the guard may have been turned on later
         Assert.Equal(("Token-leak guard's Windows setting", "The token-leak guard's Windows setting is still changed"), (ChangeWords.TokenGuardSettingTitle, ChangeWords.TokenGuardSettingStill));
-        Assert.StartsWith("The guard is off, but Windows did not let PoolWatch put this setting back", ChangeWords.TokenGuardSettingStillNote);
+        Assert.StartsWith("The guard is off, but Windows did not let the app put this setting back", ChangeWords.TokenGuardSettingStillNote);
         Assert.Contains("Put back tries again", ChangeWords.TokenGuardSettingStillNote);
         Assert.Equal("The token-leak guard's Windows setting stays until you sign out.", ChangeWords.TokenGuardSettingStays);
         // Not reported: nothing put back, and no row promised (a row is listed only for a setting reported as still changed).
-        Assert.Equal("The token-leak guard is off. Windows did not report its setting just now, so PoolWatch did not put it back; " +
+        Assert.Equal("The token-leak guard is off. Windows did not report its setting just now, so the app did not put it back; " +
                      "signing out puts it back.", ChangeWords.TokenGuardOffUnreported);
         Assert.DoesNotContain("Active changes", ChangeWords.TokenGuardOffUnreported);
         Assert.True(ChangeWords.SettingNotPutBack(ChangeWords.TokenGuardOffRefused) && ChangeWords.SettingNotPutBack(ChangeWords.TokenGuardOffUnreported));
@@ -133,7 +133,7 @@ public class ActiveChangesWordsTests
                      || ChangeWords.SettingNotPutBack(ChangeWords.TokenGuardOffNotOurs));
         // The uninstaller's step, when Windows did not let it put the setting back: in words for an uninstall (no window
         // lists it afterwards), that it stays until sign-out.
-        Assert.Equal("The guard is off, but Windows did not let PoolWatch put back the Windows setting it changed, or did not report it: " +
+        Assert.Equal("The guard is off, but Windows did not let the app put back the Windows setting it changed, or did not report it: " +
                      "the setting stays as it is until you sign out.", ChangeWords.TokenGuardSettingNotPutBack);
         // The setting's own row: its button puts the setting back, the guard being off already.
         Assert.Equal("Puts back the Windows setting the token-leak guard changed. The guard is already off.", ChangeWords.TokenGuardSettingPutBackTip);
@@ -153,7 +153,7 @@ public class ActiveChangesWordsTests
     [Fact]
     public void ARowPoolWatchCannotPutBackSaysSoOnceWithWhy()
     {
-        Assert.Equal("PoolWatch cannot put this back. It ran with a saved password.", ChangeWords.CannotPutBackLine("It ran with a saved password."));
+        Assert.Equal("The app cannot put this back. It ran with a saved password.", ChangeWords.CannotPutBackLine("It ran with a saved password."));
         Assert.Equal(ChangeWords.CannotPutBack, ChangeWords.CannotPutBackLine(null));
         Assert.Equal(ChangeWords.CannotPutBack, ChangeWords.CannotPutBackLine(" "));
         // A note that already says it (a clear task's) is not repeated after the window's own line.
@@ -183,9 +183,9 @@ public class ActiveChangesWordsTests
         Assert.Equal("Uninstalling puts each of these back, or says why it could not.", ChangeWords.UninstallPutsAllBack);
         Assert.Equal("Uninstalling puts each of these back, except where marked, or says why it could not.", ChangeWords.UninstallPutsBackTheOthers);
         Assert.Equal("Active changes", ChangeWords.WindowTitle);
-        Assert.Equal("What PoolWatch has changed on this PC and is still in effect.", ChangeWords.Lead);
+        Assert.Equal("Changes made by the app that are still in effect.", ChangeWords.Lead);
         Assert.Equal("Features you turned on", ChangeWords.FeaturesHeading);
-        Assert.Equal("Turned off by PoolWatch", ChangeWords.TurnedOffHeading);
+        Assert.Equal("Turned off by the app", ChangeWords.TurnedOffHeading);
         Assert.Equal("Put all back", ChangeWords.PutAllBack);
     }
 

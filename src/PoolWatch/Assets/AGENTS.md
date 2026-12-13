@@ -5,7 +5,7 @@ PoolWatch's data. It is written in plain words, so the person can read it too.
 
 ## 1. What this folder is
 
-PoolWatch is a free, open-source Windows app (https://github.com/nubbymong/poolwatch, MIT licence). It watches the
+AI Dev Companion is a free, open-source Windows app (https://github.com/nubbymong/poolwatch, MIT licence). It watches the
 Windows kernel's memory pools (the paged and non-paged pool; the app calls them "the kernel pool"), finds which program
 or driver makes them grow, and can clear the standby cache. It sends nothing about the PC anywhere: the person shares
 only what they choose. Its one connection of its own is an optional check for a new version, about once a day: an HTTPS

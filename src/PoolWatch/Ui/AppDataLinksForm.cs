@@ -37,7 +37,7 @@ internal sealed class AppDataLinksView(AppDataLinkWatch watch, AppDataLinkFixes 
     {
         LinkScan scan;
         try { Scan = scan = await watch.ScanNow(); }
-        catch (Exception ex) { return "PoolWatch could not look for the links: " + ex.Message; }
+        catch (Exception ex) { return "Could not look for the links: " + ex.Message; }
         string status = Status(scan);
         if (!scan.Applies) return status;
         var entry = ntfc?.Invoke();
@@ -56,9 +56,9 @@ internal sealed class AppDataLinksView(AppDataLinkWatch watch, AppDataLinkFixes 
         string rows = found == 1 ? "1 thing" : $"{found} things";
         return scan.ToFix switch
         {
-            0 => $"PoolWatch found {rows} that go through links under AppData. Select one to see what it costs and what fixes it.",
-            1 => $"PoolWatch found {rows} that go through links under AppData; PoolWatch can fix one of them. Select one to see what it costs.",
-            int n => $"PoolWatch found {rows} that go through links under AppData; PoolWatch can fix {n} of them. Select one to see what it costs.",
+            0 => $"Found {rows} that go through links under AppData. Select one to see what it costs and what fixes it.",
+            1 => $"Found {rows} that go through links under AppData. The app can fix one of them. Select one to see what it costs.",
+            int n => $"Found {rows} that go through links under AppData. The app can fix {n} of them. Select one to see what it costs.",
         };
     }
 

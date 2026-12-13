@@ -66,6 +66,14 @@ installer-e2e.ps1 reinstall-before-restart
 installer-e2e.ps1 reinstall-before-restart-after-restart
 installer-e2e.ps1 reinstall-0b
 installer-e2e.ps1 installer-installed-each-file
+installer-e2e.ps1 stable-upgrade-rollback
+installer-e2e.ps1 stable-upgrade-retry
+installer-e2e.ps1 stable-upgrade-restart
+installer-e2e.ps1 stable-upgrade-installed
+installer-e2e.ps1 stable-upgrade-keep
+installer-e2e.ps1 stable-upgrade-restore
+installer-e2e.ps1 stable-upgrade-from-1-1-1
+installer-e2e.ps1 stable-upgrade-from-1-1-2
 m4-ui.ps1 ui-screenshots-taken
 m4-ui.ps1 ui-three-tabs
 m4-ui.ps1 ui-hidden-window-holds-nothing

@@ -79,7 +79,7 @@
 [Setup]
 ; Never change AppId: Windows and Inno Setup find an installed PoolWatch by it, to upgrade or uninstall it.
 AppId={{0FAA15F3-94EF-4192-B6DF-5CECFACD2E1C}
-AppName=PoolWatch
+AppName=AI Dev Companion
 AppVersion={#AppVersion}
 AppPublisher=Nicholas Moger
 AppPublisherURL=https://github.com/nubbymong/poolwatch
@@ -88,7 +88,7 @@ AppSupportURL=https://github.com/nubbymong/poolwatch/issues
 ; (numbers and text) and the copyright after the build.
 VersionInfoVersion={#NumericVersion}
 VersionInfoCopyright=Copyright (c) 2026 Nicholas Moger
-UninstallDisplayName=PoolWatch
+UninstallDisplayName=AI Dev Companion
 UninstallDisplayIcon={app}\PoolWatch.exe
 ; Program Files only: PoolWatch runs as administrator and refuses to run from a folder you can change without that.
 DefaultDirName={autopf}\PoolWatch
@@ -98,7 +98,7 @@ PrivilegesRequired=admin
 ; One x64 build: x64 Windows, and Windows 11 on Arm, which runs it through its x64 emulation (not tested there yet).
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19045
+MinVersion=10.0.22000
 WizardStyle=modern
 ; The pages: Welcome, Ready and Finished, in PoolWatch's words (the Messages and CustomMessages sections below, laid out
 ; by the Pascal code further down, before the uninstaller's). The Ready page shows three steps and the "You stay in
@@ -106,9 +106,9 @@ WizardStyle=modern
 DisableWelcomePage=no
 DisableReadyMemo=yes
 ; PoolWatch's own artwork (docs/brand), in the sizes of the wizard's image areas: Setup picks the closest for the display
-; scale. The title-bar icon is the program's icon: the binoculars at every size.
+; scale. The title-bar icon is the program's icon: the keycap at every size.
 SetupIconFile=..\src\PoolWatch\Assets\poolwatch.ico
-WizardImageFile=poolwatch-sidebar-202x386.png,poolwatch-sidebar-269x515.png,poolwatch-sidebar-328x628.png
+WizardImageFile=poolwatch-sidebar-202x386.png,poolwatch-sidebar-269x515.png,poolwatch-sidebar-328x628.png,poolwatch-sidebar-404x772.png,poolwatch-sidebar-431x823.png,poolwatch-sidebar-539x1029.png
 WizardSmallImageFile=poolwatch-small-58x58.png,poolwatch-small-77x77.png,poolwatch-small-97x97.png,poolwatch-small-124x124.png
 OutputBaseFilename=PoolWatch-v{#AppVersion}-setup-win-x64
 Compression=lzma2/max
@@ -142,32 +142,41 @@ SignedUninstaller=yes
 #endif
 
 [Messages]
-WelcomeLabel1=Welcome to PoolWatch
-WelcomeLabel2=PoolWatch watches the kernel pool, clears the standby cache before it slows you down, fixes known Windows issues and, if you want, trims background work.
+WelcomeLabel1=Welcome to AI Dev Companion
+WelcomeLabel2=Keep an eye on Windows memory, spot unusual growth and clear standby memory when you need to.
 ClickNext=Click Next to continue.
 WizardReady=Ready to install
-ReadyLabel1=PoolWatch is ready to install on this PC.
+ReadyLabel1=AI Dev Companion is ready to install on this PC.
 ReadyLabel2a=Click Install to continue.
 ReadyLabel2b=Click Install to continue.
-FinishedHeadingLabel=PoolWatch is installed
-FinishedLabel=PoolWatch lives in the tray, next to the clock. Its setup guide opens first and takes about 3 minutes.
-FinishedLabelNoIcons=PoolWatch lives in the tray, next to the clock. Its setup guide opens first and takes about 3 minutes.
+FinishedHeadingLabel=AI Dev Companion is installed
+FinishedLabel=Open the setup guide to choose your settings. You can find AI Dev Companion next to the clock.
+FinishedLabelNoIcons=Open the setup guide to choose your settings. You can find AI Dev Companion next to the clock.
 ; Inno Setup's own last words after an uninstall started by hand, when its own removal of what the setup installed left
 ; something (a file it could not delete). RemoveRest, before it, gave Windows what was still in use to delete at the next
 ; restart, and said so in a notice of its own, which also covers a file only RemoveRest found in use.
-UninstalledMost=PoolWatch was removed from your computer.%n%nWhat was still in use is deleted when Windows next restarts, unless the uninstaller said it could not arrange that.
+UninstalledMost=AI Dev Companion was removed from your computer.%n%nWhat was still in use is deleted when Windows next restarts, unless the uninstaller said it could not arrange that.
 
 [CustomMessages]
 ; The Welcome page's second paragraph, and the Ready page's steps and panel (%1: the folder Setup installs into).
-WelcomeSetup=Setup installs PoolWatch {#AppVersion} and starts it. A short setup guide then asks how you want it to look after this PC.
+WelcomeSetup=Setup installs AI Dev Companion {#AppVersion}. A short guide helps you choose what to monitor on this PC.
+UpgradeHeading=Update AI Dev Companion
+UpgradeMission=AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.
+UpgradeSetup=Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.
+UpgradeReadyHeading=Ready to update
+UpgradeReadySummary=Setup is ready to update AI Dev Companion on this PC.
+UpgradeStep=Keep your settings
+UpgradeDetails=Review your choices in Settings at any time.
+UpgradeFinished=AI Dev Companion is updated
+UpgradeSummary=Your settings and reports are still in the same place. Open AI Dev Companion next to the clock to continue.
 ReadyInstallTitle=Install
 ReadyInstallText=Into %1.
 ReadyTrayTitle=Start in the tray
 ReadyTrayText=Next to the clock, as administrator, so it can read the kernel pool.
 ReadySetupTitle=Set up in about 3 minutes
-ReadySetupText=Choose what PoolWatch looks after on this PC.
+ReadySetupText=Choose what to monitor on this PC.
 ReadySafeTitle=You stay in control
-ReadySafeText=Nothing changes without your OK. Anything PoolWatch changes can be put back, and uninstalling puts each change back or says why it could not.
+ReadySafeText=You choose which fixes to apply. Uninstalling restores recorded changes or explains what could not be restored.
 
 [Files]
 ; The Ready page's icons, unpacked for the wizard and never installed. First in this section: with solid compression,
@@ -208,14 +217,14 @@ Name: "{autoprograms}\PoolWatch"; Filename: "{app}\PoolWatch.exe"; AppUserModelI
 ; notices, as Microsoft documents it for an unpackaged app that shows notifications. The owner's PC had no such entry
 ; while the "..." menu on a notice did nothing; whether this entry is what that menu needs is to be seen on a real PC.
 ; The uninstaller removes it.
-Root: HKLM; Subkey: "Software\Classes\AppUserModelId\PoolWatch.Monitor"; ValueType: string; ValueName: "DisplayName"; ValueData: "PoolWatch"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\AppUserModelId\PoolWatch.Monitor"; ValueType: string; ValueName: "DisplayName"; ValueData: "AI Dev Companion"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\AppUserModelId\PoolWatch.Monitor"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\poolwatch.png"; Flags: uninsdeletekey
 
 [Run]
 ; The setup guide opens at this first start. The launcher requires administrator rights, so it starts with Setup's:
 ; started as the original user (the default for postinstall) Windows would refuse it with error 740. Not offered when
 ; the setup finishes at the next restart: the new version is not in place until then (StartsNow).
-Filename: "{app}\PoolWatch.exe"; Description: "Start PoolWatch now"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StartsNow
+Filename: "{app}\PoolWatch.exe"; Description: "Start AI Dev Companion now"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StartsNow
 
 [Code]
 const
@@ -287,6 +296,18 @@ const
   { PoolWatch's Apps and Features entry, under HKLM (in its 64-bit view, as the setup runs in 64-bit mode): where Inno
     Setup writes it, from AppId. }
   UninstallEntryKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0FAA15F3-94EF-4192-B6DF-5CECFACD2E1C}_is1';
+  { The two notification values written by [Registry], in the 64-bit HKLM view. RegGetValueW uses the native HKLM
+    handle and flags RRF_SUBKEY_WOW6464KEY, RRF_RT_REG_SZ and RRF_NOEXPAND to distinguish a missing value from a
+    failed read and to accept only literal strings. }
+  NoticeIdKey = 'Software\Classes\AppUserModelId\PoolWatch.Monitor';
+  NativeHklm = $80000002;
+  NoticeReadFlags = $10010002;
+  NoticeStringType = 1;
+  ErrorFileNotFound = 2;
+  ErrorPathNotFound = 3;
+  NoticeUnreadable = 0;
+  NoticeAbsent = 1;
+  NoticePresent = 2;
   { The attributes of a found file (TFindRec) that this script reads: a folder, and a link (a reparse point), which it
     never follows. }
   AttrFolder = $10;
@@ -337,12 +358,12 @@ const
   PartlyPutBackPrefix = 'Partly put back: ';
   NotPutBackPrefix = 'Could not put back: ';
   { The heading the notices after the cleanup list the changes put back only in part under, ahead of the rest. }
-  PartlyPutBackHeading = 'PoolWatch put back these changes only in part:';
+  PartlyPutBackHeading = 'AI Dev Companion put back these changes only in part:';
   { The heading of each box that names more of them, after a /DELETEDATA uninstall started by hand
     (ShowRestPutBackInPart): the first and the last it names, and how many there are. }
-  PartlyPutBackMoreHeading = 'PoolWatch put back these changes only in part (%d to %d of %d):';
+  PartlyPutBackMoreHeading = 'AI Dev Companion put back these changes only in part (%d to %d of %d):';
   { The same heading for a box that names one of them: which one, and how many there are. }
-  PartlyPutBackOneMoreHeading = 'PoolWatch put back this change only in part (%d of %d):';
+  PartlyPutBackOneMoreHeading = 'AI Dev Companion put back this change only in part (%d of %d):';
   { At most this many changes are named in a question or a notice, so each box fits on the screen. }
   MaxShown = 10;
   { A name shown in a box is cut to MaxNameShown characters, and a whole line to MaxLineShown: a startup app's name is
@@ -422,6 +443,9 @@ var
   EntryIsNumber: array of Boolean;
   EntrySaved, EntryNew: Boolean;
   EntryCount: Integer;
+  { The two notification values seen before [Registry] runs, kept independently in memory for a failed setup. }
+  NoticeNameState, NoticeIconState: Integer;
+  NoticeNameBefore, NoticeIconBefore: String;
   UninstallerBefore: TArrayOfString;
   { The files a setup that finishes at the next restart left in folders its files move into then (KeepFolder), for
     Windows to delete after the moves. }
@@ -503,7 +527,7 @@ function InitializeSetup: Boolean;
 begin
   { Shown only to someone at the setup: a silent install must never wait for a click. }
   if IsArm64 and not WizardSilent then
-    MsgBox('PoolWatch is built for x64 PCs. Windows on Arm runs it through its x64 emulation, where PoolWatch has not been tested yet.',
+    MsgBox('Windows on Arm runs AI Dev Companion through x64 emulation. This setup installs the x64 build.',
       mbInformation, MB_OK);
   Result := True;
 end;
@@ -519,6 +543,9 @@ function TerminateProcess(Process: THandle; Code: DWORD): BOOL;
   external 'TerminateProcess@kernel32.dll stdcall';
 function CloseHandle(Opened: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+function RegGetValueW(Key: THandle; SubKey, Name: String; Flags: DWORD;
+  var ValueType: DWORD; Data: THandle; var Size: DWORD): Longint;
+  external 'RegGetValueW@advapi32.dll stdcall';
 { For StopBeforeLauncher: the exit signal of a PoolWatch installed before the launcher, set by the setup itself. }
 function OpenEvent(DesiredAccess: DWORD; InheritHandle: BOOL; Name: String): THandle;
   external 'OpenEventW@kernel32.dll stdcall';
@@ -1392,7 +1419,7 @@ var
   Starter: String;
 begin
   if DeletedAtRestart(App) then
-    Result := 'PoolWatch is not installed: an earlier uninstall removed it, and Windows deletes what is left ' +
+    Result := 'the app is no longer installed: an earlier uninstall removed it, and Windows deletes what is left ' +
       'of it at that restart'
   else
   begin
@@ -1401,12 +1428,12 @@ begin
        not DeletedAtRestart(LauncherFile(App)) and not LeftNewHas(LauncherFile(App)) then
       Starter := LauncherFile(App);
     if Starter = '' then
-      Result := 'PoolWatch does not start: no file that starts it is in place'
+      Result := 'the launcher is missing, so the app cannot start'
     else if DeletedAtRestart(Starter) then
-      Result := 'what starts PoolWatch starts a launcher and a program that another program keeps from ' +
+      Result := 'the launcher opens a copy of the app that another program keeps from ' +
         'being taken back, without the other files of their version: Windows deletes that launcher at that restart'
     else if LeftNewHas(Starter) then
-      Result := 'what starts PoolWatch starts a launcher and a program that another program keeps from ' +
+      Result := 'the launcher opens a copy of the app that another program keeps from ' +
         'being taken back, without the other files of their version, and Windows would not take that launcher to ' +
         'delete at that restart, so it stays after it'
     else
@@ -1459,7 +1486,7 @@ begin
     Exit;
   RestartWorkLooked := True;
   if RestartWorkPending(App) then
-    FinishAtNextRestart('An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it.');
+    FinishAtNextRestart('An earlier setup or uninstall finishes when Windows restarts, so this setup will finish after it.');
 end;
 
 { Where [Files] puts PoolWatch's files: the install folder, or StageDir when the setup finishes at the next restart.
@@ -1604,7 +1631,7 @@ begin
       begin
         if Late and (LeftNew <> '') and ((Pass = 2) or KeepAll) then
           Log('A new file stays after the next restart, so ' + AsideTargets[I] + ' stays set aside as ' + AsideNames[I] +
-            ' then too, so that nothing starts PoolWatch from old and new files mixed.')
+            ' then too, so that the app can safely start from one version at a time.')
         else if Late then
           MoveBackAtRestart(AsideTargets[I], AsideNames[I])
         else if not PutBack(AsideTargets[I], AsideNames[I]) then
@@ -1857,6 +1884,66 @@ begin
     Log('Could not put back every value of the Apps and Features entry, ' + UninstallEntryKey + '.');
 end;
 
+{ Read one literal string. The native probe distinguishes missing keys or values from access and type errors. }
+function ReadNoticeValue(const Name: String; var Text: String): Integer;
+var
+  Code: Longint;
+  ValueType, Size: DWORD;
+begin
+  Text := '';
+  Size := 0;
+  Code := RegGetValueW(NativeHklm, NoticeIdKey, Name, NoticeReadFlags, ValueType, 0, Size);
+  if (Code = ErrorFileNotFound) or (Code = ErrorPathNotFound) then
+    Result := NoticeAbsent
+  else if (Code = 0) and (ValueType = NoticeStringType) and RegQueryStringValue(HKLM64, NoticeIdKey, Name, Text) then
+    Result := NoticePresent
+  else
+    Result := NoticeUnreadable;
+end;
+
+procedure SaveNoticeBefore;
+begin
+  NoticeNameState := ReadNoticeValue('DisplayName', NoticeNameBefore);
+  if NoticeNameState = NoticeUnreadable then
+    Log('Could not save the notification DisplayName before setup.');
+  NoticeIconState := ReadNoticeValue('IconUri', NoticeIconBefore);
+  if NoticeIconState = NoticeUnreadable then
+    Log('Could not save the notification IconUri before setup.');
+end;
+
+{ Restore a saved string after Inno Setup's rollback. A value that was absent can be removed only if it is the string
+  this setup writes. Leave a value whose earlier state was unreadable alone. }
+procedure PutNoticeValueBack(const Name: String; State: Integer; const Saved, Written: String);
+var
+  Current: String;
+  CurrentState: Integer;
+begin
+  if State = NoticeUnreadable then
+    Exit;
+  CurrentState := ReadNoticeValue(Name, Current);
+  if CurrentState = NoticeUnreadable then
+  begin
+    Log('Could not read the notification ' + Name + ' after setup failed.');
+    Exit;
+  end;
+  if State = NoticePresent then
+  begin
+    if (CurrentState = NoticePresent) and (Current = Saved) then
+      Exit;
+    if not RegWriteStringValue(HKLM64, NoticeIdKey, Name, Saved) then
+      Log('Could not restore the notification ' + Name + ' after setup failed.');
+  end
+  else if (State = NoticeAbsent) and (CurrentState = NoticePresent) and (Current = Written) then
+    if not RegDeleteValue(HKLM64, NoticeIdKey, Name) then
+      Log('Could not remove the notification ' + Name + ' after setup failed.');
+end;
+
+procedure PutNoticeBack;
+begin
+  PutNoticeValueBack('DisplayName', NoticeNameState, NoticeNameBefore, 'AI Dev Companion');
+  PutNoticeValueBack('IconUri', NoticeIconState, NoticeIconBefore, ExpandConstant('{app}\poolwatch.png'));
+end;
+
 { At ssInstall, when this run writes its uninstaller in the install folder App itself (UninstallDir): Inno Setup
   replaces the uninstaller's program there (unins???.exe), and its messages (unins???.msg), before it writes the Apps
   and Features entry, a step that can still fail, and its rollback leaves what it replaced. So each of those files there
@@ -2079,7 +2166,7 @@ end;
   1.0.0-beta.1's released setup made it, or when Setup is started with /DETACHEDMSG (CreateUninstallMsgFile);
   otherwise the messages are bound to the program. When neither can be set aside, its program (unins???.exe) is set
   aside in their place (UninstallerProgramHeld), so that nothing can start that uninstaller until the restart, and the
-  setup then says to answer No if Windows offers to remove PoolWatch from its list of apps before then. When none of
+  setup then says to answer No if Windows offers to remove the app from its list of apps before then. When none of
   them can be set aside (another program has each open without letting it be renamed, or Windows would not take them
   to put back at the restart), that uninstaller can start before the restart (once that program lets go of them, or
   at once when it was Windows that would not take them), and the setup says not to start it before then
@@ -2208,15 +2295,15 @@ end;
   new file to delete at the restart either and it stays at its own name (LeftNew), the launcher's names stay set aside
   after the restart too, and when it is at one of the launcher's names (LauncherLeftNew), every old file does. The
   folders only new files were in go (DropNewFolders). The uninstaller's program it replaced (PutUninstallerBack), the
-  Apps and Features entry (PutEntryBack) and the Start menu entry, which the rollback deletes (LinkBefore), are put back
-  as they were. When an old file goes back only at the restart, or stays set aside (OldAtRestart), an uninstaller made
-  before the launcher is held until then when it can be (HoldOldUninstaller; this version's uninstaller starts no
-  cleanup until then of itself, unless Windows refused some of this work: RunCleanup), and the log, and a box when
-  someone is at the setup, say so: what starts PoolWatch until then, read from the folder (UntilRestart), what Windows
+  Apps and Features entry (PutEntryBack), notification values (PutNoticeBack) and Start menu entry (LinkBefore) are put
+  back as they were. If an old file goes back at the restart or stays set aside (OldAtRestart), Setup holds an
+  uninstaller made before the launcher until the restart when it can (HoldOldUninstaller). This version's uninstaller
+  waits until the restart to run cleanup unless Windows refused some of the work (RunCleanup). The log and, during
+  interactive setup, a box say what starts PoolWatch until then, read from the folder (UntilRestart), what Windows
   would not take for that restart (Refused) and what the setup did about it, what the uninstaller does until then (or,
   when one made before the launcher could not be held, not to start it before the restart, and what it would do), and
   the first MaxShown files in use then, each with what has it open, and how many more (HeldFiles; the log names every
-  one). Only once the setup got to ssInstall (InstallBegun), where it first changes one of PoolWatch's files or entries:
+  one). Rollback runs only after Setup reaches ssInstall (InstallBegun), where it first changes a file or entry:
   before that it may only have asked PoolWatch to exit, ended a token-leak test helper and deleted what an earlier
   setup left in its own folder for a restart that has happened since (WhenToReplace), none of which a step puts back
   (it closes no program: CloseApplications is off), and the install folder may not be known yet, so expanding the app
@@ -2240,6 +2327,7 @@ begin
     DropNewFolders(App, Later);
   PutUninstallerBack;
   PutEntryBack;
+  PutNoticeBack;
   Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
   if (LinkBefore <> '') and not FileExists(Link) then
     if FileCopy(LinkBefore, Link, True) then
@@ -2251,12 +2339,12 @@ begin
     Held := True;
     if OldUninstaller then
       Held := HoldOldUninstaller(App);
-    Text := 'Setup did not finish, and another program has some of PoolWatch''s files open, so Setup could not put ' +
+    Text := 'Setup did not finish, and another program has some of the app files open, so Setup could not put ' +
       'every file of the version you had back now';
     if LauncherLeftNew(App) then
-      Text := Text + ', and a new file that starts PoolWatch stays after the next restart too, as Windows would not ' +
-        'take it to delete then: so that nothing starts PoolWatch from old and new files mixed, every file of the ' +
-        'version you had stays under the name Setup set it aside under (Setup''s log names each), and PoolWatch may ' +
+      Text := Text + ', and a new launcher file stays after the next restart too, as Windows would not ' +
+        'take it to delete then: to stop the app from starting with files from both versions, every file of the ' +
+        'version you had stays under the name Setup set it aside under (Setup''s log names each), and the app may ' +
         'not start after that restart until the setup has run again'
     else
     begin
@@ -2264,7 +2352,7 @@ begin
       if Refused > 0 then
         Text := Text + ', but for what it would not take for that restart: any old file it would not take to put ' +
           'back stays under the name Setup set it aside under, and any new file it would not take to delete stays ' +
-          'after the restart (Setup''s log names each), so PoolWatch may not start after that restart until the ' +
+          'after the restart (Setup''s log names each), so the app may not start after that restart until the ' +
           'setup has run again';
       if LeftNew <> '' then
         Text := Text + '. As a new file stays after the restart under its own name, the files that start the version ' +
@@ -2272,19 +2360,19 @@ begin
     end;
     Text := Text + '. Until that restart ' + UntilRestart(App) + '.';
     if not Held then
-      Text := Text + ' Do not uninstall PoolWatch before that restart: the uninstaller of the version you had could not ' +
+      Text := Text + ' Wait for the restart before uninstalling the app: the uninstaller of the version you had could not ' +
         'be kept from running until then (Setup''s log says why), and it would not wait for the restart. It would ' +
-        'remove PoolWatch''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' +
+        'remove the app''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' +
         'puts back at the restart would then have no entry.'
     else if UninstallerProgramHeld then
-      Text := Text + ' Until that restart PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' +
-        'Windows offers to remove PoolWatch from its list of apps before then, answer No.'
+      Text := Text + ' Until that restart the uninstaller is not there to start, so it removes nothing: if ' +
+        'Windows offers to remove the app from its list of apps before then, answer No.'
     else if OldUninstaller or (Refused = 0) then
-      Text := Text + ' Until that restart PoolWatch''s uninstaller removes nothing.';
+      Text := Text + ' Until that restart the uninstaller removes nothing.';
     if Refused > 0 then
-      Text := Text + ' Run the setup again before you uninstall PoolWatch.'
+      Text := Text + ' Run Setup again before uninstalling the app.'
     else
-      Text := Text + ' Uninstall PoolWatch, if you want to, after the restart.';
+      Text := Text + ' You can uninstall the app after the restart.';
     Text := Text + ' Setup does not restart Windows: restart it when it suits you.';
     if HeldFiles(App, True) > 0 then
       Text := Text + ' The files in use now, each with what has it open (Setup''s log, ' + ExpandConstant('{log}') +
@@ -2421,7 +2509,7 @@ begin
   if (WaitPage = nil) or WizardSilent then
     Exit;
   try
-    WaitPage.SetText('Waiting for PoolWatch to close...', '');
+    WaitPage.SetText('Waiting for AI Dev Companion to close...', '');
     WaitPage.SetProgress(0, RunningWait);
     WaitPage.Show;
   except
@@ -2471,7 +2559,7 @@ begin
   if Held then
   begin
     FinishFiles := HeldAll;
-    FinishAtNextRestart('Some of PoolWatch''s files are in use, so they cannot be replaced now. Each is listed below with what has it open.');
+    FinishAtNextRestart('Some app files are in use and can only be replaced after a restart. Each is listed below with what has it open.');
   end
   else if not FinishAtRestart then
   begin
@@ -2518,7 +2606,7 @@ begin
   App := ExpandConstant('{app}');
   if CompareText(App, ExpandConstant('{autopf}\PoolWatch')) <> 0 then
   begin
-    Result := 'PoolWatch installs only to ' + ExpandConstant('{autopf}\PoolWatch') + '. Run the setup without /DIR.';
+    Result := 'AI Dev Companion installs only to ' + ExpandConstant('{autopf}\PoolWatch') + '. Run the setup without /DIR.';
     Exit;
   end;
   if FileExists(LauncherFile(App)) or HasLauncher(App) then
@@ -2900,9 +2988,9 @@ end;
 function FinishHeading: String;
 begin
   if NotScheduled > 0 then
-    Result := 'PoolWatch is not fully updated'
+    Result := 'Setup could not finish'
   else
-    Result := 'PoolWatch updates when Windows restarts';
+    Result := 'AI Dev Companion will be ready after Windows restarts';
 end;
 
 function FinishText: String;
@@ -2929,23 +3017,23 @@ begin
         Result := Result + Format(' Setup set %d files of the version you had aside now (listed below), as it could ' +
           'keep no copy of them, so that the restart does not replace them.', [TakenOut]);
       if LauncherKept > 0 then
-        Result := Result + ' Another program also keeps one of the files that start PoolWatch from being set aside, ' +
+        Result := Result + ' Another program also keeps one of the launcher files from being set aside, ' +
           'and Windows would not take it to set aside at that restart either (listed below), so after that restart ' +
-          'PoolWatch may start from old and new files mixed until the setup has run again.'
+          'the app may start with files from both versions until the setup has run again.'
       else
-        Result := Result + ' So that PoolWatch never starts from old and new files mixed, Setup set aside the files ' +
-          'that start it, now or, where another program has one open, at that restart: after that restart PoolWatch ' +
+        Result := Result + ' To keep the app from starting with files from both versions, Setup set aside the files ' +
+          'that start it, now or, where another program has one open, at that restart: after that restart the app ' +
           'does not start until the setup has run again.';
     end;
     if Refused > 0 then
       Result := Result + ' Windows would not take every old file Setup could not put back now to put back at that ' +
-        'restart either, so PoolWatch may not start after it until the setup has run again.';
+        'restart either, so the app may not start after it until the setup has run again.';
     Result := Result + ' Until the setup has run again, Apps > Installed apps shows this version''s number. Restart Windows, ' +
       'then run the setup again: it then puts the whole version in place. Its log says what happened.' + #13#10#13#10 +
       FinishReason;
   end
   else
-    Result := 'Windows puts this version of PoolWatch in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
+    Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
       'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;
 end;
 
@@ -3092,12 +3180,13 @@ begin
   RemoveDir(App + '\' + UninstallFolder);
 end;
 
-{ At ssInstall: that the setup got there is noted first (InstallBegun, for DeinitializeSetup), then whether the install
-  folder has a launcher of its program's version (OldUninstaller), and the Start menu entry and the Apps and Features
-  entry are copied (SaveLinkBefore, SaveEntryBefore); when the setup replaces the files now, every old file is set
-  aside (SetAllAside); then, once it is known where this run writes its uninstaller, the one it replaces in the install
-  folder is copied (SaveUninstallerBefore). At ssPostInstall, once the files are in place: a setup that finishes at the
-  next restart first gives Windows its files to move then (SwapAtRestart), and the earlier layout's files to delete
+{ At ssInstall, Setup records that installation began (InstallBegun, for DeinitializeSetup) and checks whether the
+  install folder has a launcher of its program's version (OldUninstaller). Setup saves the Start menu entry, Apps and
+  Features entry and notification values (SaveLinkBefore, SaveEntryBefore, SaveNoticeBefore). If Setup replaces the
+  files immediately, it sets each old file aside (SetAllAside). Once Setup chooses where to write the uninstaller,
+  it copies the one it replaces in the install folder (SaveUninstallerBefore).
+  At ssPostInstall, once the files are in place, a setup that finishes at the next restart first gives Windows its
+  files to move then (SwapAtRestart), and the earlier layout's files to delete
   after that (RemoveOldLayout, which also deletes one set aside to go back then), unless Windows could not be given
   them all (the restart then puts in place only a file another program keeps from being taken back whose move could not
   be undone, and no file that starts PoolWatch is left at the launcher's names after that restart unless Windows would
@@ -3116,6 +3205,7 @@ begin
     OldUninstaller := LauncherPath(App) = '';
     SaveLinkBefore;
     SaveEntryBefore;
+    SaveNoticeBefore;
     SetAllAside(App);
     SaveUninstallerBefore(App);
   end
@@ -3164,12 +3254,12 @@ end;
   goes through ScaleX or ScaleY, and each text is measured (AdjustHeight) before what comes below it is placed, so the
   pages fit at every display scale. }
 const
-  { Colours as TColor ($BBGGRR): grey #59636E for the quieter lines; green #1A7F37 on #EEF7F0 for the panel, with its
+  { Colours as TColor ($BBGGRR): grey #59636E for the quieter lines; violet #5933AD on #F3F3FF for the panel, with its
     sentence in ink #1F2328 (a fixed colour on the panel's fixed background, so it stays readable in a high-contrast
     theme, where the page's own text colour can be white). }
   MutedColor = $6E6359;
-  SafeColor = $377F1A;
-  SafeBackColor = $F0F7EE;
+  SafeColor = $AD3359;
+  SafeBackColor = $FFF3F3;
   InkColor = $28231F;
   { The Ready page's icons, in pixels at 100% display scale. installer\ready holds each at the size Setup draws it at
     100, 125, 150, 175 and 200% display scale (StoredIconSize), named ready-<name>-<pixels>.png. }
@@ -3182,6 +3272,8 @@ const
   FontHeightAt100 = 15;
 
 var
+  { Capture the registration before Setup writes it. This affects page copy only, never recovery or file handling. }
+  ExistingInstall: Boolean;
   StepIcons: array[0..2] of TBitmapImage;
   StepTitles: array[0..2] of TNewStaticText;
   StepTexts: array[0..2] of TNewStaticText;
@@ -3276,10 +3368,21 @@ var
 begin
   Mission := WizardForm.WelcomeLabel2;
   Mission.Font.Size := Mission.Font.Size + 1;
-  Mission.Caption := SetupMessage(msgWelcomeLabel2);
+  if ExistingInstall then
+  begin
+    WizardForm.WelcomeLabel1.Caption := CustomMessage('UpgradeHeading');
+    Mission.Caption := CustomMessage('UpgradeMission');
+  end
+  else
+    Mission.Caption := SetupMessage(msgWelcomeLabel2);
   Mission.AdjustHeight;
   SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
     CustomMessage('WelcomeSetup'), False, clNone);
+  if ExistingInstall then
+  begin
+    SetupText.Caption := CustomMessage('UpgradeSetup');
+    SetupText.AdjustHeight;
+  end;
   ClickNextText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(12), Mission.Width,
     SetupMessage(msgClickNext), False, MutedColor);
   Log(Format('Welcome page, %d x %d: the text ends at %d.', [
@@ -3302,7 +3405,7 @@ begin
 end;
 
 { The Ready page's parts, made once: the three steps across the page (an arrow and some room between each two), and the
-  green panel below them, a bar down its left side, its shield, its name in green and its sentence. }
+  violet panel below them, a bar down its left side, its shield, its name in violet and its sentence. }
 procedure CreateReadyPage;
 var
   PageWidth, StepWidth, TextLeft: Integer;
@@ -3311,7 +3414,13 @@ begin
   StepWidth := (PageWidth - 2 * ScaleX(28)) div 3;
   NewStep(0, StepWidth, 'install', CustomMessage('ReadyInstallTitle'), '');
   NewStep(1, StepWidth, 'tray', CustomMessage('ReadyTrayTitle'), CustomMessage('ReadyTrayText'));
-  NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
+  if ExistingInstall then
+  begin
+    StepTitles[0].Caption := 'Update';
+    NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));
+  end
+  else
+    NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
 
   SafePanel := TPanel.Create(WizardForm);
   SafePanel.Parent := WizardForm.ReadyPage;
@@ -3348,6 +3457,11 @@ procedure LayOutReadyPage;
 var
   I, Bottom: Integer;
 begin
+  if ExistingInstall then
+  begin
+    WizardForm.PageNameLabel.Caption := CustomMessage('UpgradeReadyHeading');
+    WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpgradeReadySummary');
+  end;
   WizardForm.ReadyMemo.Visible := False;
   StepTexts[0].Caption := FmtMessage(CustomMessage('ReadyInstallText'), [WizardDirValue]);
   Bottom := 0;
@@ -3397,6 +3511,11 @@ begin
     WizardForm.FinishedHeadingLabel.Caption := FinishHeading;
     WizardForm.FinishedLabel.Caption := FinishText + #13#10;
   end
+  else if ExistingInstall then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpgradeFinished');
+    WizardForm.FinishedLabel.Caption := CustomMessage('UpgradeSummary') + #13#10;
+  end
   else
     WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;
   WizardForm.FinishedLabel.AdjustHeight;
@@ -3423,10 +3542,11 @@ end;
 
 procedure InitializeWizard;
 begin
+  ExistingInstall := RegKeyExists(HKLM, UninstallEntryKey);
   LayOutWelcomePage;
   CreateReadyPage;
   { Shown only while the setup waits for PoolWatch to close (ShowWaitPage, in PrepareToInstall). }
-  WaitPage := CreateOutputProgressPage('Closing PoolWatch', 'Setup waits until no part of PoolWatch runs, so that its files can be replaced.');
+  WaitPage := CreateOutputProgressPage('Closing the app', 'Setup waits for the app to close before replacing its files.');
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -3500,55 +3620,55 @@ end;
 function NotRemovedText(Code: Integer): String;
 begin
   if Code = ExitStillRunning then
-    Result := 'PoolWatch is still running, so it put nothing back and the uninstaller has removed nothing. Close it ' +
+    Result := 'AI Dev Companion is still running, so it put nothing back and the uninstaller has removed nothing. Close it ' +
       'from its tray icon (right-click it, choose Exit), or wait a minute, then click Retry.'
   else if Code = -1 then
-    Result := 'PoolWatch could not be started for its cleanup, so it put nothing back and the uninstaller has removed ' +
-      'nothing. Click Retry to try again. If this keeps happening, run PoolWatch''s setup again to repair it, then ' +
+    Result := 'AI Dev Companion could not be started for its cleanup, so it put nothing back and the uninstaller has removed ' +
+      'nothing. Click Retry to try again. If this keeps happening, run AI Dev Companion''s setup again to repair it, then ' +
       'uninstall it.'
   else if Code = NotInPlace then
   begin
     if RestartWorkPending(ExpandConstant('{app}')) then
-      Result := 'An update of PoolWatch, a setup of it that did not finish, or an earlier uninstall finishes when Windows ' +
-        'next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed ' +
-        'nothing. Restart Windows, then uninstall PoolWatch.'
+      Result := 'An update of AI Dev Companion, a setup of it that did not finish, or an earlier uninstall finishes when Windows ' +
+        'next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed ' +
+        'nothing. Restart Windows, then uninstall AI Dev Companion.'
     else
-      Result := 'PoolWatch''s program, ' + ProgramPath(ExpandConstant('{app}')) + ', is not there, or the launcher beside it ' +
-        'is of another version, so PoolWatch put nothing back and the uninstaller has removed nothing. Run PoolWatch''s ' +
+      Result := 'AI Dev Companion''s program, ' + ProgramPath(ExpandConstant('{app}')) + ', is not there, or the launcher beside it ' +
+        'is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing. Run AI Dev Companion''s ' +
         'setup again to repair it, then uninstall it.';
   end
   else if Code = ExitNotStarted then
-    Result := 'PoolWatch''s launcher could not start PoolWatch for its cleanup (error 10), so it put nothing back and ' +
-      'the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, run PoolWatch''s setup ' +
+    Result := 'AI Dev Companion''s launcher could not start AI Dev Companion for its cleanup (error 10), so it put nothing back and ' +
+      'the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, run AI Dev Companion''s setup ' +
       'again to repair it, then uninstall it.'
   else if Code = ExitRefused then
-    Result := 'PoolWatch refused to start its cleanup (error 11: it was started without administrator rights, or with ' +
+    Result := 'AI Dev Companion refused to start its cleanup (error 11: it was started without administrator rights, or with ' +
       '.NET''s start-up variables set), so it put nothing back and the uninstaller has removed nothing. Click Retry to ' +
-      'try again. If this keeps happening, run PoolWatch''s setup again to repair it, then uninstall it.'
+      'try again. If this keeps happening, run AI Dev Companion''s setup again to repair it, then uninstall it.'
   else if Code = ExitBadCommandLine then
-    Result := 'PoolWatch did not take the command line of its cleanup (error 2), so it put nothing back and the ' +
-      'uninstaller has removed nothing. Click Cancel, run PoolWatch''s setup again to repair it, then uninstall it.'
+    Result := 'AI Dev Companion did not take the command line of its cleanup (error 2), so it put nothing back and the ' +
+      'uninstaller has removed nothing. Click Cancel, run AI Dev Companion''s setup again to repair it, then uninstall it.'
   else if Code = ExitNotInAdminFolder then
-    Result := 'PoolWatch did not run its cleanup, because someone who is not an administrator could change its program, ' +
+    Result := 'AI Dev Companion did not run its cleanup, because someone who is not an administrator could change its program, ' +
       'its launcher or a folder they are in (error 5), so it put nothing back and the uninstaller has removed nothing. ' +
       'Click Cancel, make sure only administrators can change ' + ExpandConstant('{app}') + ' and the files in it, then ' +
-      'uninstall PoolWatch again.'
+      'uninstall AI Dev Companion again.'
   else if Code = ExitDataNotSafe then
-    Result := 'PoolWatch could not make its data folder (' + ExpandConstant('{commonappdata}\PoolWatch') + ') safe to ' +
+    Result := 'AI Dev Companion could not make its data folder (' + ExpandConstant('{commonappdata}\PoolWatch') + ') safe to ' +
       'use, so it put nothing back and the uninstaller has removed nothing. Close any program that may have that folder ' +
-      'open, then click Retry. If this keeps happening, restart Windows, then uninstall PoolWatch again.'
+      'open, then click Retry. If this keeps happening, restart Windows, then uninstall AI Dev Companion again.'
   else if Code = ExitNamesNotSafe then
-    Result := 'PoolWatch could not open its private names, so it could not ask a running PoolWatch to exit: it put ' +
+    Result := 'AI Dev Companion could not open its private names, so it could not ask a running AI Dev Companion to exit: it put ' +
       'nothing back and the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, restart ' +
-      'Windows, then uninstall PoolWatch again.'
+      'Windows, then uninstall AI Dev Companion again.'
   else if Code = ExitFailed then
-    Result := 'An error stopped PoolWatch''s cleanup (error 1). It may have put back some of its changes, and the ' +
+    Result := 'An error stopped AI Dev Companion''s cleanup (error 1). It may have put back some of its changes, and the ' +
       'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' +
-      'PoolWatch''s setup again to repair it, then uninstall it.'
+      'AI Dev Companion''s setup again to repair it, then uninstall it.'
   else
-    Result := Format('PoolWatch''s cleanup failed (error %d). It may have put back some of its changes, and the ' +
+    Result := Format('AI Dev Companion''s cleanup failed (error %d). It may have put back some of its changes, and the ' +
       'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' +
-      'PoolWatch''s setup again to repair it, then uninstall it.', [Code]);
+      'AI Dev Companion''s setup again to repair it, then uninstall it.', [Code]);
 end;
 
 { What the uninstaller does with what PoolWatch changed. /KEEPCHANGES keeps it; a silent uninstall (/SILENT,
@@ -3698,22 +3818,22 @@ begin
     Exit;
   if ListRead then
   begin
-    Text := 'These are the changes PoolWatch made on this PC that are still in effect. Uninstalling puts each one back ' +
-      'as it was before PoolWatch changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount);
+    Text := 'These are the changes AI Dev Companion made on this PC that are still in effect. Uninstalling puts each one back ' +
+      'as it was before AI Dev Companion changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount);
     if CaveatList <> '' then
       Text := Text + #13#10 + CaveatList;
     if LeftCount > 0 then
       Text := Text + #13#10#13#10 + 'Uninstalling cannot put these back:' + #13#10 + LeftList + MoreLine(LeftCount);
   end
   else
-    Text := 'PoolWatch could not list its changes just now. Uninstalling puts back each change it recorded, or says ' +
+    Text := 'AI Dev Companion could not list its changes just now. Uninstalling puts back each change it recorded, or says ' +
       'why it could not.' + #13#10#13#10 + CaveatIfGuardWasOn;
   SetArrayLength(Labels, 2);
-  Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before PoolWatch.';
-  Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. PoolWatch still removes its own sign-in task and desktop ' +
+  Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before AI Dev Companion.';
+  Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. AI Dev Companion still removes its own sign-in task and desktop ' +
     'shortcut, which would start files that are about to be removed.';
   try
-    Result := TaskDialogMsgBox('Put back what PoolWatch changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO;
+    Result := TaskDialogMsgBox('Put back what AI Dev Companion changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO;
   except
     Log('The question could not be shown (' + GetExceptionMessage + '): every change is to be put back, the default.');
     Result := True;
@@ -3772,16 +3892,16 @@ begin
   Lines := SummaryLines(DataDir, PutBackPrefix, MaxSummaryShown, Count);
   Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount);
   if (Count < 0) or (PartCount < 0) then
-    Result := 'PoolWatch put back every change it recorded. Its summary could not be read, so this does not say whether one ' +
+    Result := 'AI Dev Companion put back every change it recorded. Its summary could not be read, so this does not say whether one ' +
       'was put back only in part (a service not started again, say).'
   else if Count + PartCount = 0 then
-    Result := 'PoolWatch had no changes on this PC to put back.'
+    Result := 'AI Dev Companion had no changes on this PC to put back.'
   else if Count = 0 then
     Result := PartlyPutBackHeading + #13#10 + Part
   else if PartCount = 0 then
-    Result := 'PoolWatch put back each of these changes:' + #13#10 + Lines
+    Result := 'AI Dev Companion put back each of these changes:' + #13#10 + Lines
   else
-    Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'PoolWatch put back each of these changes:' + #13#10 + Lines;
+    Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'AI Dev Companion put back each of these changes:' + #13#10 + Lines;
   if (Count + PartCount <> 0) and (CaveatList <> '') then
     Result := Result + #13#10 + CaveatList
   else if (Count + PartCount <> 0) and not ListRead then
@@ -3800,7 +3920,7 @@ begin
     Result := 'Some changes could not be put back:' + #13#10 + Lines + #13#10#13#10
   else
     Result := 'Some changes could not be put back. ';
-  Result := Result + 'They stay listed in ' + DataDir + ', so PoolWatch can still put them back if you install it again. ' +
+  Result := Result + 'They stay listed in ' + DataDir + ', so AI Dev Companion can still put them back if you install it again. ' +
     'uninstall-summary.txt there says what was put back and what was not, and why.';
   Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount);
   if PartCount > 0 then
@@ -3888,7 +4008,7 @@ begin
             'with what was not done.', [PartCount - MaxShown])
         else if PartCount = MaxShown + 1 then
           Text := Text + #13#10#13#10 + 'The other change put back only in part is named next, with what was not done.';
-      MsgBox(Text + #13#10#13#10 + 'PoolWatch''s reports, logs and settings (' + DataDir + ') are to be deleted too.',
+      MsgBox(Text + #13#10#13#10 + 'AI Dev Companion''s reports, logs and settings (' + DataDir + ') are to be deleted too.',
         mbInformation, MB_OK);
       ShowRestPutBackInPart(DataDir);
     end;
@@ -3906,7 +4026,7 @@ begin
         Text := Text + ', with what was not done';
       Text := Text + '. Answer No to keep it.';
     end;
-    Result := MsgBox(Text + #13#10#13#10 + 'Also delete PoolWatch''s reports, logs and settings (' + DataDir + ')?',
+    Result := MsgBox(Text + #13#10#13#10 + 'Also delete AI Dev Companion''s reports, logs and settings (' + DataDir + ')?',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end;
 end;
@@ -4084,8 +4204,8 @@ var
   FolderGoes: Boolean;
 begin
   FolderGoes := (RestartFailed + RestartStays = 0) and (RestartGiven > RestartCount);
-  Result := 'Some of PoolWatch''s files or folders could not be removed now: another program has them in use, or an ' +
-    'earlier update of PoolWatch finishes at the next restart.';
+  Result := 'Some app files or folders remain in use, or an ' +
+    'earlier update finishes at the next restart.';
   if (RestartCount > 0) and FolderGoes then
     Result := Result + ' Windows deletes them, and the folder ' + App + ', when it next restarts:' + RestartList +
       MoreLine(RestartCount)
@@ -4096,14 +4216,14 @@ begin
   if (RestartCount > MaxShown) and (ExpandConstant('{log}') <> '') then
     Result := Result + ' The uninstaller''s log, ' + ExpandConstant('{log}') + ', names each of them.';
   if RestartFailed > 0 then
-    Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of PoolWatch''s files or ' +
+    Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of AI Dev Companion''s files or ' +
       'folders to delete at the restart.', [RestartFailed]);
   if RestartStays > 0 then
-    Result := Result + #13#10#13#10 + Format('An earlier update of PoolWatch may have Windows move %d of its files ' +
+    Result := Result + #13#10#13#10 + Format('An earlier update of AI Dev Companion may have Windows move %d of its files ' +
       'into %s at the restart, where they would stay after it: the uninstaller could not make their place ready for ' +
       'Windows to delete after the move.', [RestartStays, App]);
   if RestartFailed + RestartStays > 0 then
-    Result := Result + ' After the restart, delete what is left of ' + App + ', and PoolWatch''s Start menu entry if ' +
+    Result := Result + ' After the restart, delete what is left of ' + App + ', and the PoolWatch shortcut in Start if ' +
       'it is still there.';
   Result := Result + #13#10#13#10 + 'The uninstaller does not restart Windows: restart it when it suits you.';
 end;
@@ -4192,7 +4312,7 @@ begin
   Accounts := '';
   if not IsLink(Dir) then
     FindDataLeft(Dir, '', List, Count);
-  Text := 'PoolWatch''s reports, logs and settings could not all be deleted: what is left of ' + Dir + ' is still in ' +
+  Text := 'AI Dev Companion''s reports, logs and settings could not all be deleted: what is left of ' + Dir + ' is still in ' +
     'use, or could not be deleted for another reason.';
   if Count > 0 then
     Text := Text + ' These files are left:' + List + MoreLine(Count);
@@ -4278,17 +4398,17 @@ begin
           if Code = ExitNotAllPutBack then
             MsgBox(NotAllPutBack(DataDir), mbInformation, MB_OK)
           else if (Code = ExitOtherDataFolder) and KeepChanges then
-            MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
-              'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so PoolWatch can still ' +
+            MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
+              'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so AI Dev Companion can still ' +
               'put them back if you install it again. Neither folder is deleted: check them, then delete them yourself.',
               mbInformation, MB_OK)
           else if Code = ExitOtherDataFolder then
-            MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
-              'starts with PoolWatch.safe-). PoolWatch put back what it could from there; uninstall-summary.txt in that folder ' +
+            MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
+              'starts with PoolWatch.safe-). AI Dev Companion put back what it could from there; uninstall-summary.txt in that folder ' +
               'says what was put back and what was not, and why. Neither folder is deleted: check them, then delete them ' +
               'yourself.', mbInformation, MB_OK)
           else if KeepChanges and (PutBackChoice = ChoiceAsk) then
-            MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so PoolWatch can still put them back ' +
+            MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so AI Dev Companion can still put them back ' +
               'if you install it again.', mbInformation, MB_OK);
         end;
       end;

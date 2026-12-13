@@ -61,7 +61,7 @@ public class TaskActionsTests
         // B hosts a Windows service: turning the service off is the reversible way, so nothing of the row is ended.
         var hosts = TaskActions.End(Running(Startup(), A, B), Deck, pid => pid == B.Pid ? ["ExampleSvc"] : []);
         Assert.Empty(hosts.Keys);
-        Assert.StartsWith("PoolWatch will not end Example Deck: it runs the Windows service ExampleSvc", hosts.Refusal);
+        Assert.StartsWith("Cannot end Example Deck: it runs the Windows service ExampleSvc", hosts.Refusal);
         // A core or security process, by the image PoolWatch knows for it.
         var core = TaskActions.End(Running(Startup(), A, B), k => k == B ? "svchost.exe" : "deck.exe", NoServices);
         Assert.Contains("svchost.exe is a core Windows or security process", core.Refusal);
@@ -173,7 +173,7 @@ public class TaskActionsTests
         Assert.Equal((true, false, (ImpactLevel?)null), (cost.Running, cost.Measured, cost.Level));
         var row = new TaskRow(Startup(), cost);
         Assert.Equal("measuring…", TaskRows.CostText(cost));
-        Assert.Equal("Running (1 process). PoolWatch is still measuring what it uses.", TaskRows.CostLine(row));
+        Assert.Equal("Running (1 process). The app is still measuring what it uses.", TaskRows.CostLine(row));
         Assert.True(TaskRows.CanEnd(row));                                                    // its process is known all the same
         // Ranked above what does not run and below what is idle.
         var idle = new TaskRow(Startup() with { Key = "idle", Name = "Idle" }, TasksTab.CostOf(Startup(), live, _ => (0, 0)));
@@ -189,7 +189,7 @@ public class TaskActionsTests
         Assert.Equal(("Nothing here is running now.", "Tick Show not running to see them all."), TaskRows.Empty(TaskFilter.Default, 0, true, null));
         Assert.Equal(("Nothing here matches \"deck\".", "Tick Show not running to look through them all."), TaskRows.Empty(new TaskFilter(Search: " deck "), 0, true, null));
         Assert.Equal(("Nothing to list here.", ""), TaskRows.Empty(new TaskFilter(ShowNotRunning: true), 0, true, null));
-        Assert.Equal(("PoolWatch could not read the startup apps and scheduled tasks.", "Access is denied. Refresh tries again."),
+        Assert.Equal(("Could not read the startup apps and scheduled tasks.", "Access is denied. Refresh tries again."),
             TaskRows.Empty(TaskFilter.Default, 0, false, "Access is denied."));
         // A read again failed while the rows from before are still listed: a search that matches nothing says so, and the
         // failure after it.

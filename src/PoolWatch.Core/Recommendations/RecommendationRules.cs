@@ -29,13 +29,13 @@ public static class RecommendationRules
         if (i.Facts is not { } f) return [];
         var rows = new List<Recommendation>
         {
-            f.SignIn == SignInState.Starts ? Done(SignIn(f.SignIn), "PoolWatch starts when you sign in.")
+            f.SignIn == SignInState.Starts ? Done(SignIn(f.SignIn), "The app starts when you sign in.")
                 : SignInStates.KeptOff(f.SignIn) ? Info(SignIn(f.SignIn), KeptOffText(f.SignIn)!)
                 : f.InstalledInProgramFiles ? SignIn(f.SignIn)
-                : Info(SignIn(f.SignIn), "This needs PoolWatch installed with its installer; it runs from another folder now."),
+                : Info(SignIn(f.SignIn), "Start at sign-in needs the app in Program Files. The installer can put it there."),
             // The two must never both run: with a RAMMap task of your own, replacing it IS the hourly clear.
             f.OwnClearTasks.Count > 0 ? ReplaceTask(i.AutoClearUrgent)
-                : i.AutoClearOn ? Done(Hourly(i.AutoClearUrgent), "PoolWatch clears the cache automatically.")
+                : i.AutoClearOn ? Done(Hourly(i.AutoClearUrgent), "The app clears the cache automatically.")
                 : Hourly(i.AutoClearUrgent),
             TokenGuardRow(i, f),
         };
@@ -82,8 +82,8 @@ public static class RecommendationRules
         bool leaksHere = i.LeakTestNow == LeakVerdict.Leak || (i.SavedVerdict == GuardResult.Leak && f is not null && i.SavedVerdictBuild == f.Build);
         if (!i.TokenGuardOn && (i.TokenSpawnLast24h || leaksHere || i.TokenLeakSeen))
             yield return TokenGuardOffer(leaksHere
-                ? "PoolWatch's check found that this Windows build leaks a little of the kernel pool each time a program starts another. " + TradeOff
-                : "Security tokens pile up in the kernel pool each time a program starts another: PoolWatch saw it " +
+                ? "The check found that this Windows build leaks a little of the kernel pool each time a program starts another. " + TradeOff
+                : "Security tokens pile up in the kernel pool each time a program starts another: the app saw it " +
                   (i.TokenSpawnLast24h ? "in the last day. " : "in the last hour. ") + TradeOff);
         if (f is not null)
         {
@@ -92,18 +92,18 @@ public static class RecommendationRules
             if (!i.TokenGuardOn && i.LeakTestNow is null && f.TokenLeak == TokenLeakStatus.NeedsTest && i.SavedVerdictBuild != f.Build)
                 yield return new Recommendation(RecommendationId.CheckTokenLeak, "Check this Windows build for the token leak",
                     (i.SavedVerdictBuild is null ? "Some Windows 11 builds leak a little of the kernel pool each time a program starts another. "
-                                                 : "Windows was updated since PoolWatch last checked for the token leak. ") +
+                                                 : "Windows was updated since the last check for the token leak. ") +
                     "The check usually takes about 20 seconds and changes nothing.", "Check", RecommendationAction.CheckTokenLeak, CheckLeakPriority);
             if (f.SignIn != SignInState.Starts && !SignInStates.KeptOff(f.SignIn) && f.InstalledInProgramFiles) yield return SignIn(f.SignIn);
         }
         if (i.ReportableIncident is { } inc)
-            yield return new Recommendation(RecommendationId.ReportIncident, "Report what PoolWatch found",
+            yield return new Recommendation(RecommendationId.ReportIncident, "Report what the app found",
                 Clip(inc.Headline, 130) + " A report can help get it fixed, and you read every word before anything is sent.",
                 "Report", RecommendationAction.ReportIssue, ReportPriority) { Subject = inc.Id };
         if (i.AppDataLinksToFix > 0)
             yield return new Recommendation(RecommendationId.FixAppDataLinks, "Stop the leak through links under AppData",
-                (i.AppDataLinksToFix == 1 ? "PoolWatch found a link" : $"PoolWatch found {i.AppDataLinksToFix} links") + " under AppData that the Claude " +
-                "or Codex app's tools go through. Each use keeps a little of the kernel pool until a restart. PoolWatch shows each one and how to fix it.",
+                (i.AppDataLinksToFix == 1 ? "Found a link" : $"Found {i.AppDataLinksToFix} links") + " under AppData that the Claude " +
+                "or Codex app's tools go through. Each use keeps a little of the kernel pool until a restart. Open the list to see each link and what fixes it.",
                 "Review", RecommendationAction.Apply, LinksPriority);
         if (i.CostlyOptionalServices.Count > 0 || i.SaturationOfferedTurnOffLast24h)
             yield return new Recommendation(RecommendationId.ReviewServices, "Review the background services",
@@ -123,7 +123,7 @@ public static class RecommendationRules
                 "Show me how", RecommendationAction.ShowInstructions, DefenderPriority) { Instructions = DefenderAdvice.Text(roots) };
         if (f is { ChatGptInstalled: true } && i.ChatGptLauncherInstalled && !i.ChatGptShortcutMade && i.ChatGptNamedInGrowth)
             yield return new Recommendation(RecommendationId.ChatGptShortcut, "Start Codex without its shader cache",
-                "PoolWatch linked the Codex app to growth of the kernel pool. Some users found the Codex app uses less of the kernel pool when it " +
+                "The app linked the Codex app to growth of the kernel pool. Some users found the Codex app uses less of the kernel pool when it " +
                 "starts without its GPU shader disk cache (found by Faarfarin on GitHub). The shortcut starts it that way.",
                 "Create shortcut", RecommendationAction.Apply, ShortcutPriority);
     }
@@ -151,31 +151,31 @@ public static class RecommendationRules
     /// </summary>
     public static string? KeptOffText(SignInState state) => state switch
     {
-        SignInState.TaskOff => "Your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " + SignInStates.TickInSettings + ".",
-        SignInState.TriggerOff => "The sign-in trigger of your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " +
+        SignInState.TaskOff => "Your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. To turn it on, " + SignInStates.TickInSettings + ".",
+        SignInState.TriggerOff => "The sign-in trigger of your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. To turn it on, " +
                                   SignInStates.TickInSettings + ".",
-        SignInState.NoTrigger => "Your PoolWatch logon task has no sign-in trigger, so PoolWatch does not start when you sign in. To have it start then, " +
+        SignInState.NoTrigger => "Your AI Dev Companion logon task has no sign-in trigger, so AI Dev Companion does not start when you sign in. To have it start then, " +
                                  SignInStates.TickInSettings + ".",
         _ => null,
     };
 
     /// <summary>
-    /// Why a logon task that is there does not start PoolWatch when you sign in, or may not, for a state where setting it up
+    /// Why a logon task that is there does not start AI Dev Companion when you sign in, or may not, for a state where setting it up
     /// again replaces it (the setup guide's switch, the suggestion's Turn on); null for no task, and for the other states.
     /// </summary>
     public static string? ReplacedWhy(SignInState state) => state switch
     {
-        SignInState.NotHighest => "Your PoolWatch logon task runs without highest privileges, so it cannot start PoolWatch.",
-        SignInState.NotKnown => "PoolWatch could not read all of its logon task's settings.",
-        SignInState.NotSafe => "PoolWatch asks about its logon task at each start; its question says why.",
+        SignInState.NotHighest => "Your AI Dev Companion logon task runs without highest privileges, so it cannot start AI Dev Companion.",
+        SignInState.NotKnown => "The app could not read all of its logon task's settings.",
+        SignInState.NotSafe => "The app asks about its logon task at each start; its question says why.",
         _ => null,
     };
 
     /// <summary>What setting the logon task up again does to one that is there (<see cref="ReplacedWhy"/>), after the guide's switch or the suggestion's button.</summary>
-    public static string Replaces(string by) => $"{by} replaces it with one that starts PoolWatch when you sign in.";
+    public static string Replaces(string by) => $"{by} replaces it with one that starts the app when you sign in.";
 
     /// <summary>The offer to start at sign-in; for a task that is there, it says why it does not start PoolWatch and that Turn on replaces it.</summary>
-    private static Recommendation SignIn(SignInState state) => new(RecommendationId.StartAtSignIn, "Start PoolWatch when you sign in",
+    private static Recommendation SignIn(SignInState state) => new(RecommendationId.StartAtSignIn, "Start AI Dev Companion when you sign in",
         ReplacedWhy(state) is { } why ? why + " " + Replaces("Turn on") : "So it watches from the moment you sign in, without asking for permission each time.",
         "Turn on", RecommendationAction.Apply, SignInPriority);
 
@@ -189,8 +189,8 @@ public static class RecommendationRules
         "frees it; your files are not touched.", "Turn on", RecommendationAction.Apply, HourlyPriority) { TurnsOnUrgentClear = urgent };
 
     /// <summary>Replacing your RAMMap clear task with the hourly clear: as <see cref="Hourly"/>, it turns the urgent clear on too while that setting is on.</summary>
-    private static Recommendation ReplaceTask(bool urgent) => new(RecommendationId.ReplaceClearTask, "Let PoolWatch replace your RAMMap clear task",
-        "A task of your own clears the cache with RAMMap. PoolWatch can do it every hour instead and show what each clear freed. " +
+    private static Recommendation ReplaceTask(bool urgent) => new(RecommendationId.ReplaceClearTask, "Replace your RAMMap clear task",
+        "A task of your own clears the cache with RAMMap. The app can clear it every hour instead and show what each clear freed. " +
         "Your task is saved, so you can put it back.", "Replace", RecommendationAction.Apply, ReplaceTaskPriority) { TurnsOnUrgentClear = urgent };
 
     private static Recommendation TokenGuardOffer(string why) =>
@@ -210,17 +210,17 @@ public static class RecommendationRules
         return status switch
         {
             TokenLeakStatus.Leaks => TokenGuardOffer("This Windows build leaks a little of the kernel pool each time a program starts another. The guard turns on the " +
-                                                     "Windows setting that stops it, each time PoolWatch starts. " + TradeOff),
+                                                     "Windows setting that stops it, each time the app starts. " + TradeOff),
             TokenLeakStatus.NeedsTest => TokenGuardOffer("Checking whether this Windows build has the token leak (usually about 20 seconds)...") with
             {
                 Button = "", Action = RecommendationAction.CheckTokenLeak, State = RecommendationState.Checking,
             },
             TokenLeakStatus.NotAffected => Info(TokenGuardOffer(""), "This Windows build does not have the token leak."),
             // One clean check is not proof (the guard tests again at each logon), so the line says what was found, no more.
-            TokenLeakStatus.Clean => Info(TokenGuardOffer(""), "PoolWatch's check found no token leak on this Windows build."),
+            TokenLeakStatus.Clean => Info(TokenGuardOffer(""), "The check found no token leak on this Windows build."),
             TokenLeakStatus.WorkedAroundAlready => Info(TokenGuardOffer(""), "Something on this PC already works around the token leak."),
-            TokenLeakStatus.Unknown => Info(TokenGuardOffer(""), "PoolWatch could not check for the token leak."),
-            _ => Info(TokenGuardOffer(""), "The token-leak check gave no clear answer. PoolWatch suggests the guard if it sees the leak later."),
+            TokenLeakStatus.Unknown => Info(TokenGuardOffer(""), "Could not check for the token leak."),
+            _ => Info(TokenGuardOffer(""), "The token-leak check gave no clear answer. The app suggests the guard if it sees the leak later."),
         };
     }
 

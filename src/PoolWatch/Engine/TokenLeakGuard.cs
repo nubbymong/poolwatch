@@ -610,7 +610,7 @@ internal sealed class TokenLeakGuard
                     if (_getLive() == 0) return true; // on meanwhile: no prompt is needed (a read: no set under this lock)
                     Withdraw(prompt: false); // a not-protected notice still open: this prompt asks for the same click
                     _shownOn = ui;
-                    click = ui.AskForClick("Token-leak guard: Windows only accepts this from the program in front. Click OK to put PoolWatch in front and turn the workaround on.");
+                    click = ui.AskForClick("Token-leak guard: Windows only accepts this from the program in front. Click OK to put AI Dev Companion in front and turn the workaround on.");
                 }
                 if (!await click) return TrySetNow();
                 for (int i = 0; i < Attempts; i++)
@@ -625,7 +625,7 @@ internal sealed class TokenLeakGuard
     }
 
     /// <summary>
-    /// "Turn on" in a NOT-protected notice: the owner's click has put PoolWatch in front. Turned on, or the guard off,
+    /// "Turn on" in a NOT-protected notice: the owner's click has put AI Dev Companion in front. Turned on, or the guard off,
     /// it says so in the log and the findings only; still not on, a notice again (none while another click prompt of
     /// the guard's is under way, <see cref="Report"/>).
     /// </summary>
@@ -647,7 +647,7 @@ internal sealed class TokenLeakGuard
     internal const string StillNotByClick = "Token-leak guard: still NOT protected: click to turn on.";
     /// <summary>What a click on the tray icon says when Windows still refused (no notice: the tray still says it).</summary>
     internal const string StillNotFromTray =
-        "Token-leak guard: still NOT protected (Windows refused the change): click the PoolWatch icon by the clock to try again.";
+        "Token-leak guard: still NOT protected (Windows refused the change): click the AI Dev Companion icon by the clock to try again.";
 
     /// <param name="notice">Still not on: show the not-protected notice (Turn on in a notice), or not (the tray icon).</param>
     private async Task<bool> TurnOnByClick(IGuardUi? ui, bool notice)

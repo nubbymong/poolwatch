@@ -15,7 +15,7 @@ namespace PoolWatch.Engine;
 internal sealed record UpdateRelease(string Version, string PageUrl)
 {
     /// <summary>What the window and the tray say.</summary>
-    public string Text => $"PoolWatch {Version} is available";
+    public string Text => $"AI Dev Companion {Version} is available";
 }
 
 internal enum UpdateOutcome { UpToDate, Newer, Failed }

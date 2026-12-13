@@ -126,7 +126,7 @@ internal sealed class UrgentQuestionWindow : Form
         ShowInTaskbar = true;
         StartPosition = FormStartPosition.Manual;
         Font = NoticeWindow.NoticeFont;
-        Text = "PoolWatch: " + SetupText.UrgentTitle;
+        Text = "AI Dev Companion: " + SetupText.UrgentTitle;
         Size = new Size(LogicalToDeviceUnits(520), LogicalToDeviceUnits(170));
         _words = new TextBox
         {

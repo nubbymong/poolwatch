@@ -41,7 +41,7 @@ public class RecommendationRulesTests
         Assert.Equal([RecommendationId.StartAtSignIn, RecommendationId.HourlyCacheClear, RecommendationId.TokenLeakGuard, RecommendationId.ReviewServices],
             rows.Select(r => r.Id));
         Assert.Equal(RecommendationState.Offer, rows[0].State);
-        Assert.Equal("Start PoolWatch when you sign in", rows[0].Title);
+        Assert.Equal("Start AI Dev Companion when you sign in", rows[0].Title);
         Assert.Equal("Clear the cache every hour", rows[1].Title);
         Assert.Equal(RecommendationState.Info, rows[3].State);
         Assert.Equal("4 background services you may not need are running (for example Fax, Xbox Live Auth Manager). You can review them any time in Advanced view, Services.", rows[3].Why);
@@ -94,6 +94,7 @@ public class RecommendationRulesTests
         var notInstalled = Row(Quiet(Facts() with { SignIn = SignInState.NoTask, InstalledInProgramFiles = false }), RecommendationId.StartAtSignIn);
         Assert.Equal(RecommendationState.Info, notInstalled.State);
         Assert.Equal("", notInstalled.Button);
+        Assert.Contains("Program Files", notInstalled.Why);
         Assert.Contains("installer", notInstalled.Why);
     }
 
@@ -114,14 +115,14 @@ public class RecommendationRulesTests
         // When it is offered, it says when the guard acts: each time PoolWatch starts (Windows resets the setting at each
         // sign-in, but PoolWatch may start at other times, and may not start at a sign-in).
         var offered = Row(Quiet(Facts() with { TokenLeak = TokenLeakStatus.Leaks }), RecommendationId.TokenLeakGuard);
-        Assert.Contains("The guard turns on the Windows setting that stops it, each time PoolWatch starts.", offered.Why);
+        Assert.Contains("The guard turns on the Windows setting that stops it, each time the app starts.", offered.Why);
         Assert.DoesNotContain("sign-in", offered.Why);
         var checking = Row(Quiet(Facts() with { TokenLeak = TokenLeakStatus.NeedsTest }), RecommendationId.TokenLeakGuard);
         Assert.Equal(RecommendationAction.CheckTokenLeak, checking.Action);
         Assert.Equal("Checking whether this Windows build has the token leak (usually about 20 seconds)...", checking.Why);
         Assert.Equal("Something on this PC already works around the token leak.",
             Row(Quiet(Facts() with { TokenLeak = TokenLeakStatus.WorkedAroundAlready }), RecommendationId.TokenLeakGuard).Why);
-        Assert.Equal("PoolWatch's check found no token leak on this Windows build.", // what one clean check shows, no more
+        Assert.Equal("The check found no token leak on this Windows build.", // what one clean check shows, no more
             Row(Quiet(Facts() with { TokenLeak = TokenLeakStatus.Clean }), RecommendationId.TokenLeakGuard).Why);
 
         // This session's check is newer than the scan; the guard on is done whatever the build.
@@ -195,12 +196,12 @@ public class RecommendationRulesTests
     /// you, in Settings.
     /// </summary>
     [Theory]
-    [InlineData(SignInState.TaskOff, "Your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " +
-                                     "tick Start PoolWatch when I sign in, in Settings.")]
-    [InlineData(SignInState.TriggerOff, "The sign-in trigger of your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. " +
-                                        "To turn it on, tick Start PoolWatch when I sign in, in Settings.")]
-    [InlineData(SignInState.NoTrigger, "Your PoolWatch logon task has no sign-in trigger, so PoolWatch does not start when you sign in. To have it " +
-                                       "start then, tick Start PoolWatch when I sign in, in Settings.")]
+    [InlineData(SignInState.TaskOff, "Your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. To turn it on, " +
+                                     "tick Start AI Dev Companion when I sign in, in Settings.")]
+    [InlineData(SignInState.TriggerOff, "The sign-in trigger of your AI Dev Companion logon task is turned off, so AI Dev Companion does not start when you sign in. " +
+                                        "To turn it on, tick Start AI Dev Companion when I sign in, in Settings.")]
+    [InlineData(SignInState.NoTrigger, "Your AI Dev Companion logon task has no sign-in trigger, so AI Dev Companion does not start when you sign in. To have it " +
+                                       "start then, tick Start AI Dev Companion when I sign in, in Settings.")]
     public void ALogonTaskKeptOffIsSaidAsSuchAndNotOfferedAgain(SignInState state, string said)
     {
         var off = Quiet(Facts() with { SignIn = state });
@@ -211,20 +212,20 @@ public class RecommendationRulesTests
     }
 
     /// <summary>
-    /// A logon task that is there but does not start PoolWatch for another reason (no highest privileges where they are
+    /// A logon task that is there but does not start AI Dev Companion for another reason (no highest privileges where they are
     /// needed), or may not (not read; asked about at each start), is offered: the offer says why, and that Turn on
     /// replaces it.
     /// </summary>
     [Theory]
-    [InlineData(SignInState.NotHighest, "Your PoolWatch logon task runs without highest privileges, so it cannot start PoolWatch.")]
-    [InlineData(SignInState.NotKnown, "PoolWatch could not read all of its logon task's settings.")]
-    [InlineData(SignInState.NotSafe, "PoolWatch asks about its logon task at each start; its question says why.")]
+    [InlineData(SignInState.NotHighest, "Your AI Dev Companion logon task runs without highest privileges, so it cannot start AI Dev Companion.")]
+    [InlineData(SignInState.NotKnown, "The app could not read all of its logon task's settings.")]
+    [InlineData(SignInState.NotSafe, "The app asks about its logon task at each start; its question says why.")]
     public void ALogonTaskThereForAnotherReasonIsOfferedSayingTurnOnReplacesIt(SignInState state, string why)
     {
         var there = Quiet(Facts() with { SignIn = state });
         var row = Row(there, RecommendationId.StartAtSignIn);
         Assert.Equal((RecommendationState.Offer, "Turn on"), (row.State, row.Button));
-        Assert.Equal(why + " Turn on replaces it with one that starts PoolWatch when you sign in.", row.Why);
+        Assert.Equal(why + " Turn on replaces it with one that starts the app when you sign in.", row.Why);
         Assert.Equal([RecommendationId.StartAtSignIn], Ids(there));
         Assert.Equal("So it watches from the moment you sign in, without asking for permission each time.",
             Row(Quiet(Facts() with { SignIn = SignInState.NoTask }), RecommendationId.StartAtSignIn).Why);

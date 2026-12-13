@@ -20,7 +20,7 @@ public sealed class WriteBudgetVisibilityTests
     public void AboutSaysWhatTheReportFoldersWroteAndWhatTheBudgetHoldsBack()
     {
         string none = AboutDialog.WriteBudgetText(Figures(3L << 20, 2L << 20, 1L << 20, 2L << 20, held: 0), FoldersBehind.None, Chart);
-        Assert.Equal("Report folders (incidents and spawn storms): 3 MB written since PoolWatch started. 2 MB of it was what a reader needed at once " +
+        Assert.Equal("Report folders (incidents and spawn storms): 3 MB written since AI Dev Companion started. 2 MB of it was what a reader needed at once " +
                      "(an incident opening, re-opening or closing, a trace, a new storm folder), written whatever the budget; 1 MB was writes that could " +
                      "wait, against their budget of 1 MB an hour (256 KB burst): within the 2 MB it allows them so far. No write that could wait was held " +
                      "back. No open incident's report is behind now; no open incident's chart and CSV files are 30 min old or more.", none);
@@ -49,8 +49,8 @@ public sealed class WriteBudgetVisibilityTests
     public void AboutNeverSaysTheFoldersKeptWithinTheirBudgetWhenTheyDidNot()
     {
         string busy = AboutDialog.WriteBudgetText(Figures(spent: 1_761_607, must: 1_300_000, canWait: 461_607, allowance: 1_572_864, held: 40), FoldersBehind.None, Chart);
-        Assert.DoesNotContain("1.7 MB written since PoolWatch started, within", busy);
-        Assert.Contains("1.7 MB written since PoolWatch started. 1.2 MB of it was what a reader needed at once", busy);
+        Assert.DoesNotContain("1.7 MB written since AI Dev Companion started, within", busy);
+        Assert.Contains("1.7 MB written since AI Dev Companion started. 1.2 MB of it was what a reader needed at once", busy);
         Assert.Contains(": within the 1.5 MB it allows them so far.", busy);
         string over = AboutDialog.WriteBudgetText(Figures(spent: 3L << 20, must: 0, canWait: 3L << 20, allowance: 2L << 20, held: 0), FoldersBehind.None, Chart);
         Assert.Contains("3 MB was writes that could wait, against their budget of 1 MB an hour (256 KB burst): over the 2 MB it allows them so far.", over);

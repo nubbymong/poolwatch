@@ -37,14 +37,14 @@ public sealed partial class SetupWizardTests
             Assert.True(page.Cards[RecordMode.ReportsOnly].Selected);
             Assert.Equal(
                 [
-                    "What should PoolWatch keep on disk?",
-                    "PoolWatch watches the kernel pool live and tells you when it grows, whichever you choose. This decides what it writes down.",
+                    "What should AI Dev Companion keep on disk?",
+                    "AI Dev Companion watches the kernel pool live and tells you when it grows, whichever you choose. This decides what it writes down.",
                     "Reports only", "Recommended",
                     "A report each time the pool grows: what grew, the programs behind it, and a draft bug report for whoever makes the cause.",
                     "Enough to find a leak and report it. Most people need nothing more.",
                     "No all-day record is kept.", // the owner's truth fix of the approved "Nothing is written until the pool grows."
                     "Detailed recording",
-                    "The reports, plus a record of everything PoolWatch watches, all day: the pool and its memory tags, programs and their handles, services, and every program started.",
+                    "The reports, plus a record of everything AI Dev Companion watches, all day: the pool and its memory tags, programs and their handles, services, and every program started.",
                     "Useful when a leak builds up slowly over days, to compare a good day with a bad one, or when a developer asks for more than a report.",
                     "Up to about 60 MB a day on a PC doing heavy agentic coding.",
                     "Clean up reports and records after", "You can change both later in Settings.",
@@ -72,6 +72,40 @@ public sealed partial class SetupWizardTests
         Assert.True(await session.NextAsync(null!)); // Open PoolWatch: completed, and the choice recorded again (the store keeps the first)
         Assert.Equal((2, 1), (host.RecordsChosen, host.Completed));
     }
+
+    [Fact]
+    public async Task AnInterruptedFirstRunKeepsTheRecordsChoiceAlreadyAppliedWithNext()
+    {
+        var host = new FakeHost(Busy());
+        var first = await Session(Busy(), host);
+        await first.GoTo(SetupStep.Records);
+        first.ChooseRecords(RecordMode.Detailed);
+        first.SetDays(30);
+        Assert.True(await first.NextAsync(null!));
+        Assert.Equal(SetupStep.Ready, first.Flow.Step);
+        Assert.Equal((1, 0), (host.RecordsChosen, host.Completed));
+
+        // Reopen the unfinished setup against the same saved settings and Records choice.
+        var reopened = await Session(Busy(), host);
+        Assert.Equal(SetupStep.Welcome, reopened.Flow.Step);
+        Assert.Equal((RecordMode.Detailed, 30), (reopened.Records, reopened.Days));
+        await reopened.GoTo(SetupStep.Records);
+        Assert.True(await reopened.NextAsync(null!));
+        Assert.Equal((RecordMode.Detailed, 30), (host.Running.RecordMode, host.Running.RetentionDays));
+    }
+
+    [Fact]
+    public async Task AnUnchosenFirstRunOffersReportsOnlyEvenWithLegacySettings()
+    {
+        var host = new FakeHost(Busy());
+        (host.Running.RecordMode, host.Running.RetentionDays) = (RecordMode.Detailed, 30);
+        var session = await Session(Busy(), host);
+
+        Assert.Equal((RecordMode.ReportsOnly, 30), (session.Records, session.Days));
+        Assert.Equal((RecordMode.Detailed, 30), (host.Running.RecordMode, host.Running.RetentionDays));
+        Assert.Equal(0, host.RecordsChosen);
+    }
+
 
     /// <summary>
     /// The select offers the step's days, and the one in effect when Settings set another, in order; that one stays in the
@@ -503,6 +537,58 @@ public sealed partial class SetupWizardTests
         Assert.Equal(["main"], calls);
     }
 
+    [Fact]
+    public void ASecondLaunchBringsTheOpenRecordsStepForwardWithoutChangingTheView()
+    {
+        var calls = new List<string>();
+        bool recordsOpen = false;
+        var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
+            showMain: () => calls.Add("main"),
+            switchToAdvanced: _ => calls.Add("advanced"), switchToSimple: () => calls.Add("simple"),
+            rememberView: _ => calls.Add("remember"), startUpdates: () => calls.Add("updates"),
+            recordsChosen: () => false, openRecords: () => { recordsOpen = true; calls.Add("records"); },
+            recordsOpen: () => recordsOpen);
+
+        gate.Start(showWindow: false);
+        Assert.True(gate.UsesGuideForOpen);
+        gate.ShowWindow();
+        Assert.Equal(["records", "updates", "records"], calls);
+
+        recordsOpen = false;
+        gate.RecordsClosed();
+        Assert.False(gate.UsesGuideForOpen);
+        Assert.Equal(["records", "updates", "records", "main"], calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TokenGuardOfferWaitsForRecordsAndOpensOnceAfterTheMainWindow(bool recordsOpen)
+    {
+        var calls = new List<string>();
+        bool open = recordsOpen;
+        var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
+            showMain: () => calls.Add("main"), switchToAdvanced: _ => calls.Add("advanced"),
+            switchToSimple: () => calls.Add("simple"), rememberView: _ => calls.Add("remember"), startUpdates: () => { },
+            recordsChosen: () => !open, openRecords: () => calls.Add("records"), recordsOpen: () => open);
+
+        gate.ShowTokenGuard(() => calls.Add("offer"));
+        if (recordsOpen)
+        {
+            gate.ShowTokenGuard(() => calls.Add("offer"));
+            Assert.Equal(["records", "records"], calls);
+            open = false;
+            gate.RecordsClosed();
+            gate.RecordsClosed();
+            Assert.Equal(["records", "records", "main", "offer"], calls);
+        }
+        else
+        {
+            Assert.Equal(["main", "offer"], calls);
+        }
+    }
+
+
     /// <summary>
     /// A full setup, fresh or run again, records a mode as it goes past its Records step, so the step alone never opens after
     /// it; and the tray app wires the gate to setup.json's record and to the step alone (read from its code).
@@ -522,10 +608,12 @@ public sealed partial class SetupWizardTests
         }
         Assert.Equal(1, host.RecordsChosen);
         string tray = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "TrayApp.cs"));
-        Assert.Contains("recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords);", tray);
+        Assert.Contains("recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords,", tray);
+        Assert.Contains("recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true });", tray);
         Assert.Contains("new SetupWizardForm(Setup, firstRun: false, advanced: _view?.Advanced == true, recordsOnly: true);", tray);
         Assert.Contains("_gate.RecordsClosed();", tray);
         string host2 = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "Setup", "SetupSession.cs"));
+        Assert.Contains("public bool HasRecordsChoice => _c.Store.RecordsChosen;", host2);
         Assert.Contains("public void MarkRecordsChosen() => _c.Store.MarkRecordsChosen(DateTime.UtcNow);", host2);
     }
 }

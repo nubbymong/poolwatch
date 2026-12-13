@@ -96,7 +96,7 @@ internal sealed class SettingsEditor
         string said = kept ? SimpleSettings.Saved : SimpleSettings.NotSavedWithConfig;
         foreach (string? more in new[] { guardOff, clearStaysOff })
             if (more is not null) said += "\n\n" + more;
-        MessageBox.Show(owner, said, "PoolWatch");
+        MessageBox.Show(owner, said, "AI Dev Companion");
     }
 
     /// <summary>What Save puts into effect now (<see cref="AtOnceSettings.ToApply"/>): each part changed here, the rest as it is in effect.</summary>
@@ -129,7 +129,7 @@ internal sealed class SettingsEditor
     {
         if (!CacheHelper.IsElevated) return UiActions.NotElevated;
         return Actions.LegacyInProcess(owner, "Settings", out string? note) == CacheHelper.LegacyOutcome.Kept
-            ? note ?? "Your own clear task stays, so PoolWatch's automatic clear stays off (the two should not both run)."
+            ? note ?? "Your own clear task stays, so automatic clearing in the app stays off (the two should not both run)."
             : null;
     }
 }

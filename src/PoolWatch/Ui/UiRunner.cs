@@ -38,7 +38,9 @@ internal static class UiRunner
         // except with --config (read-only); one list of every change PoolWatch made, with Undo.
         var live = new LiveSettings(paths, settings, persist: opt.ConfigFile is null, log);
         var ledger = ChangeLedger.ForApp(engine, analysis, live);
-        var app = new TrayApp(engine, analysis, live, ledger, showWindow: !opt.Tray || smoke, smoke);
+        TrayApp app;
+        using (OpeningNotice.ForStartup(opt.Tray, smoke) ? OpeningNotice.TryShow(log.Info) : null)
+            app = new TrayApp(engine, analysis, live, ledger, showWindow: !opt.Tray || smoke, smoke);
         // Every hour, PoolWatch's own cost and what it holds (cache\profile.json), the main window's rankings included.
         engine.Profile = () => CostReport.Json(engine, analysis, app.RankingsHeld());
         // The token-leak guard's sign-in check (the tray app is what the logon task starts).
@@ -243,12 +245,12 @@ internal static class UiRunner
             // Re-pointing makes the task start this PoolWatch's launcher (LogonTask.TaskXml).
             string start = Environment.ProcessPath is { } exe ? LaunchGate.LauncherOf(exe, LayoutFiles.OnDisk) ?? LaunchGate.ExpectedLauncher(exe) : LaunchGate.LauncherFileNames[0];
             string text = v.Message + "\n\n" + (v.CanRePoint
-                ? $"Yes: replace it with PoolWatch's own task, for this PoolWatch ({start}), installed in an administrator-only folder{LogonTaskCheck.RePointKeeps(v.On, v.SignInTrigger)}.\n" +
+                ? $"Yes: replace it with AI Dev Companion's own task, for this AI Dev Companion ({start}), installed in an administrator-only folder{LogonTaskCheck.RePointKeeps(v.On, v.SignInTrigger)}.\n" +
                   $"No: remove the task (to have it again later, {Core.Setup.SignInStates.TickInSettings}).\n" +
-                  "Cancel: leave it for now (PoolWatch asks again at the next start)."
-                : $"Yes: remove the task now (install PoolWatch to Program Files, then {Core.Setup.SignInStates.TickInSettings}).\n" +
-                  "No: leave it for now (PoolWatch asks again at the next start).");
-            var r = MessageBox.Show(text, "PoolWatch: your logon task is not safe", v.CanRePoint ? MessageBoxButtons.YesNoCancel : MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                  "Cancel: leave it for now (AI Dev Companion asks again at the next start)."
+                : $"Yes: remove the task now (install AI Dev Companion to Program Files, then {Core.Setup.SignInStates.TickInSettings}).\n" +
+                  "No: leave it for now (AI Dev Companion asks again at the next start).");
+            var r = MessageBox.Show(text, "AI Dev Companion: your logon task is not safe", v.CanRePoint ? MessageBoxButtons.YesNoCancel : MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             answer = v.CanRePoint
                 ? r switch { DialogResult.Yes => LogonTaskCheck.Answer.RePoint, DialogResult.No => LogonTaskCheck.Answer.Remove, _ => LogonTaskCheck.Answer.Leave }
                 : r == DialogResult.Yes ? LogonTaskCheck.Answer.Remove : LogonTaskCheck.Answer.Leave;

@@ -304,7 +304,7 @@ public class AppDataLinksTests
         Assert.Equal([true, false, true, true, false, false, true, true, false], rows.Select(f => f.CanFix));
         Assert.False((rows[2] with { Scope = EnvScope.Machine }).CanFix); // never from the machine's PATH
         Assert.Contains(@"C:\Users\someone\.codex\packages\standalone\current\bin", LinkWords.Details(Entry()));
-        Assert.Contains("PoolWatch does not replace this entry: the folder it leads to is reached through another link under AppData.", LinkWords.Details(Entry(null)));
+        Assert.Contains("This entry stays as it is: the folder it leads to is reached through another link under AppData.", LinkWords.Details(Entry(null)));
         Assert.Contains("cpython-3.12-windows-x86_64-none, cpython-3.13-windows-x86_64-none", LinkWords.Details(Uv()));
         Assert.Contains("UV_PYTHON_INSTALL_DIR and UV_CACHE_DIR", LinkWords.Details(Uv()));
         Assert.Equal("your PATH", LinkWords.Where(Entry()));
@@ -331,8 +331,8 @@ public class AppDataLinksTests
                      new LinkFinding { Kind = LinkKind.Codex, EnvSettings = [new(LinkFinder.CodexInstall, @"C:\Users\someone\.codex\bin", null)] } })
         {
             string steps = LinkWords.StepsText(f, f.EnvSettings);
-            Assert.StartsWith("PoolWatch set these for your account:", steps);
-            Assert.Contains("PoolWatch never reinstalls, moves or deletes your tools or files", steps);
+            Assert.StartsWith("AI Dev Companion set these for your account:", steps);
+            Assert.Contains("AI Dev Companion never reinstalls, moves or deletes your tools or files", steps);
             Assert.Contains("1. Quit the Claude and Codex apps fully", steps);
             string prompt = LinkWords.Prompt(f, f.EnvSettings, Profile);
             Assert.DoesNotContain("someone", prompt);
@@ -355,8 +355,8 @@ public class AppDataLinksTests
         var offer = Assert.Single(RecommendationRules.Current(Quiet() with { AppDataLinksToFix = 2 }));
         Assert.Equal(RecommendationId.FixAppDataLinks, offer.Id);
         Assert.Equal("Review", offer.Button);
-        Assert.StartsWith("PoolWatch found 2 links under AppData", offer.Why);
-        Assert.StartsWith("PoolWatch found a link under AppData", Assert.Single(RecommendationRules.Current(Quiet() with { AppDataLinksToFix = 1 })).Why);
+        Assert.StartsWith("Found 2 links under AppData", offer.Why);
+        Assert.StartsWith("Found a link under AppData", Assert.Single(RecommendationRules.Current(Quiet() with { AppDataLinksToFix = 1 })).Why);
         // Hidden for 30 days, like every suggestion.
         var hidden = new Dictionary<string, Moment> { [Recommendation.KeyOf(RecommendationId.FixAppDataLinks, null)] = Clocks.At(When.AddDays(-1)) };
         Assert.Empty(RecommendationRules.Current(Quiet() with { AppDataLinksToFix = 2, Dismissed = hidden }));
@@ -505,7 +505,8 @@ public class AppDataLinksTests
         string question = LinkWords.ReplaceQuestion(already);
         Assert.StartsWith(@"Remove this entry from your PATH:", question);
         Assert.Contains(@"C:\Users\someone\.codex\packages\standalone\current\bin", question);
-        Assert.Contains("rather than add that folder a second time", question);
+        Assert.Contains("AI Dev Companion removes this duplicate entry.", question);
+        Assert.Contains("Every other entry stays as it is, and the link itself is not deleted.", question);
         Assert.StartsWith("Replace this entry on your PATH:", LinkWords.ReplaceQuestion(Entry()));
     }
 
@@ -722,7 +723,7 @@ public class AppDataLinksTests
         Assert.Contains("a block of about 96 bytes", LinkWords.Details(rows[0]));
         Assert.Contains("in the Claude app's own copy", LinkWords.What(rows[5]));
         Assert.Equal("Advice only", LinkWords.Fix(rows[5]));
-        Assert.Contains("PoolWatch changes nothing in an app's own copy", LinkWords.Details(rows[5]));
+        Assert.Contains("AI Dev Companion leaves each app's own copy intact", LinkWords.Details(rows[5]));
         Assert.False(rows[5].Actionable);
         foreach (var f in rows.Where(r => r.HasSteps))
         {
@@ -755,8 +756,8 @@ public class AppDataLinksTests
         Assert.Null(LinkWords.BootHint(false, 1, 1L << 20));
         Assert.Null(LinkWords.StillRunning([]));
         var t = DateTime.UtcNow;
-        Assert.Equal("2 programs of the Claude app (claude.exe) and 1 program of the Codex app (ChatGPT.exe) started before PoolWatch's change and do not " +
-            "see it yet: quit the app fully (Quit in its tray menu) and check in Task Manager that they are gone. PoolWatch never ends them.",
+        Assert.Equal("2 programs of the Claude app (claude.exe) and 1 program of the Codex app (ChatGPT.exe) started before AI Dev Companion's change and do not " +
+            "see it yet: quit the app fully (Quit in its tray menu) and check in Task Manager that they are gone. AI Dev Companion leaves them running.",
             LinkWords.StillRunning([new("claude.exe", LinkApps.Claude, t), new("claude.exe", LinkApps.Claude, t), new("ChatGPT.exe", LinkApps.Codex, t)]));
         Assert.StartsWith("Back under AppData: pnpm's global packages.", LinkWords.CameBack([new LinkFinding { Kind = LinkKind.Pnpm }]));
         Assert.StartsWith("Back under AppData: pnpm's global packages and 1 more.",

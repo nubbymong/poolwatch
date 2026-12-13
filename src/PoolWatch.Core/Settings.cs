@@ -104,16 +104,16 @@ public sealed class Settings
 
     /// <summary>Format version of settings.json: older files are migrated on load (e.g. the 60 s handle census default).</summary>
     [Browsable(false)] // not a choice: every save writes the current version
-    [Description("The format version of settings.json. PoolWatch writes it when it saves; it is not a choice.")]
+    [Description("The format version of settings.json. The app writes it when it saves; it is not a choice.")]
     public int SettingsVersion { get; set; }
     /// <summary>2: the 5-minute handle census. 3: CpuTraceEnabled off by default. 4: RedactCopies on by default.</summary>
     public const int CurrentSettingsVersion = 4;
 
     // Collection cadence.
-    [Description("How often PoolWatch reads the kernel pool, its pool tags and the running processes, in seconds (1 to 300; default 10). A shorter interval costs more.")]
+    [Description("How often the app reads the kernel pool, its pool tags and the running processes, in seconds (1 to 300; default 10). A shorter interval costs more.")]
     public double SampleIntervalSeconds { get; set; } = 10;
     /// <summary>The handle census is expensive with a million handles: every 5 minutes, plus on alert and on Capture now.</summary>
-    [Description("How often PoolWatch counts the open handles of every process, in seconds (5 to 3,600; default 300), and also when an alert opens or you capture now. A count with a million handles is costly.")]
+    [Description("How often the app counts the open handles of every process, in seconds (5 to 3,600; default 300), and also when an alert opens or you capture now. A count with a million handles is costly.")]
     public double HandleIntervalSeconds { get; set; } = 300;
 
     // Clear cache. PoolWatch purges in-process (it runs as administrator); no setup.
@@ -124,7 +124,7 @@ public sealed class Settings
     [Description("Empty the cache when the kernel pool (paged plus non-paged) reaches this many GB (0 to 1,024; default 8); 0 turns this rule off. A clear at this size that frees little holds it back for up to 6 hours. Applied when you save.")]
     public double AutoClearPoolGb { get; set; } = 8;
     /// <summary>Clear every N hours; 0 = no schedule.</summary>
-    [Description("Empty the cache every this many hours, counted from the last clear, or from PoolWatch's start before the first (0 to 168; default 1); 0 turns this rule off. Applied when you save.")]
+    [Description("Empty the cache every this many hours, counted from the last clear, or from the app's start before the first (0 to 168; default 1); 0 turns this rule off. Applied when you save.")]
     public double AutoClearEveryHours { get; set; } = 1;
     /// <summary>Never two automatic clears within this many minutes.</summary>
     [Description("Never two automatic clears within this many minutes (30 to 1,440; default 30); the urgent clear (AutoClearUrgent) keeps 10 minutes from any clear instead, and more after several in a row. Applied when you save.")]
@@ -151,7 +151,7 @@ public sealed class Settings
     /// so a file without it reads it unset.
     /// </summary>
     [Browsable(false)] // not a choice: PoolWatch keeps it
-    [Description("After an upgrade from a version without the urgent clear (AutoClearUrgent): true until it is chosen, so PoolWatch asks about it at a start while automatic clearing is on. PoolWatch keeps it; it is not a choice.")]
+    [Description("After an upgrade from a version without the urgent clear (AutoClearUrgent): true until it is chosen, so the app asks about it at a start while automatic clearing is on. The app keeps it; it is not a choice.")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AutoClearUrgentAsk { get; set; }
 
@@ -184,7 +184,7 @@ public sealed class Settings
     [Description("Sets the foreground lock timeout to 0 against the token leak (pool tag Toke). Turning the guard off puts it back if Windows allows; if not, or if it was already changed, it can stay until you sign out. Off by default.")]
     public bool TokenGuardEnabled { get; set; }
     /// <summary>How often the live foreground lock timeout is re-checked while PoolWatch runs.</summary>
-    [Description("While the token-leak guard is on, how often PoolWatch checks that the foreground lock timeout is still 0 and sets it again if something changed it, in minutes (1 to 60; default 3).")]
+    [Description("While the token-leak guard is on, how often the app checks that the foreground lock timeout is still 0 and sets it again if something changed it, in minutes (1 to 60; default 3).")]
     public double TokenGuardRecheckMinutes { get; set; } = 3;
     /// <summary>
     /// Update notices, information only: about once a day the tray app asks GitHub for PoolWatch's latest stable release
@@ -208,19 +208,19 @@ public sealed class Settings
     // How long PoolWatch holds things in memory. The defaults are what the analysis needs; the CI soak shortens them so
     // every window is full within the run and "flat" really means bounded.
     /// <summary>Raw (per-sample) history: 70 min, so the 60-minute rule and an hour of correlation have their data.</summary>
-    [Description("How many minutes of samples PoolWatch keeps in memory for its alerts and for working out causes (5 to 300; default 70, so the 60-minute growth alert and an hour of causes have their data).")]
+    [Description("How many minutes of samples the app keeps in memory for its alerts and for working out causes (5 to 300; default 70, so the 60-minute growth alert and an hour of causes have their data).")]
     public double RawHistoryMinutes { get; set; } = 70;
     /// <summary>Exited short-lived processes are forgotten after this (their ancestors of live processes are kept).</summary>
-    [Description("How long PoolWatch remembers a process that has exited, in minutes (1 to 600; default 15). The parents of running processes are kept.")]
+    [Description("How long the app remembers a process that has exited, in minutes (1 to 600; default 15). The parents of running processes are kept.")]
     public double ShortLivedKeepMinutes { get; set; } = 15;
     /// <summary>Notable events held for incident timelines.</summary>
     [Description("How long notable process events are kept for incident timelines, in minutes (5 to 600; default 90).")]
     public double IncidentEventKeepMinutes { get; set; } = 90;
-    [Description("How often PoolWatch reads the services and their states, in seconds (5 to 3,600; default 60), and also when a new service host starts.")]
+    [Description("How often the app reads the services and their states, in seconds (5 to 3,600; default 60), and also when a new service host starts.")]
     public double ServiceIntervalSeconds { get; set; } = 60;
-    [Description("How often PoolWatch reads the drives (file system, label, type and Dev Drive flag), in minutes (1 to 1,440; default 60); with Detailed recording, into volumes.csv.")]
+    [Description("How often the app reads the drives (file system, label, type and Dev Drive flag), in minutes (1 to 1,440; default 60); with Detailed recording, into volumes.csv.")]
     public double VolumeIntervalMinutes { get; set; } = 60;
-    [Description("A handle count that takes longer than this many milliseconds skips the next one, to keep PoolWatch light (10 to 60,000; default 250).")]
+    [Description("A handle count that takes longer than this many milliseconds skips the next one, to keep the app light (10 to 60,000; default 250).")]
     public double HandleScanBudgetMs { get; set; } = 250;
 
     // CSV output: the day's files, written only with Detailed recording (RecordMode).
@@ -228,7 +228,7 @@ public sealed class Settings
     public double TagCsvIntervalSeconds { get; set; } = 60;
     [Description("Detailed recording: how often the processes are checked for processes.csv, in seconds (from SampleIntervalSeconds to 3,600; default 60). After the day's first rows, a process gets one once seen at two checks, then while busy.")]
     public double ProcessCsvIntervalSeconds { get; set; } = 60;
-    [Description("Detailed recording: tags.csv leaves out pool tags smaller than this many bytes, apart from the tags PoolWatch always tracks (default 1,048,576: 1 MB). A tag that falls under it gets one last row, then none until it is over it again.")]
+    [Description("Detailed recording: tags.csv leaves out pool tags smaller than this many bytes, apart from the tags the app always tracks (default 1,048,576: 1 MB). A tag that falls under it gets one last row, then none until it is over it again.")]
     public long TagCsvMinBytes { get; set; } = 1 * MB;
     [Description("Detailed recording: how many of the busiest processes processes.csv lists at each check, those with the most disk reads, writes and other I/O since the last check, of those that did any (default 50).")]
     public int ProcessCsvTopN { get; set; } = 50;
@@ -238,7 +238,7 @@ public sealed class Settings
     /// What PoolWatch writes down (<see cref="RecordMode"/>): Reports only, the default (also for a settings.json without
     /// it), or Detailed recording. Read at each write, so Settings' Save and setup apply it from the next sample.
     /// </summary>
-    [Description("What PoolWatch keeps on disk. ReportsOnly (default): a report each time the pool grows. Detailed: the reports, plus records of the whole day and of each spawn storm, up to about 60 MB a day. Applied when you save.")]
+    [Description("What the app keeps on disk. ReportsOnly (default): a report each time the pool grows. Detailed: the reports, plus records of the whole day and of each spawn storm, up to about 60 MB a day. Applied when you save.")]
     [JsonConverter(typeof(RecordModeJson))]
     public RecordMode RecordMode { get; set; } = RecordMode.ReportsOnly;
 
@@ -304,7 +304,7 @@ public sealed class Settings
 
     // Spawn storms and git roots.
     /// <summary>Window for counting process starts per parent.</summary>
-    [Description("The window over which PoolWatch counts the processes each program starts, in seconds (5 to 600; default 30).")]
+    [Description("The window over which the app counts the processes each program starts, in seconds (5 to 600; default 30).")]
     public double SpawnStormWindowSeconds { get; set; } = 30;
     /// <summary>A parent that starts more than this many short-lived children within the window opens a spawn storm.</summary>
     [Description("A program that starts more than this many short-lived processes within SpawnStormWindowSeconds is reported as a spawn storm (2 to 100,000; default 30).")]
@@ -313,7 +313,7 @@ public sealed class Settings
     [Description("A process that exits within this many seconds of its start counts as short-lived (0.1 to 600; default 10).")]
     public double ShortLivedSeconds { get; set; } = 10;
     /// <summary>How often to look for a stray .git in the profile, OneDrive and volume roots (also at start).</summary>
-    [Description("How often PoolWatch looks for a stray .git in your user folder, the OneDrive folders and the root of each fixed drive, in minutes, and once at start (1 to 1,440; default 60). Only those places are looked at.")]
+    [Description("How often the app looks for a stray .git in your user folder, the OneDrive folders and the root of each fixed drive, in minutes, and once at start (1 to 1,440; default 60). Only those places are looked at.")]
     public double StrayGitCheckMinutes { get; set; } = 60;
 
     // Token family vs process starts.
@@ -338,11 +338,11 @@ public sealed class Settings
     [Description("Lag is a probe at this many times its baseline, on two probes in a row (1.5 to 1,000; default 5).")]
     public double LagAlertRatio { get; set; } = 5;
     /// <summary>Probes that make the baseline (the first ones after start: shortly after boot when started at logon).</summary>
-    [Description("How many of the first probes after PoolWatch starts make the baseline lag is measured against (3 to 1,000; default 30).")]
+    [Description("How many of the first probes after the app starts make the baseline lag is measured against (3 to 1,000; default 30).")]
     public int LagBaselineSamples { get; set; } = 30;
 
     /// <summary>Seconds between censuses of live processes per owner and identity (child accumulation).</summary>
-    [Description("How often PoolWatch counts the running processes of each program and owner, to find helpers that are started and never exit, in seconds (5 to 3,600; default 300).")]
+    [Description("How often the app counts the running processes of each program and owner, to find helpers that are started and never exit, in seconds (5 to 3,600; default 300).")]
     public double AccumulationIntervalSeconds { get; set; } = 300;
     /// <summary>Censuses a group must grow over (6 x 5 min = 30 min).</summary>
     [Description("How many of those counts in a row a group must grow over to be reported (2 to 100; default 6, which is 30 minutes at the default interval).")]
@@ -355,7 +355,7 @@ public sealed class Settings
     public int AccumulationMinRise { get; set; } = 3;
 
     /// <summary>Minutes between app version checks (also once at start).</summary>
-    [Description("How often PoolWatch checks the versions of Claude Code, AI Code Conductor and the Store apps it knows, for the timeline, in minutes, and once at start (1 to 1,440; default 60). Crash records are read 5 and 10 minutes in, then this often.")]
+    [Description("How often the app checks the versions of Claude Code, AI Code Conductor and the Store apps it knows, for the timeline, in minutes, and once at start (1 to 1,440; default 60). Crash records are read 5 and 10 minutes in, then this often.")]
     public double VersionCheckMinutes { get; set; } = 60;
     /// <summary>The Claude Code versions folder; empty = %USERPROFILE%\.local\share\claude\versions.</summary>
     [Description("Where Claude Code keeps its versions, for the version check. Empty (the default) = %USERPROFILE%\\.local\\share\\claude\\versions. A local drive path only.")]

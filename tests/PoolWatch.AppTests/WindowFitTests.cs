@@ -127,6 +127,49 @@ public class WindowFitTests
         return form.Size;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AboutPairsTheSharedBannerWithTheRunningVersion(bool includeReportBudget)
+    {
+        var overhead = AboutDialog.OverheadText(new OverheadReport { WallSeconds = 60, JudgedFromSeconds = 900 }, () => "");
+        if (includeReportBudget)
+            overhead += "\n" + AboutDialog.WriteBudgetText(new(0, 0, 0, 0, 0, 1L << 20, 256L << 10),
+                PoolWatch.Core.Incidents.FoldersBehind.None, TimeSpan.FromMinutes(30));
+        var facts = LongAbout() with { Version = "1.2.0-beta.1", Overhead = overhead };
+        using var about = new AboutDialog(facts, actions: null);
+        Laid(about);
+        var banner = Assert.Single(All(about).OfType<BrandBanner>());
+        Assert.Equal("AI Dev Companion", banner.AccessibleName);
+        Assert.False(banner.TabStop);
+        Assert.Contains(All(about), c => c.Text == "AI Dev Companion 1.2.0-beta.1");
+        Assert.Contains(All(about), c => c.Text == overhead);
+        NothingClipped(about);
+    }
+
+    [Fact]
+    public void SetupBannerFitsANarrowRailWithoutStretching()
+    {
+        Assert.Equal(new Size(150, 45), BrandBanner.Fit(new Size(150, 60)));
+        Assert.Equal(new Size(168, 50), BrandBanner.Fit(new Size(200, 50)));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(300)]
+    [InlineData(600)]
+    public void SharedBannerRendersFromTheEmbeddedResourceAndDefersToHighContrast(int width)
+    {
+        var size = new Size(width, BrandBanner.HeightFor(width));
+        Assert.Equal(size, BrandBanner.Fit(size));
+        Assert.InRange(Math.Abs(size.Height - width * 250d / 840), 0d, 0.5d);
+        Assert.Null(BrandBanner.Render(size, highContrast: true));
+        using var image = BrandBanner.Render(size, highContrast: false);
+        Assert.NotNull(image);
+        Assert.Equal(size, image.Size);
+        Assert.Equal(255, (int)image.GetPixel(width / 2, size.Height / 2).A);
+    }
+
     [Fact]
     public void AboutFitsASmallScreenWholeWithEveryCredit()
     {
@@ -140,7 +183,7 @@ public class WindowFitTests
         var texts = All(about).Select(c => c.Text).ToList();
         Assert.Contains(@"C:\ProgramData\PoolWatch", texts);
         Assert.Contains(AboutDialog.Network, texts);
-        Assert.Contains(texts, t => t.StartsWith("PoolWatch watches and reads.", StringComparison.Ordinal) && t.Contains("Active changes", StringComparison.Ordinal)
+        Assert.Contains(texts, t => t.StartsWith("AI Dev Companion watches and reads.", StringComparison.Ordinal) && t.Contains("Active changes", StringComparison.Ordinal)
                                     && t.Contains("a desktop shortcut for Codex", StringComparison.Ordinal)); // as setup and Settings name it
         Assert.False(about.AutoScroll); // it does not scroll on a screen this size
     }
@@ -153,7 +196,7 @@ public class WindowFitTests
     public void AboutNamesTheChangesToYourPathAndToTheToolsVariablesForTheLinksUnderAppData()
     {
         using var about = new AboutDialog(LongAbout(), actions: null);
-        string changes = Assert.Single(All(about).Select(c => c.Text), t => t.StartsWith("PoolWatch watches and reads.", StringComparison.Ordinal));
+        string changes = Assert.Single(All(about).Select(c => c.Text), t => t.StartsWith("AI Dev Companion watches and reads.", StringComparison.Ordinal));
         Assert.Contains("a desktop shortcut for Codex, your own PATH entries and some tools' own variables (for the links under AppData), and, when you turn it on, " +
                         "the token-leak guard's focus setting while you are signed in.", changes);
         Assert.Contains("Active changes lists every lasting change, with a way to put it back", changes);
@@ -198,7 +241,7 @@ public class WindowFitTests
         }
         else Assert.DoesNotContain(All(settings), c => OwnVisible(c) && LogonNoteTexts().Contains(c.Text));
         // Every part the CI checks, in plain words, and the three rules by name.
-        foreach (var item in new[] { "Start at logon", "Start PoolWatch when I sign in", "Automatic cache clearing", "Clear the standby cache automatically",
+        foreach (var item in new[] { "Start at logon", "Start AI Dev Companion when I sign in", "Automatic cache clearing", "Clear the standby cache automatically",
                      SimpleSettings.ScheduleChoice, SimpleSettings.SizeChoice, SimpleSettings.EitherChoice, "Deeper capture", "Token-leak guard",
                      SimpleSettings.TokenGuardLabel, "Update notices", SimpleSettings.UpdatesLabel, SimpleSettings.UpdatesHint, "Advanced...", "Save", "Close",
                      "Notifications", SimpleSettings.EveryGrowthChoice, SimpleSettings.NeedsAttentionChoice, SimpleSettings.NoticesOffChoice, SimpleSettings.NoticesHint })
@@ -243,7 +286,7 @@ public class WindowFitTests
         Assert.False(ShortcutOffer.Offered(chatGptInstalled: true, launcherInstalled: true, onDesktop: true));   // it is there
         Assert.False(ShortcutOffer.Offered(chatGptInstalled: false, launcherInstalled: true, onDesktop: false)); // no app to start
         Assert.False(ShortcutOffer.Offered(chatGptInstalled: true, launcherInstalled: false, onDesktop: false)); // a zip install
-        Assert.Contains("PoolWatch doesn't change the Codex app", ShortcutOffer.Text);
+        Assert.Contains("AI Dev Companion doesn't change the Codex app", ShortcutOffer.Text);
 
         // Whether it is on the desktop, as the window asks before it opens Settings: a desktop it cannot read offers nothing.
         const string desktop = @"C:\Users\Example\Desktop";
@@ -350,15 +393,15 @@ public class WindowFitTests
         Assert.False(screenshot.Judged);
         Assert.Equal((0.0, 0L, 0L), (screenshot.JudgedSeconds, screenshot.JudgedPeakWorkingSetBytes, screenshot.JudgedDiskWriteBytesPerHour));
         Assert.Equal(138 * MB, screenshot.PeakWorkingSetBytes);
-        Assert.Equal("Overhead: judged over its steady state, from 15 minutes after PoolWatch starts, once that has lasted 5 minutes " +
-                     "(PoolWatch has run 1 min), " + Budget, AboutDialog.OverheadText(screenshot, () => throw new InvalidOperationException("not read in the start-up")));
+        Assert.Equal("Overhead: judged over its steady state, from 15 minutes after AI Dev Companion starts, once that has lasted 5 minutes " +
+                     "(AI Dev Companion has run 1 min), " + Budget, AboutDialog.OverheadText(screenshot, () => throw new InvalidOperationException("not read in the start-up")));
 
         Run(meter, 120, 19 * 60); // past the 30 s warm-up and the start-up trims; steady state not 5 minutes old yet
         var early = ReportAt(meter, 19 * 60);
         Assert.True(early.Judged);
         Assert.Equal(240, early.JudgedSeconds);
         Assert.Equal(70 * MB, early.JudgedPeakWorkingSetBytes); // not the 138 MB at 90 s nor the 120 MB at 5 minutes
-        Assert.StartsWith("Overhead: judged over its steady state, from 15 minutes after PoolWatch starts, once that has lasted 5 minutes (PoolWatch has run 19 min)",
+        Assert.StartsWith("Overhead: judged over its steady state, from 15 minutes after AI Dev Companion starts, once that has lasted 5 minutes (AI Dev Companion has run 19 min)",
             AboutDialog.OverheadText(early, () => ""));
 
         Run(meter, 19 * 60 + 30, 75 * 60);
@@ -390,7 +433,7 @@ public class WindowFitTests
         {
             var r = ReportAt(meter, s);
             string text = AboutDialog.OverheadText(r, () => throw new InvalidOperationException("judged before 5 minutes of steady state"));
-            Assert.StartsWith($"Overhead: judged over its steady state, from {SelfMeter.SteadyFromWords(TimeSpan.FromSeconds(steadyFrom))} after PoolWatch starts", text);
+            Assert.StartsWith($"Overhead: judged over its steady state, from {SelfMeter.SteadyFromWords(TimeSpan.FromSeconds(steadyFrom))} after AI Dev Companion starts", text);
             Assert.DoesNotContain(" 0 B", text);
         }
         Run(meter, lastBefore + 30, steadyFrom + 300);

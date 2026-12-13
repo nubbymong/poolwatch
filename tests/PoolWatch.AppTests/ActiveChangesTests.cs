@@ -241,7 +241,7 @@ public sealed class ActiveChangesTests : IDisposable
             Detail = "scheduled task that ran RAMMap", Note = "It ran with your saved password, which PoolWatch never has.",
         };
         var lines = ActiveChangesView.Lines(cannot, CultureInfo.InvariantCulture);
-        Assert.Equal([("scheduled task that ran RAMMap", LineKind.Detail), ("PoolWatch cannot put this back. It ran with your saved password, which PoolWatch never has.", LineKind.Caveat)], lines);
+        Assert.Equal([("scheduled task that ran RAMMap", LineKind.Detail), ("The app cannot put this back. It ran with your saved password, which PoolWatch never has.", LineKind.Caveat)], lines);
         Assert.Equal(ChangeWords.CannotPutBack, ActiveChangesView.ButtonTip(cannot));
         // Uninstalling cannot put it back either, so the footer says it puts back each of them except where marked.
         Assert.Equal(cannot.Note, cannot.UninstallLeaves);
@@ -253,7 +253,7 @@ public sealed class ActiveChangesTests : IDisposable
         Assert.Empty(calls);
         Assert.False(done);
         Assert.Contains("Not done: the RemovedClearTask\nIt ran with your saved password", text);
-        Assert.Contains("PoolWatch cannot put this back. It ran with your saved password", ActiveChangesView.PutAllBackQuestion([cannot]));
+        Assert.Contains("The app cannot put this back. It ran with your saved password", ActiveChangesView.PutAllBackQuestion([cannot]));
     }
 
     [Fact]
@@ -519,7 +519,7 @@ public sealed class ActiveChangesTests : IDisposable
         Assert.Contains("Active changes", texts);           // its heading
         Assert.Contains(ChangeWords.Lead, texts);
         Assert.Contains("FEATURES YOU TURNED ON", texts);
-        Assert.Contains("TURNED OFF BY POOLWATCH", texts);
+        Assert.Contains("TURNED OFF BY THE APP", texts);
         Assert.Contains(ChangeWords.UninstallPutsBackTheOthers, texts); // the shortcut it cannot put back is not put back by uninstalling
         Assert.DoesNotContain(texts, t => t.Contains("restore point", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(texts, t => t.Contains("Undo", StringComparison.Ordinal) || t.Contains("Applied changes", StringComparison.Ordinal));
@@ -547,7 +547,7 @@ public sealed class ActiveChangesTests : IDisposable
         Assert.Equal(ChangeWords.UninstallPutsAllBack, Promise());
         form.ShowList([], ChangeWords.NothingActive); // nothing listed
         Assert.Equal("", Promise());
-        form.ShowList([], "PoolWatch could not read the changes: access is denied"); // the list could not be read
+        form.ShowList([], "AI Dev Companion could not read the changes: access is denied"); // the list could not be read
         Assert.Equal("", Promise());
         var stats = form.SmokeStats();
         Assert.Equal("", stats.GetType().GetProperty("uninstallNote")!.GetValue(stats)); // what CI reads

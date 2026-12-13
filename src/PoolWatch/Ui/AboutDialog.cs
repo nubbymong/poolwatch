@@ -10,7 +10,7 @@ namespace PoolWatch.Ui;
 internal sealed record AboutFacts(string Version, string Monitoring, string Overhead, string DataRoot);
 
 /// <summary>
-/// About PoolWatch, in three columns: the version, what it monitors and what that costs, and the data folder; what
+/// About AI Dev Companion, in three columns: the version, what it monitors and what that costs, and the data folder; what
 /// PoolWatch changes and what goes over the network; and the credits and licences (<see cref="Credits.All"/>), each name
 /// a link to its page, in a list that scrolls when it is longer than the other two columns. The form sizes itself to its
 /// content, so nothing is cut off at any scaling, and fits a 1024 x 600 screen whole (it was 857 px tall in one column);
@@ -26,7 +26,7 @@ internal sealed class AboutDialog : Form
 
     /// <summary>What PoolWatch changes (SECURITY.md has every action).</summary>
     private const string Changes =
-        "PoolWatch watches and reads. It changes your PC only where you choose to: clearing the cache (now or automatically), " +
+        "AI Dev Companion watches and reads. It changes your PC only where you choose to: clearing the cache (now or automatically), " +
         "background services, scheduled tasks, startup apps, ending a program, starting at sign-in, replacing your own clear task, " +
         "a desktop shortcut for Codex, your own PATH entries and some tools' own variables (for the links under AppData), and, " +
         "when you turn it on, the token-leak guard's focus setting while you are signed in. " +
@@ -35,8 +35,8 @@ internal sealed class AboutDialog : Form
 
     /// <summary>What goes over the network: the update check, the one connection PoolWatch makes itself, and pages the browser opens.</summary>
     internal const string Network =
-        "PoolWatch sends nothing about your PC and has no telemetry. The only connection it makes itself is the daily check for a " +
-        "new version on GitHub, which you can turn off in Set up PoolWatch or in Settings; GitHub sees your IP address, as it does for any " +
+        "AI Dev Companion sends nothing about your PC and has no telemetry. The only connection it makes itself is the daily check for a " +
+        "new version on GitHub, which you can turn off in Set up AI Dev Companion or in Settings; GitHub sees your IP address, as it does for any " +
         "web page. Report an issue and the links below open a page in your " +
         "browser; Report an issue copies its text for you to paste into GitHub's form, and nothing is public until you submit it.";
 
@@ -53,7 +53,7 @@ internal sealed class AboutDialog : Form
     /// <param name="actions">What the links and buttons do; null (tests) leaves them inert.</param>
     internal AboutDialog(AboutFacts facts, UiActions? actions)
     {
-        Text = "About PoolWatch";
+        Text = "About AI Dev Companion";
         _overhead = facts.Overhead;
         Icon = TrayIcons.App;
         Font = new Font("Segoe UI", 9f);
@@ -85,7 +85,7 @@ internal sealed class AboutDialog : Form
 
         // The first column: PoolWatch itself.
         var left = Column();
-        Row(left, new Label { Text = $"PoolWatch {facts.Version}", AutoSize = true, Font = _title });
+        Row(left, new Label { Text = $"AI Dev Companion {facts.Version}", AutoSize = true, Font = _title });
         Row(left, Para("Watches the Windows kernel pool, finds what makes it grow, and can clear the cache."), bottom: 2);
         // Where PoolWatch lives: its source, releases and issues.
         string home = Credits.RepoUrl["https://".Length..];
@@ -109,12 +109,14 @@ internal sealed class AboutDialog : Form
 
         // The second column: what PoolWatch changes, and what goes over the network.
         var middle = Column();
-        Row(middle, Heading("What PoolWatch changes"));
+        Row(middle, Heading("What AI Dev Companion changes"));
         Row(middle, Para(Changes), bottom: 6);
         Row(middle, Para(Network), bottom: 0);
 
-        // The third column: the credits and licences, in a list as tall as the other two columns (it scrolls when longer).
+        // Keep the banner above the scrolling credits. The live report on the left can take a whole column.
         var right = Column();
+        var banner = new BrandBanner(width);
+        Row(right, banner, bottom: 6);
         var heading = Heading("Credits and licences");
         Row(right, heading);
         int bar = SystemInformation.GetVerticalScrollBarWidthForDpi(DeviceDpi);
@@ -131,7 +133,8 @@ internal sealed class AboutDialog : Form
             list.Controls.Add(link);
         }
         int tallest = Math.Max(left.GetPreferredSize(Size.Empty).Height, middle.GetPreferredSize(Size.Empty).Height);
-        int listHeight = Math.Max(S(200), tallest - heading.GetPreferredSize(Size.Empty).Height - S(4));
+        int headerHeight = banner.Height + banner.Margin.Vertical + heading.GetPreferredSize(Size.Empty).Height + heading.Margin.Vertical;
+        int listHeight = Math.Max(S(200), tallest - headerHeight);
         _creditsList = new Panel { AutoScroll = true, Size = new Size(width, listHeight), Margin = Padding.Empty };
         _creditsList.Controls.Add(list);
         right.Controls.Add(_creditsList);
@@ -200,7 +203,7 @@ internal sealed class AboutDialog : Form
     internal static string WriteBudgetText(BudgetFigures b, Core.Incidents.FoldersBehind behind, TimeSpan chartAge)
     {
         var text = new System.Text.StringBuilder();
-        text.Append($"Report folders (incidents and spawn storms): {Fmt.Bytes(b.Spent)} written since PoolWatch started. {Fmt.Bytes(b.SpentMust)} of it was what " +
+        text.Append($"Report folders (incidents and spawn storms): {Fmt.Bytes(b.Spent)} written since AI Dev Companion started. {Fmt.Bytes(b.SpentMust)} of it was what " +
                     "a reader needed at once (an incident opening, re-opening or closing, a trace, a new storm folder), written whatever the budget; " +
                     $"{Fmt.Bytes(b.SpentCanWait)} was writes that could wait, against their budget of {Fmt.Bytes(b.BytesPerHour)} an hour ({Fmt.Bytes(b.Burst)} burst): " +
                     $"{(b.SpentCanWait > b.CanWaitAllowance ? "over" : "within")} the {Fmt.Bytes(b.CanWaitAllowance)} it allows them so far. ");
@@ -247,8 +250,8 @@ internal sealed class AboutDialog : Form
                         $"and {SelfMeter.DiskBudgetBytesPerHour >> 20} MB of disk writes an hour";
         string from = SelfMeter.SteadyFromWords(TimeSpan.FromSeconds(o.JudgedFromSeconds));
         if (o.JudgedSeconds < SteadySeconds) // 0 until steady state starts
-            return $"Overhead: judged over its steady state, from {from} after PoolWatch starts, once that has lasted {SteadySeconds / 60} minutes " +
-                   $"(PoolWatch has run {(int)(Math.Max(0, o.WallSeconds) / 60)} min), against its budget: {budget}.";
+            return $"Overhead: judged over its steady state, from {from} after AI Dev Companion starts, once that has lasted {SteadySeconds / 60} minutes " +
+                   $"(AI Dev Companion has run {(int)(Math.Max(0, o.WallSeconds) / 60)} min), against its budget: {budget}.";
         return $"Overhead over {Fmt.Duration(TimeSpan.FromSeconds(o.JudgedSeconds))} of steady state (from {from} after start): CPU {o.JudgedCpuPercentOfOneCore:0.00}% " +
                $"of one core (budget {SelfMeter.CpuBudgetPercent.ToString(CultureInfo.InvariantCulture)}%), peak working set {Fmt.Bytes(o.JudgedPeakWorkingSetBytes)} " +
                $"(budget {SelfMeter.RamBudgetBytes >> 20} MB), disk writes {Fmt.Bytes(o.JudgedDiskWriteBytesPerHour)}/h (budget {SelfMeter.DiskBudgetBytesPerHour >> 20} MB/h)." +

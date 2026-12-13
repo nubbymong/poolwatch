@@ -42,15 +42,15 @@ internal sealed class ServicesTabView
         DeleteProfile = ListTabStyle.Style(Btn("Delete"), ListTabStyle.Kind.Link);
         DeleteProfile.Margin = Px(0, 3, 12, 3);
         ShowNotRunning.Margin = ShowProtected.Margin = Px(0, 6, 12, 0);
-        tips.SetToolTip(ShowNotRunning, "Also list the services that are not running now, those PoolWatch turned off among them. A service you ticked always shows.");
-        tips.SetToolTip(ShowProtected, "Also list the services PoolWatch never changes: security, Windows Update, input and audio, Hyper-V and WSL, and Windows' core.");
+        tips.SetToolTip(ShowNotRunning, "Also list the services that are not running now, including those the app turned off. A service you ticked always shows.");
+        tips.SetToolTip(ShowProtected, "Also list the services the app leaves alone: security, Windows Update, input and audio, Hyper-V and WSL, and Windows' core.");
         Agent = ListTabStyle.Style(Btn("Decide with your AI agent"), ListTabStyle.Kind.Accent);
         Agent.Image = Sparkle(S(15), SystemInformation.HighContrast ? SystemColors.ControlText : ListTabStyle.Accent);
         Agent.ImageAlign = ContentAlignment.MiddleLeft;
         Agent.TextImageRelation = TextImageRelation.ImageBeforeText;
         tips.SetToolTip(Agent, "Make a prompt for your AI agent: it asks how you use this PC, then suggests what to turn off.");
         ImportAnswer = ListTabStyle.Style(Btn("Import answer"), ListTabStyle.Kind.Plain);
-        tips.SetToolTip(ImportAnswer, "Read your agent's answer file. PoolWatch shows every suggestion before it changes anything.");
+        tips.SetToolTip(ImportAnswer, "Read your agent's answer file. The app shows every suggestion before it changes anything.");
         ImportAnswer.Margin = Px(8, 3, 0, 3);
         Agent.Click += (_, _) => AgentPromptRequested?.Invoke(this, EventArgs.Empty);
         ImportAnswer.Click += (_, _) => ImportAnswerRequested?.Invoke(this, EventArgs.Empty);
@@ -70,7 +70,7 @@ internal sealed class ServicesTabView
         // The bar at the bottom.
         Refresh = ListTabStyle.Style(Btn("Refresh"), ListTabStyle.Kind.Plain);
         PutBack = ListTabStyle.Style(Btn("Put back…"), ListTabStyle.Kind.Plain);
-        tips.SetToolTip(PutBack, "Put back a service PoolWatch turned off, set one that is off to its Windows default, or put them all back.");
+        tips.SetToolTip(PutBack, "Put back a service the app turned off, set one that is off to its Windows default, or put them all back.");
         TurnOff = ListTabStyle.Style(Btn(ServicesPageText.TurnOffText(0)), ListTabStyle.Kind.Primary);
         TurnOff.MinimumSize = new Size(S(150), 0);
         TurnOff.Margin = Px(8, 3, 0, 3);

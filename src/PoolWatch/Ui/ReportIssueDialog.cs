@@ -23,7 +23,7 @@ internal sealed class ReportIssueDialog : Form
     /// <summary>A report.json larger than this is not read for the incident's summary.</summary>
     private const int MaxReportJsonBytes = 16 << 20;
 
-    private const string DefaultTitle = "Problem report from PoolWatch";
+    private const string DefaultTitle = "Problem report from AI Dev Companion";
 
     private readonly MonitorEngine _engine;
     private readonly UiActions _actions;
@@ -31,7 +31,7 @@ internal sealed class ReportIssueDialog : Form
     private readonly IssueFacts _facts;
     private readonly string? _incident;
     private readonly TextBox _what = new() { Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, MaxLength = 4000 };
-    private readonly CheckBox _seen = new() { Text = "Include what PoolWatch saw (version, Windows, memory, kernel pool now)", AutoSize = true, Checked = true };
+    private readonly CheckBox _seen = new() { Text = "Include what AI Dev Companion saw (version, Windows, memory, kernel pool now)", AutoSize = true, Checked = true };
     private readonly CheckBox _withIncident = new() { Text = "Include the incident's summary", AutoSize = true, Checked = true };
     private readonly TextBox _preview = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
     private readonly Label _status = new() { AutoSize = true, ForeColor = SystemColors.GrayText, UseMnemonic = false, Visible = false };
@@ -173,7 +173,7 @@ internal sealed class ReportIssueDialog : Form
         var paths = _engine.Paths;
         string file = paths.Guard.CheckReal(Path.Combine(paths.EnsureDir(paths.ExportsDir), $"issue-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt"));
         File.WriteAllText(file, _fullText.ReplaceLineEndings("\r\n"), new UTF8Encoding(false));
-        ShowStatus("Saved in PoolWatch's exports folder.");
+        ShowStatus("Saved in AI Dev Companion's exports folder.");
         UiActions.ShowFile(file);
     }
 
@@ -211,12 +211,12 @@ internal sealed class ReportIssueDialog : Form
     /// <summary>
     /// The kernel pool now and its change over the last hour, as the status line measures it (a clear's drop added back, so
     /// growth before it still counts), with what PoolWatch's own cache clears of that hour freed said apart, as their result:
-    /// "12.0 GB (paged and non-paged pool), up 150 MB in the last hour; PoolWatch's own cache clear at 03:56 freed 1.3 GB, not
+    /// "12.0 GB (paged and non-paged pool), up 150 MB in the last hour; AI Dev Companion's own cache clear at 03:56 freed 1.3 GB, not
     /// counted in that change". While a clear is still being measured no change is told.
     /// </summary>
     internal static string KernelLine(TotalsNow totals) => totals.Total is not { } total ? "not measured yet"
         : Fmt.Bytes(total) + " (paged and non-paged pool), " + (totals.ChangeHour is not { } h ? "watched for less than an hour"
-            : totals.MeasuringUtc is { } m ? $"change in the last hour not known yet: PoolWatch's own cache clear at {m.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)} is being measured"
+            : totals.MeasuringUtc is { } m ? $"change in the last hour not known yet: AI Dev Companion's own cache clear at {m.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)} is being measured"
             : Change(h) + " in the last hour" + (totals.ClearedHour is { Bytes: > 0 } c ? $"; {Fmt.OwnClearsFreed(c.Bytes, c.OneAtUtc, seconds: false)}, not counted in that change" : ""));
 
     /// <summary>

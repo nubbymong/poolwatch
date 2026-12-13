@@ -117,7 +117,7 @@ public sealed class TrayAppNoticeTests
         Assert.Equal(1, asked);
         Assert.Empty(said);
         Start([], listens: false); // a headless run holds the mutex, or the tray app runs in another session
-        Assert.Equal(["box: PoolWatch is already running (see the tray)."], said);
+        Assert.Equal(["box: AI Dev Companion is already running (see the tray)."], said);
         said.Clear();
         asked = 0;
         Start(["--tray"], listens: true);
@@ -126,10 +126,10 @@ public sealed class TrayAppNoticeTests
         said.Clear();
         Start(["--headless"], listens: true);
         Assert.Equal(0, asked);
-        Assert.Equal(["console: PoolWatch is already running."], said);
+        Assert.Equal(["console: AI Dev Companion is already running."], said);
         // Program.Main passes the real ask, the console and the box.
         string program = UninstallerTests.OneLine(File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Program.cs")));
-        Assert.Contains("() => AlreadyRunning(opt, Engine.ShowSignal.Send, Console.Error.WriteLine, text => MessageBox.Show(text, \"PoolWatch\")),", program);
+        Assert.Contains("() => AlreadyRunning(opt, Engine.ShowSignal.Send, Console.Error.WriteLine, text => MessageBox.Show(text, \"AI Dev Companion\")),", program);
     }
 
     /// <summary>
@@ -542,7 +542,7 @@ public sealed class TrayAppNoticeTests
         Assert.True(section >= 0, "the setup has no [Registry] section");
         var entries = lines[(section + 1)..].TakeWhile(l => !l.StartsWith('[')).Where(l => !l.StartsWith(';') && l.Length > 0).ToList();
         Assert.Equal([
-            $@"Root: HKLM; Subkey: ""{key}""; ValueType: string; ValueName: ""DisplayName""; ValueData: ""PoolWatch""; Flags: uninsdeletekey",
+            $@"Root: HKLM; Subkey: ""{key}""; ValueType: string; ValueName: ""DisplayName""; ValueData: ""AI Dev Companion""; Flags: uninsdeletekey",
             $@"Root: HKLM; Subkey: ""{key}""; ValueType: string; ValueName: ""IconUri""; ValueData: ""{{app}}\poolwatch.png""; Flags: uninsdeletekey",
         ], entries);
         Assert.Single(lines, l => l == "[Registry]");
@@ -560,7 +560,7 @@ public sealed class TrayAppNoticeTests
         string e2e = File.ReadAllText(Path.Combine(root, "ci", "installer-e2e.ps1"));
         Assert.Contains("$aumidKey = 'HKLM:\\SOFTWARE\\Classes\\AppUserModelId\\" + id + "'", e2e);
         Assert.Contains("'THIRD-PARTY-NOTICES.md', 'poolwatch.png', ", e2e);
-        Assert.True(ScriptCode.CheckThenMarker(e2e, "Assert-True ($aumid.DisplayName -eq 'PoolWatch' -and $aumid.IconUri -eq (Join-Path $app 'poolwatch.png') -and (Test-Path -LiteralPath $aumid.IconUri)) \"",
+        Assert.True(ScriptCode.CheckThenMarker(e2e, "Assert-True ($aumid.DisplayName -eq 'AI Dev Companion' -and $aumid.IconUri -eq (Join-Path $app 'poolwatch.png') -and (Test-Path -LiteralPath $aumid.IconUri)) \"",
             "installer-notices-app-id-registered"), "the end-to-end test does not check the entry after the install, with its marker next");
         Assert.True(ScriptCode.CheckThenMarker(e2e, "Assert-True (-not (Test-Path -LiteralPath $aumidKey)) \"", "installer-notices-app-id-removed"),
             "the end-to-end test does not check that the uninstall removed the entry, with its marker next");

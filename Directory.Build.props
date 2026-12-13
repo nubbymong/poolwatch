@@ -6,9 +6,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Deterministic>true</Deterministic>
     <DebugType>embedded</DebugType>
-    <Version>1.1.2</Version>
+    <Version>1.2.0-beta.1</Version>
     <Company>PoolWatch</Company>
-    <Product>PoolWatch</Product>
+    <Product>AI Dev Companion</Product>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- Supply chain: every project's package graph, transitive packages included, is pinned with its content hash in
          packages.lock.json. CI (CI=true) restores in locked mode: a changed, added or substituted package fails the build

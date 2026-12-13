@@ -45,7 +45,7 @@ internal static class ProfileText
                 int k = p?.Services.Count ?? 0;
                 string on = onNow <= 0 ? "" : $"; {N(onNow)} of them {(onNow == 1 ? "is" : "are")} on now";
                 s = $"{choice.Name}: keeps {N(k)} service{(k == 1 ? "" : "s")} off{on}. " + (set.IsAtStart(choice.Name)
-                    ? $"Applied when PoolWatch starts, after {Minutes(set.DelayMinutes)}."
+                    ? $"Applied when the app starts, after {Minutes(set.DelayMinutes)}."
                     : "Applied only when you press Turn off.");
                 break;
         }
@@ -54,7 +54,7 @@ internal static class ProfileText
 
     /// <summary>
     /// After saving a profile applied at start while some of its services are on: "9 of Build box's services are on now.
-    /// PoolWatch turns them off 3 minutes after it next starts. Turn them off now?" (Yes goes through Turn off's own question).
+    /// The app turns them off 3 minutes after it next starts. Turn them off now?" (Yes goes through Turn off's own question).
     /// <paramref name="waiting"/>: the run at this start is still waiting to apply this profile, and it turns off what the
     /// profile listed then whatever the answer (<see cref="Engine.ProfileAtStart.Narrowed"/>), so the question says so.
     /// </summary>
@@ -62,11 +62,11 @@ internal static class ProfileText
     {
         string them = onNow == 1 ? "it" : "them";
         string still = waiting ? $" It is still waiting to apply {name} from this start, so those it listed then go off when that wait ends, whatever you answer." : "";
-        return $"{N(onNow)} of {name}'s services {(onNow == 1 ? "is" : "are")} on now. PoolWatch turns {them} off {Minutes(delayMinutes)} after it next starts.{still} Turn {them} off now?";
+        return $"{N(onNow)} of {name}'s services {(onNow == 1 ? "is" : "are")} on now. The app turns {them} off {Minutes(delayMinutes)} after it next starts.{still} Turn {them} off now?";
     }
 
     /// <summary>The tooltip of "Save as profile...": it also changes one of the owner's profiles, applying at start included.</summary>
-    public const string SaveTip = "Save the ticked services as a profile, or change one of yours: its services, and whether PoolWatch applies it when it starts.";
+    public const string SaveTip = "Save the ticked services as a profile, or change one of yours: its services, and whether the app applies it when it starts.";
 
     /// <summary>
     /// What Put back says when the profile applied at start lists services it turns on: that the profile would turn them
@@ -81,7 +81,7 @@ internal static class ProfileText
     }
 
     /// <summary>
-    /// "Build box, the profile PoolWatch applies when it starts, turns 2 of these services off again then: SysMain,
+    /// "Build box, the profile applied when the app starts, turns 2 of these services off again then: SysMain,
     /// MapsBroker. Put all back also takes them out of Build box, so they stay on." (one service, not of a list: "turns SysMain
     /// off again then").
     /// </summary>
@@ -89,7 +89,7 @@ internal static class ProfileText
     {
         bool one = held.Count == 1;
         string which = all ? $"{N(held.Count)} of these services off again then: {string.Join(", ", held)}" : $"{held[0]} off again then";
-        return $"{profile}, the profile PoolWatch applies when it starts, turns {which}. {action} also takes " +
+        return $"{profile}, the profile applied when the app starts, turns {which}. {action} also takes " +
                $"{(one ? "it" : "them")} out of {profile}, so {(one ? "it stays" : "they stay")} on.";
     }
 
@@ -113,7 +113,7 @@ internal static class ProfileText
 
     /// <summary>The save dialog's note when some ticked services cannot be in a profile (only services PoolWatch recognises can).</summary>
     public static string NotKept(int notKept) => notKept <= 0 ? ""
-        : $"{N(notKept)} ticked {(notKept == 1 ? "service is" : "services are")} not kept: a profile holds only services PoolWatch recognises.";
+        : $"{N(notKept)} ticked {(notKept == 1 ? "service is" : "services are")} not kept: a profile holds only services the app recognises.";
 
     /// <summary>The save dialog's note on applying at start.</summary>
     public const string AtStartNote = "At each start it turns off any of this profile's services that are on, for example after a Windows update. It never touches a protected service.";
@@ -135,10 +135,10 @@ internal static class ProfileText
     }
 
     public static string DeleteQuestion(string name, bool atStart = false) =>
-        $"Delete the profile {name}? The services stay as they are now; Put back turns back on the ones PoolWatch turned off." +
-        (atStart ? " PoolWatch then no longer applies it when it starts." : "");
+        $"Delete the profile {name}? The services stay as they are now; Put back turns back on the ones the app turned off." +
+        (atStart ? " The app stops applying this profile at startup." : "");
 
-    public const string SaveTitle = "PoolWatch: save profile", RenameTitle = "PoolWatch: rename profile", DeleteTitle = "PoolWatch: delete profile";
+    public const string SaveTitle = "AI Dev Companion: save profile", RenameTitle = "AI Dev Companion: rename profile", DeleteTitle = "AI Dev Companion: delete profile";
 
     private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..] + ".";
 }

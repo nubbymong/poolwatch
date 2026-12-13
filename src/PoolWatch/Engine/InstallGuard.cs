@@ -76,8 +76,8 @@ internal static partial class InstallGuard
         try { files = filesBelow(folder).ToList(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            return $"PoolWatch runs as administrator, and it could not list the files in {folder} to check that users without administrator " +
-                   $"rights cannot change them ({ex.Message}). Uninstall PoolWatch, delete that folder, and install it again.";
+            return $"AI Dev Companion runs as administrator, and it could not list the files in {folder} to check that users without administrator " +
+                   $"rights cannot change them ({ex.Message}). Uninstall AI Dev Companion, delete that folder, and install it again.";
         }
         foreach (var file in files)
             if (!Path.GetFullPath(file).Equals(own, StringComparison.OrdinalIgnoreCase) && Explain(places.UserWritable(file), Path.GetFullPath(file)) is { } not) return not;
@@ -104,11 +104,11 @@ internal static partial class InstallGuard
     private static string? Explain(OpenPlace? open, string full)
     {
         if (open is null) return null;
-        string start = "PoolWatch runs as administrator and must not run from a folder you can write to without administrator " +
+        string start = "AI Dev Companion runs as administrator and must not run from a folder you can write to without administrator " +
                        "rights (an attacker could replace it there).\n\n" +
                        $"It is at:\n{full}\n\n";
         string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        string reinstall = $"Uninstall PoolWatch, delete that folder, and install it again to {programFiles}\\PoolWatch: setup gives a new " +
+        string reinstall = $"Uninstall AI Dev Companion, delete that folder, and install it again to {programFiles}\\PoolWatch: setup gives a new " +
                            "folder and its files the permissions of Program Files.";
         return open.Because switch
         {
@@ -118,23 +118,23 @@ internal static partial class InstallGuard
                 start + $"The permissions of {full} let users without administrator rights change it (a file moved there keeps the " +
                 $"permissions it had). The folder is {open.Folder}. " + reinstall,
             OpenBecause.Unreadable or OpenBecause.NotThere => // not there: the running exe, renamed or moved since it started
-                start + $"PoolWatch could not read the permissions of {open.Program}, {open.Folder} or a folder above it, so it cannot " +
+                start + $"AI Dev Companion could not read the permissions of {open.Program}, {open.Folder} or a folder above it, so it cannot " +
                 "tell whether users without administrator rights may change them. " + reinstall,
             OpenBecause.Link =>
-                start + $"{full} is a link to a file elsewhere, so PoolWatch cannot check the folders that file is in. " + reinstall,
+                start + $"{full} is a link to a file elsewhere, so AI Dev Companion cannot check the folders that file is in. " + reinstall,
             OpenBecause.LinkedFolder =>
                 start + $"{Path.GetDirectoryName(full)} leads through a link to {open.Folder}, a place outside Program Files. " + reinstall,
             OpenBecause.InItsFolder =>
-                start + $"The permissions of {open.Program}, in PoolWatch's folder, let users without administrator rights change it, " +
-                "and PoolWatch loads what is in its folder. " + reinstall,
+                start + $"The permissions of {open.Program}, in AI Dev Companion's folder, let users without administrator rights change it, " +
+                "and AI Dev Companion loads what is in its folder. " + reinstall,
             OpenBecause.LinkInItsFolder =>
-                start + $"{open.Program}, in PoolWatch's folder, is a link to something elsewhere, which PoolWatch cannot check. " + reinstall,
+                start + $"{open.Program}, in AI Dev Companion's folder, is a link to something elsewhere, which AI Dev Companion cannot check. " + reinstall,
             OpenBecause.TooMuchInItsFolder =>
-                start + $"{open.Folder} holds more than {MaxEntriesInItsFolder:N0} files and folders, more than PoolWatch's own, so " +
-                "PoolWatch does not check them all. " + reinstall,
+                start + $"{open.Folder} holds more than {MaxEntriesInItsFolder:N0} files and folders, more than AI Dev Companion's own, so " +
+                "AI Dev Companion does not check them all. " + reinstall,
             OpenBecause.TooDeepInItsFolder =>
                 start + $"{open.Folder} holds folders more than {MaxDepthInItsFolder} levels deep ({open.Program}), far deeper than " +
-                "PoolWatch's own, so PoolWatch does not check them all. " + reinstall,
+                "the app normally needs, so AI Dev Companion does not check them all. " + reinstall,
             _ => start + $"The permissions of {open.Folder} or a folder above it let users without administrator rights change what is " +
                  "in it. " + reinstall,
         };

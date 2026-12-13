@@ -26,10 +26,10 @@ internal static class LogonTaskPolicy
     public static string? WhyNotRegister(string? exePath, bool allowAnyLocation, bool uiSmoke, IEnumerable<string> adminRoots)
     {
         if (uiSmoke) return "the CI UI test never creates a logon task";
-        if (allowAnyLocation) return "this PoolWatch runs with --allow-any-location, from a folder that is not administrator-only; such a location is never started with highest privileges at logon";
-        if (exePath is null) return "PoolWatch's own path is not known";
+        if (allowAnyLocation) return "this AI Dev Companion runs with --allow-any-location, from a folder that is not administrator-only; such a location is never started with highest privileges at logon";
+        if (exePath is null) return "AI Dev Companion's own path is not known";
         if (!InstallGuard.IsUnderAdminRoot(exePath, adminRoots))
-            return $"PoolWatch runs from {exePath}, a folder you can write to without administrator rights; install it to " +
+            return $"AI Dev Companion runs from {exePath}, a folder you can write to without administrator rights; install it to " +
                    $"{Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)}\\PoolWatch and start it from there first";
         return null;
     }
@@ -148,20 +148,20 @@ internal static class LogonTaskPolicy
         var only = actions[0];
         string literal = only.Command.Trim().Trim('"');
         string? differs =
-            actions.Count != 1 ? $"it has {actions.Count} actions, where PoolWatch's has one" :
+            actions.Count != 1 ? $"it has {actions.Count} actions, where AI Dev Companion's has one" :
             currentExeTrusted && currentExe is not null && !IsThisLauncher(literal, currentExe)
-                ? $"it starts {literal} rather than this PoolWatch's launcher ({LaunchGate.ExpectedLauncher(currentExe)})" :
+                ? $"it starts {literal} rather than this AI Dev Companion's launcher ({LaunchGate.ExpectedLauncher(currentExe)})" :
             !string.Equals((only.Arguments ?? "").Trim(), TaskArguments, StringComparison.Ordinal)
-                ? $"it starts PoolWatch with \"{(only.Arguments ?? "").Trim()}\" rather than {TaskArguments}" :
-            !string.IsNullOrWhiteSpace(only.WorkingDirectory) ? $"it starts PoolWatch in {only.WorkingDirectory.Trim()}" :
-            !isThisAccount(task.UserId) ? $"it runs as {(string.IsNullOrEmpty(task.UserId) ? "an account PoolWatch could not read" : task.UserId)}, not as you" :
+                ? $"it starts AI Dev Companion with \"{(only.Arguments ?? "").Trim()}\" rather than {TaskArguments}" :
+            !string.IsNullOrWhiteSpace(only.WorkingDirectory) ? $"it starts AI Dev Companion in {only.WorkingDirectory.Trim()}" :
+            !isThisAccount(task.UserId) ? $"it runs as {(string.IsNullOrEmpty(task.UserId) ? "an account AI Dev Companion could not read" : task.UserId)}, not as you" :
             task.LogonType != InteractiveToken ? "it does not run in your session when you sign in" :
-            judgeRunLevel && task.Highest is null ? "PoolWatch could not read whether it runs with highest privileges" :
+            judgeRunLevel && task.Highest is null ? "AI Dev Companion could not read whether it runs with highest privileges" :
             judgeRunLevel && task.Highest == false ? "it does not run with highest privileges" : null;
         if (differs is null) return new(Judgement.Fine, first, null, false);
         return new(Judgement.Untrusted, literal,
-            $"Your PoolWatch logon task is not the one PoolWatch makes: {differs}. Only PoolWatch's own task should start it at " +
-            "every logon; this one could start PoolWatch in a way you did not choose.", CanRePoint(currentExe, currentExeTrusted), task.Enabled, task.SignInTrigger);
+            $"Your AI Dev Companion logon task is not the one AI Dev Companion makes: {differs}. Only AI Dev Companion's own task should start it at " +
+            "every logon; this one could start AI Dev Companion in a way you did not choose.", CanRePoint(currentExe, currentExeTrusted), task.Enabled, task.SignInTrigger);
     }
 
     /// <summary>Whether <paramref name="program"/> is the launcher of the PoolWatch at <paramref name="currentExe"/>, under either of its names in its install folder.</summary>
@@ -192,17 +192,17 @@ internal static class LogonTaskPolicy
     /// <summary>Pure: what is said about a task whose <paramref name="program"/>, with PoolWatch's name, is not a launcher (<paramref name="state"/>).</summary>
     internal static string OutdatedMessage(string program, LaunchGate.LauncherState state, bool highest)
     {
-        string start = $"Your PoolWatch logon task starts {program}{(highest ? " with highest privileges" : "")}, ";
-        const string environment = "at sign-in PoolWatch would get your account's environment as it is, not the clean one its launcher gives it.";
+        string start = $"Your AI Dev Companion logon task starts {program}{(highest ? " with highest privileges" : "")}, ";
+        const string environment = "at sign-in AI Dev Companion would get your account's environment as it is, not the clean one its launcher gives it.";
         return start + state switch
         {
-            LaunchGate.LauncherState.NotThere => "which is not there, so PoolWatch does not start when you sign in.",
+            LaunchGate.LauncherState.NotThere => "which is not there, so AI Dev Companion does not start when you sign in.",
             // Which of the two is older cannot be told from here: only an older program left under the launcher's name
             // starts without the launcher's environment.
             LaunchGate.LauncherState.OtherVersion =>
-                $"which is not of the same version as the PoolWatch below it ({Path.Combine(Path.GetDirectoryName(program) ?? "", LaunchGate.AppFolderName, LaunchGate.ProgramFileName)}). " +
+                $"which is not of the same version as the AI Dev Companion below it ({Path.Combine(Path.GetDirectoryName(program) ?? "", LaunchGate.AppFolderName, LaunchGate.ProgramFileName)}). " +
                 "If it is an older PoolWatch without a launcher, left there when a newer copy was unpacked over it, " + environment,
-            _ => "which is not PoolWatch's launcher (it is PoolWatch's program itself, or an older PoolWatch without a launcher), so " + environment,
+            _ => "which is not AI Dev Companion's launcher (it is AI Dev Companion's program itself, or an older PoolWatch without a launcher), so " + environment,
         };
     }
 
@@ -218,12 +218,12 @@ internal static class LogonTaskPolicy
         string shown = program.Length == 0 ? "(no program)" : program;
         string message = why switch
         {
-            Why.NotAProgram => $"Your PoolWatch logon task runs {program}{highest} at every logon. PoolWatch cannot check what such an action loads, and it may be " +
+            Why.NotAProgram => $"Your AI Dev Companion logon task runs {program}{highest} at every logon. AI Dev Companion cannot check what such an action loads, and it may be " +
                                "changeable without administrator rights.",
-            Why.Variable => $"Your PoolWatch logon task starts {shown}{highest} at every logon, a program named through an environment variable: Task Scheduler " +
+            Why.Variable => $"Your AI Dev Companion logon task starts {shown}{highest} at every logon, a program named through an environment variable: Task Scheduler " +
                             "fills it in from your account's environment, which a program you run can change without administrator rights, and so choose " +
                             "what is started as administrator at your next logon.",
-            _ => $"Your PoolWatch logon task starts {shown}{highest} at every logon, from a folder you can write to without administrator rights: a " +
+            _ => $"Your AI Dev Companion logon task starts {shown}{highest} at every logon, from a folder you can write to without administrator rights: a " +
                  "program you run could replace that file and be started as administrator at your next logon.",
         };
         return new(Judgement.Untrusted, program, message, canRePoint, task.Enabled, task.SignInTrigger);
@@ -271,8 +271,8 @@ internal sealed class LogonTaskCheck(ILogonTasks tasks, Func<LogonTaskPolicy.Ver
         bool none = signInTrigger == LogonTaskPolicy.Trigger.None;
         string text = "";
         if (off.Count > 0) text += $"; {string.Join(" and ", off)} {(off.Count == 1 ? "stays off, as it is" : "stay off, as they are")} now";
-        if (none) text += "; it has no sign-in trigger now, and gets PoolWatch's, turned off, as its only trigger";
-        if (off.Count > 0 || none) text += $", so PoolWatch does not start when you sign in ({SignInStates.TickInSettings}, when you want it to)";
+        if (none) text += "; it has no sign-in trigger now, and gets AI Dev Companion's, turned off, as its only trigger";
+        if (off.Count > 0 || none) text += $", so AI Dev Companion does not start when you sign in ({SignInStates.TickInSettings}, when you want it to)";
         if (unknown.Count > 0)
             text += $"; {string.Join(" and ", unknown)} {(unknown.Count == 1 ? "is turned on, as whether it was" : "are turned on, as whether they were")} on could not be read";
         return text;
@@ -291,7 +291,7 @@ internal sealed class LogonTaskCheck(ILogonTasks tasks, Func<LogonTaskPolicy.Ver
             [var a, var b] => $"; {a} and {b} stay off, as they were",
             _ => "",
         };
-        if (signInTrigger == LogonTaskPolicy.Trigger.None) text += "; it has PoolWatch's sign-in trigger, turned off, as it had none";
+        if (signInTrigger == LogonTaskPolicy.Trigger.None) text += "; it has AI Dev Companion's sign-in trigger, turned off, as it had none";
         return text + unknown switch
         {
             [var one] => $"; {one} is turned on, as whether it was on could not be read",
@@ -320,7 +320,7 @@ internal sealed class LogonTaskCheck(ILogonTasks tasks, Func<LogonTaskPolicy.Ver
             // A task that is there but cannot be read cannot be judged: it is asked about as one that is not safe, and
             // nothing is done to it unless the owner says so.
             v = new(LogonTaskPolicy.Judgement.Untrusted, null,
-                $"Your PoolWatch logon task could not be read ({ex.Message}), so PoolWatch cannot tell what it starts at every logon.",
+                $"Your AI Dev Companion logon task could not be read ({ex.Message}), so AI Dev Companion cannot tell what it starts at every logon.",
                 currentExeTrusted && currentExe is not null, On: null, SignInTrigger: null);
         }
         if (v.Judgement is not (LogonTaskPolicy.Judgement.Untrusted or LogonTaskPolicy.Judgement.Outdated)) return v;
@@ -333,11 +333,11 @@ internal sealed class LogonTaskCheck(ILogonTasks tasks, Func<LogonTaskPolicy.Ver
         // RePointKeeps).
         if (answer == Answer.RePoint && v.CanRePoint)
             outcome = tasks.RegisterCurrent(on: v.On != false, signInTrigger: v.SignInTrigger is not (LogonTaskPolicy.Trigger.Off or LogonTaskPolicy.Trigger.None)) is { } err
-                ? $"it could not be replaced with PoolWatch's own task, which starts {target}: {err}"
-                : $"you replaced it with PoolWatch's own task, which starts {target}{RePointKept(v.On, v.SignInTrigger)}";
+                ? $"it could not be replaced with AI Dev Companion's own task, which starts {target}: {err}"
+                : $"you replaced it with AI Dev Companion's own task, which starts {target}{RePointKept(v.On, v.SignInTrigger)}";
         else if (answer == Answer.Remove)
             outcome = tasks.Remove() is { } err ? $"it could not be removed: {err}" : "you removed it";
-        else outcome = "it was left as it is (PoolWatch asks again at the next start)";
+        else outcome = "it was left as it is (AI Dev Companion asks again at the next start)";
         log("logon task: " + outcome);
         finding(new Finding
         {

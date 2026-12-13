@@ -72,14 +72,18 @@ internal sealed class GuardNotices : IGuardUi
     {
         var f = new Form
         {
-            Text = "PoolWatch: token-leak guard", Icon = TrayIcons.App, FormBorderStyle = FormBorderStyle.FixedToolWindow, ShowInTaskbar = true, TopMost = true,
-            StartPosition = FormStartPosition.Manual, Width = 460, Height = 190, Font = new Font("Segoe UI", 9f),
+            Text = "AI Dev Companion: token-leak guard", Icon = TrayIcons.App, TopMost = true,
         };
-        var label = new TextBox { Text = text.Replace("\n", Environment.NewLine), Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, BackColor = SystemColors.Control, TabStop = false };
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(6) };
-        foreach (var (lbl, action) in buttons)
+        NoticeStyle.Apply(f);
+        var label = NoticeStyle.Body();
+        label.Text = text.Replace("\n", Environment.NewLine);
+        var bar = NoticeStyle.Actions();
+        // The trailing choice cancels even when it has work to do, such as completing the click request.
+        for (int i = buttons.Length - 1; i >= 0; i--)
         {
-            var b = new Button { Text = lbl, AutoSize = true };
+            var (lbl, action) = buttons[i];
+            var b = NoticeStyle.Choice(f, lbl, primary: i == 0);
+            if (i == buttons.Length - 1) f.CancelButton = b;
             b.Click += async (_, _) =>
             {
                 if (action is null) { f.Close(); return; }
