@@ -1070,7 +1070,7 @@ try {
         Assert-True ($setupLog -match 'Windows puts this version of AI Dev Companion in place the next time it restarts') "${name}: the setup says Windows puts this version in place at the next restart"
         Write-Host 'CHECK-RAN: upgrade-file-held'
     }
-    Assert-True ((Get-UninstallLog 'upgrade-file-held-again') -match 'An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it\.') 'the setup run again before the restart finishes at the restart too, after the first'
+    Assert-True ((Get-UninstallLog 'upgrade-file-held-again') -match 'An earlier setup or uninstall finishes when Windows restarts, so this setup will finish after it\.') 'the setup run again before the restart finishes at the restart too, after the first'
     $moves = @((Get-RestartWork) | Where-Object { $_.To -ieq $exe })
     Assert-True ($moves.Count -eq 2 -and [string]::CompareOrdinal($moves[1].From, $moves[0].From) -gt 0) "both runs' moves of app\PoolWatch.exe are in Windows' list, the second run's last ($(@($moves | ForEach-Object { $_.From }) -join ', '))"
     if ($moves.Count -gt 0 -and (Test-Path -LiteralPath $moves[-1].From)) { $hash = (Get-FileHash -LiteralPath $moves[-1].From).Hash }
@@ -1352,10 +1352,21 @@ foreach ($fixture in $stableInstallers) {
     $original = Get-Entry
     Assert-True ($original.DisplayName -eq 'PoolWatch' -and $original.DisplayVersion -eq $fixture.Version) "$step registered PoolWatch at the pinned version"
     Assert-True (Test-OnlyPoolWatchStartEntry) "$step stable setup has one Start entry pointing to the launcher"
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or -not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+        throw "$step stable app or launcher was not installed"
+    }
     $oldAppHash = (Get-FileHash -LiteralPath $exe).Hash
+    $oldLauncherHash = (Get-FileHash -LiteralPath $launcher).Hash
 
     $code = Invoke-Installed "$step-service-off" @('--service-off', $service)
     Assert-True ($code -eq 0 -and (Get-StartMode $service) -eq 'Disabled') "$step recorded a reversible service change"
+    $fixtureSettings = Join-Path $data "settings.json"
+    $fixtureReport = Join-Path $data "incidents\stable-upgrade-fixture\report.md"
+    New-Item -ItemType Directory -Force (Split-Path $fixtureReport) | Out-Null
+    Set-Content -LiteralPath $fixtureSettings -Value '{"checkForUpdates":false}'
+    Set-Content -LiteralPath $fixtureReport -Value "Synthetic report from PoolWatch $($fixture.Version)"
+    $fixtureData = @{}
+    foreach ($path in $fixtureSettings, $fixtureReport) { $fixtureData[$path] = (Get-FileHash -LiteralPath $path).Hash }
     $stableTask = @{
         TaskName = 'PoolWatch'
         TaskPath = '\'
@@ -1370,15 +1381,20 @@ foreach ($fixture in $stableInstallers) {
     $rolledBack = Get-Entry
     Assert-True ($code -ne 0 -and $code -ne 3010) "$step denied Uninstall entry causes rollback (exit $code)"
     Assert-True ($rolledBack.DisplayName -eq $original.DisplayName -and $rolledBack.DisplayVersion -eq $original.DisplayVersion) "$step rollback preserved the stable registered identity"
-    Assert-True ((Get-FileHash -LiteralPath $exe).Hash -eq $oldAppHash -and (Test-OnlyPoolWatchStartEntry)) "$step rollback left the stable program and one usable Start entry"
+    $rolledBackAppHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash }
+    $rolledBackLauncherHash = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-FileHash -LiteralPath $launcher).Hash }
+    Assert-True ($rolledBackAppHash -eq $oldAppHash -and $rolledBackLauncherHash -eq $oldLauncherHash -and (Test-OnlyPoolWatchStartEntry)) "$step rollback left the stable program and one usable Start entry"
     Write-Host 'CHECK-RAN: stable-upgrade-rollback'
 
     # With the stable app locked, the upgrade and its retry both defer file moves to the restart.
     $holder = Start-Holder $exe
     try {
         foreach ($attempt in "$step-locked", "$step-retry") {
+            # Earlier passes already prove these deferred installs do not request an automatic restart.
             $code = Invoke-Setup $attempt $silent
-            Assert-True ($code -eq 3010 -and (Get-FileHash -LiteralPath $exe).Hash -eq $oldAppHash) "$attempt leaves the stable app in place until restart (exit $code)"
+            $heldAppHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash }
+            $pendingLauncherHash = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-FileHash -LiteralPath $launcher).Hash }
+            Assert-True ($code -eq 3010 -and $heldAppHash -eq $oldAppHash -and $pendingLauncherHash -eq $oldLauncherHash) "$attempt leaves the stable launcher and app in place until restart (exit $code)"
             Assert-True (Test-OnlyPoolWatchStartEntry) "$attempt leaves one Start entry pointing to the installed launcher"
         }
         Write-Host 'CHECK-RAN: stable-upgrade-retry'
@@ -1388,11 +1404,19 @@ foreach ($fixture in $stableInstallers) {
     $task = Get-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' -ErrorAction SilentlyContinue
     Assert-True ($installed.DisplayName -eq 'AI Dev Companion' -and $installed.DisplayVersion -ne $original.DisplayVersion) "$step upgrade registered AI Dev Companion"
     Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0 -and (Test-OnlyPoolWatchStartEntry)) "$step restart finished and left one Start entry"
-    Assert-True ((Get-FileHash -LiteralPath $exe).Hash -ne $oldAppHash -and (Get-Item $launcher).VersionInfo.ProductVersion -eq (Get-Item $exe).VersionInfo.ProductVersion) "$step new launcher and app are both in place"
+    $newAppHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash }
+    $newAppVersion = if ($newAppHash) { (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion }
+    $newLauncherVersion = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-Item -LiteralPath $launcher).VersionInfo.ProductVersion }
+    Assert-True ($newAppHash -and $newAppHash -ne $oldAppHash -and $newAppVersion -and $newAppVersion -eq $newLauncherVersion) "$step new launcher and app are both in place"
     Assert-True ($null -ne $task -and $task.State -eq 'Disabled' -and $task.Actions.Execute -eq $launcher) "$step sign-in task stays disabled and still points to the launcher"
+    foreach ($path in $fixtureSettings, $fixtureReport) {
+        $hash = if (Test-Path -LiteralPath $path -PathType Leaf) { (Get-FileHash -LiteralPath $path).Hash }
+        Assert-True ($hash -eq $fixtureData[$path]) "$step preserved $(Split-Path $path -Leaf)"
+    }
     Write-Host 'CHECK-RAN: stable-upgrade-installed'
 
-    $code = Invoke-Installed "$step-changes" @('--changes-dump', "$Out\$step-changes.json")
+    $code = Invoke-Installed "$step-changes" @('--changes-dump', "$Out\$step-changes.json", '--out', $Out)
+    if ($code -ne 0) { throw "$step could not read the stable changes (exit $code)" }
     $changes = @(Get-Content -LiteralPath "$Out\$step-changes.json" -Raw | ConvertFrom-Json)
     Assert-True ($code -eq 0 -and @($changes | Where-Object { $_.id -eq "service:$($service.ToLowerInvariant())" }).Count -eq 1) "$step upgraded app can still read the stable service change"
     Uninstall "$step-uninstall-keep" @('/KEEPCHANGES')

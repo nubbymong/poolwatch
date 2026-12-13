@@ -346,12 +346,12 @@ const
   PartlyPutBackPrefix = 'Partly put back: ';
   NotPutBackPrefix = 'Could not put back: ';
   { The heading the notices after the cleanup list the changes put back only in part under, ahead of the rest. }
-  PartlyPutBackHeading = 'PoolWatch put back these changes only in part:';
+  PartlyPutBackHeading = 'AI Dev Companion put back these changes only in part:';
   { The heading of each box that names more of them, after a /DELETEDATA uninstall started by hand
     (ShowRestPutBackInPart): the first and the last it names, and how many there are. }
-  PartlyPutBackMoreHeading = 'PoolWatch put back these changes only in part (%d to %d of %d):';
+  PartlyPutBackMoreHeading = 'AI Dev Companion put back these changes only in part (%d to %d of %d):';
   { The same heading for a box that names one of them: which one, and how many there are. }
-  PartlyPutBackOneMoreHeading = 'PoolWatch put back this change only in part (%d of %d):';
+  PartlyPutBackOneMoreHeading = 'AI Dev Companion put back this change only in part (%d of %d):';
   { At most this many changes are named in a question or a notice, so each box fits on the screen. }
   MaxShown = 10;
   { A name shown in a box is cut to MaxNameShown characters, and a whole line to MaxLineShown: a startup app's name is
@@ -1468,7 +1468,7 @@ begin
     Exit;
   RestartWorkLooked := True;
   if RestartWorkPending(App) then
-    FinishAtNextRestart('An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it.');
+    FinishAtNextRestart('An earlier setup or uninstall finishes when Windows restarts, so this setup will finish after it.');
 end;
 
 { Where [Files] puts PoolWatch's files: the install folder, or StageDir when the setup finishes at the next restart.
@@ -2480,7 +2480,7 @@ begin
   if Held then
   begin
     FinishFiles := HeldAll;
-    FinishAtNextRestart('Some of PoolWatch''s files are in use, so they cannot be replaced now. Each is listed below with what has it open.');
+    FinishAtNextRestart('Some app files are in use and can only be replaced after a restart. Each is listed below with what has it open.');
   end
   else if not FinishAtRestart then
   begin
@@ -3737,22 +3737,22 @@ begin
     Exit;
   if ListRead then
   begin
-    Text := 'These are the changes PoolWatch made on this PC that are still in effect. Uninstalling puts each one back ' +
-      'as it was before PoolWatch changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount);
+    Text := 'These are the changes AI Dev Companion made on this PC that are still in effect. Uninstalling puts each one back ' +
+      'as it was before AI Dev Companion changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount);
     if CaveatList <> '' then
       Text := Text + #13#10 + CaveatList;
     if LeftCount > 0 then
       Text := Text + #13#10#13#10 + 'Uninstalling cannot put these back:' + #13#10 + LeftList + MoreLine(LeftCount);
   end
   else
-    Text := 'PoolWatch could not list its changes just now. Uninstalling puts back each change it recorded, or says ' +
+    Text := 'AI Dev Companion could not list its changes just now. Uninstalling puts back each change it recorded, or says ' +
       'why it could not.' + #13#10#13#10 + CaveatIfGuardWasOn;
   SetArrayLength(Labels, 2);
-  Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before PoolWatch.';
-  Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. PoolWatch still removes its own sign-in task and desktop ' +
+  Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before AI Dev Companion.';
+  Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. AI Dev Companion still removes its own sign-in task and desktop ' +
     'shortcut, which would start files that are about to be removed.';
   try
-    Result := TaskDialogMsgBox('Put back what PoolWatch changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO;
+    Result := TaskDialogMsgBox('Put back what AI Dev Companion changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO;
   except
     Log('The question could not be shown (' + GetExceptionMessage + '): every change is to be put back, the default.');
     Result := True;
@@ -3811,16 +3811,16 @@ begin
   Lines := SummaryLines(DataDir, PutBackPrefix, MaxSummaryShown, Count);
   Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount);
   if (Count < 0) or (PartCount < 0) then
-    Result := 'PoolWatch put back every change it recorded. Its summary could not be read, so this does not say whether one ' +
+    Result := 'AI Dev Companion put back every change it recorded. Its summary could not be read, so this does not say whether one ' +
       'was put back only in part (a service not started again, say).'
   else if Count + PartCount = 0 then
-    Result := 'PoolWatch had no changes on this PC to put back.'
+    Result := 'AI Dev Companion had no changes on this PC to put back.'
   else if Count = 0 then
     Result := PartlyPutBackHeading + #13#10 + Part
   else if PartCount = 0 then
-    Result := 'PoolWatch put back each of these changes:' + #13#10 + Lines
+    Result := 'AI Dev Companion put back each of these changes:' + #13#10 + Lines
   else
-    Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'PoolWatch put back each of these changes:' + #13#10 + Lines;
+    Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'AI Dev Companion put back each of these changes:' + #13#10 + Lines;
   if (Count + PartCount <> 0) and (CaveatList <> '') then
     Result := Result + #13#10 + CaveatList
   else if (Count + PartCount <> 0) and not ListRead then
@@ -3839,7 +3839,7 @@ begin
     Result := 'Some changes could not be put back:' + #13#10 + Lines + #13#10#13#10
   else
     Result := 'Some changes could not be put back. ';
-  Result := Result + 'They stay listed in ' + DataDir + ', so PoolWatch can still put them back if you install it again. ' +
+  Result := Result + 'They stay listed in ' + DataDir + ', so AI Dev Companion can still put them back if you install it again. ' +
     'uninstall-summary.txt there says what was put back and what was not, and why.';
   Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount);
   if PartCount > 0 then
@@ -3945,7 +3945,7 @@ begin
         Text := Text + ', with what was not done';
       Text := Text + '. Answer No to keep it.';
     end;
-    Result := MsgBox(Text + #13#10#13#10 + 'Also delete PoolWatch''s reports, logs and settings (' + DataDir + ')?',
+    Result := MsgBox(Text + #13#10#13#10 + 'Also delete AI Dev Companion''s reports, logs and settings (' + DataDir + ')?',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end;
 end;
@@ -4123,8 +4123,8 @@ var
   FolderGoes: Boolean;
 begin
   FolderGoes := (RestartFailed + RestartStays = 0) and (RestartGiven > RestartCount);
-  Result := 'Some of PoolWatch''s files or folders could not be removed now: another program has them in use, or an ' +
-    'earlier update of PoolWatch finishes at the next restart.';
+  Result := 'Some app files or folders remain in use, or an ' +
+    'earlier update finishes at the next restart.';
   if (RestartCount > 0) and FolderGoes then
     Result := Result + ' Windows deletes them, and the folder ' + App + ', when it next restarts:' + RestartList +
       MoreLine(RestartCount)
@@ -4135,14 +4135,14 @@ begin
   if (RestartCount > MaxShown) and (ExpandConstant('{log}') <> '') then
     Result := Result + ' The uninstaller''s log, ' + ExpandConstant('{log}') + ', names each of them.';
   if RestartFailed > 0 then
-    Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of PoolWatch''s files or ' +
+    Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of AI Dev Companion''s files or ' +
       'folders to delete at the restart.', [RestartFailed]);
   if RestartStays > 0 then
-    Result := Result + #13#10#13#10 + Format('An earlier update of PoolWatch may have Windows move %d of its files ' +
+    Result := Result + #13#10#13#10 + Format('An earlier update of AI Dev Companion may have Windows move %d of its files ' +
       'into %s at the restart, where they would stay after it: the uninstaller could not make their place ready for ' +
       'Windows to delete after the move.', [RestartStays, App]);
   if RestartFailed + RestartStays > 0 then
-    Result := Result + ' After the restart, delete what is left of ' + App + ', and PoolWatch''s Start menu entry if ' +
+    Result := Result + ' After the restart, delete what is left of ' + App + ', and the PoolWatch shortcut in Start if ' +
       'it is still there.';
   Result := Result + #13#10#13#10 + 'The uninstaller does not restart Windows: restart it when it suits you.';
 end;
@@ -4231,7 +4231,7 @@ begin
   Accounts := '';
   if not IsLink(Dir) then
     FindDataLeft(Dir, '', List, Count);
-  Text := 'PoolWatch''s reports, logs and settings could not all be deleted: what is left of ' + Dir + ' is still in ' +
+  Text := 'AI Dev Companion''s reports, logs and settings could not all be deleted: what is left of ' + Dir + ' is still in ' +
     'use, or could not be deleted for another reason.';
   if Count > 0 then
     Text := Text + ' These files are left:' + List + MoreLine(Count);
@@ -4317,17 +4317,17 @@ begin
           if Code = ExitNotAllPutBack then
             MsgBox(NotAllPutBack(DataDir), mbInformation, MB_OK)
           else if (Code = ExitOtherDataFolder) and KeepChanges then
-            MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
-              'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so PoolWatch can still ' +
+            MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
+              'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so AI Dev Companion can still ' +
               'put them back if you install it again. Neither folder is deleted: check them, then delete them yourself.',
               mbInformation, MB_OK)
           else if Code = ExitOtherDataFolder then
-            MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
-              'starts with PoolWatch.safe-). PoolWatch put back what it could from there; uninstall-summary.txt in that folder ' +
+            MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
+              'starts with PoolWatch.safe-). AI Dev Companion put back what it could from there; uninstall-summary.txt in that folder ' +
               'says what was put back and what was not, and why. Neither folder is deleted: check them, then delete them ' +
               'yourself.', mbInformation, MB_OK)
           else if KeepChanges and (PutBackChoice = ChoiceAsk) then
-            MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so PoolWatch can still put them back ' +
+            MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so AI Dev Companion can still put them back ' +
               'if you install it again.', mbInformation, MB_OK);
         end;
       end;

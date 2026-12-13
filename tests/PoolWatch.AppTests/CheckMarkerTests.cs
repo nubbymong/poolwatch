@@ -103,7 +103,13 @@ public class CheckMarkerTests
             Assert.Contains($"installer-e2e.ps1 {id}", List());
         }
         Assert.Contains("foreach ($fixture in $stableInstallers)", script);
+        Assert.Contains("$rolledBackLauncherHash -eq $oldLauncherHash", script);
+        Assert.Contains("$pendingLauncherHash -eq $oldLauncherHash", script);
+        Assert.Contains("foreach ($path in $fixtureSettings, $fixtureReport)", script);
+        Assert.Contains("Assert-True ($hash -eq $fixtureData[$path])", script);
         Assert.Contains("Assert-True ($installed.DisplayName -eq 'AI Dev Companion'", script);
+        Assert.Contains("""$code = Invoke-Installed "$step-changes" @('--changes-dump', "$Out\$step-changes.json", '--out', $Out)""", script);
+        Assert.Contains("""if ($code -ne 0) { throw "$step could not read the stable changes (exit $code)" }""", script);
         Assert.Contains("""Uninstall "$step-uninstall-keep" @('/KEEPCHANGES')""", script);
         Assert.Contains("""Uninstall "$step-uninstall-restore" @('/DELETEDATA')""", script);
     }

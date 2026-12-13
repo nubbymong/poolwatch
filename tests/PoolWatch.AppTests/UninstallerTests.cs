@@ -312,8 +312,8 @@ public sealed class UninstallerTests
 
         // The question's caveats, right after the list it read, under that list.
         Assert.Equal(["if ListRead then"], BlocksAround("PutBackAnswer",
-            "Text := 'These are the changes PoolWatch made on this PC that are still in effect. Uninstalling puts each one back ' + " +
-            "'as it was before PoolWatch changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount); " +
+            "Text := 'These are the changes AI Dev Companion made on this PC that are still in effect. Uninstalling puts each one back ' + " +
+            "'as it was before AI Dev Companion changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount); " +
             "if CaveatList <> '' then Text := Text + #13#10 + CaveatList;"));
         Assert.Empty(BlocksAround("PutBackDone", "if (Count + PartCount <> 0) and (CaveatList <> '') then Result := Result + #13#10 + CaveatList " +
             "else if (Count + PartCount <> 0) and not ListRead then Result := Result + #13#10#13#10 + CaveatIfGuardWasOn;"));
@@ -324,13 +324,13 @@ public sealed class UninstallerTests
         Assert.Empty(BlocksAround("NotAllPutBack", "if CaveatList <> '' then Result := Result + #13#10 + CaveatList " +
             "else if not ListRead then Result := Result + #13#10#13#10 + CaveatIfGuardWasOn;"));
         // All that the list's branch holds: the list, its caveats, and then what uninstalling cannot put back, if anything.
-        Assert.Equal(["Text := 'These are the changes PoolWatch made on this PC that are still in effect. Uninstalling puts each one back ' + " +
-            "'as it was before PoolWatch changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount)",
+        Assert.Equal(["Text := 'These are the changes AI Dev Companion made on this PC that are still in effect. Uninstalling puts each one back ' + " +
+            "'as it was before AI Dev Companion changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount)",
             "if CaveatList <> '' then Text := Text + #13#10 + CaveatList",
             "if LeftCount > 0 then Text := Text + #13#10#13#10 + 'Uninstalling cannot put these back:' + #13#10 + LeftList + MoreLine(LeftCount)"],
             Block("PutBackAnswer", "if ListRead then"));
         // When no list was read: the else of the list's branch, after a blank line, as elsewhere.
-        Assert.Empty(BlocksAround("PutBackAnswer", "if ListRead then begin ... end else Text := 'PoolWatch could not list its changes just now. " +
+        Assert.Empty(BlocksAround("PutBackAnswer", "if ListRead then begin ... end else Text := 'AI Dev Companion could not list its changes just now. " +
             "Uninstalling puts back each change it recorded, or says ' + 'why it could not.' + #13#10#13#10 + CaveatIfGuardWasOn;"));
         // Said of a guard that may have been on: the setting it changed itself is put back by the cleanup, so only one it found
         // already changed stays (the list's own words for that case).
@@ -491,27 +491,27 @@ public sealed class UninstallerTests
     public void WhatItSaysAfterTheCleanupNamesWhatItPutBackAndWhereToLookWhenItCannotReadIt()
     {
         string done = Body("PutBackDone");
-        Assert.Contains("if (Count < 0) or (PartCount < 0) then Result := 'PoolWatch put back every change it recorded. Its summary could not be read, " +
+        Assert.Contains("if (Count < 0) or (PartCount < 0) then Result := 'AI Dev Companion put back every change it recorded. Its summary could not be read, " +
                         "so this does not say whether one ' + 'was put back only in part (a service not started again, say).' " +
-                        "else if Count + PartCount = 0 then Result := 'PoolWatch had no changes on this PC to put back.' " +
+                        "else if Count + PartCount = 0 then Result := 'AI Dev Companion had no changes on this PC to put back.' " +
                         "else if Count = 0 then Result := PartlyPutBackHeading + #13#10 + Part " +
-                        "else if PartCount = 0 then Result := 'PoolWatch put back each of these changes:' + #13#10 + Lines " +
-                        "else Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'PoolWatch put back each of these changes:' + #13#10 + Lines;", done);
+                        "else if PartCount = 0 then Result := 'AI Dev Companion put back each of these changes:' + #13#10 + Lines " +
+                        "else Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'AI Dev Companion put back each of these changes:' + #13#10 + Lines;", done);
         // The outcome's words, right after the two lists are read, in the routine's own block.
         Assert.Empty(BlocksAround("PutBackDone", "Lines := SummaryLines(DataDir, PutBackPrefix, MaxSummaryShown, Count); " +
             "Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount); " +
-            "if (Count < 0) or (PartCount < 0) then Result := 'PoolWatch put back every change it recorded. Its summary could not be read, " +
+            "if (Count < 0) or (PartCount < 0) then Result := 'AI Dev Companion put back every change it recorded. Its summary could not be read, " +
             "so this does not say whether one ' + 'was put back only in part (a service not started again, say).' " +
-            "else if Count + PartCount = 0 then Result := 'PoolWatch had no changes on this PC to put back.' " +
+            "else if Count + PartCount = 0 then Result := 'AI Dev Companion had no changes on this PC to put back.' " +
             "else if Count = 0 then Result := PartlyPutBackHeading + #13#10 + Part " +
-            "else if PartCount = 0 then Result := 'PoolWatch put back each of these changes:' + #13#10 + Lines " +
-            "else Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'PoolWatch put back each of these changes:' + #13#10 + Lines;"));
+            "else if PartCount = 0 then Result := 'AI Dev Companion put back each of these changes:' + #13#10 + Lines " +
+            "else Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'AI Dev Companion put back each of these changes:' + #13#10 + Lines;"));
         // A summary that cannot be read is not taken for an empty one (-1, not 0).
         Assert.Empty(BlocksAround("SummaryLines", "Count := -1; if not LoadStringsFromFile(DataDir + '\\uninstall-summary.txt', Lines) then Exit; Count := 0;"));
         Assert.Empty(BlocksAround("NotAllPutBack", "Lines := SummaryLines(DataDir, NotPutBackPrefix, MaxSummaryShown, Count); " +
             "if Count > 0 then Result := 'Some changes could not be put back:' + #13#10 + Lines + #13#10#13#10 " +
             "else Result := 'Some changes could not be put back. '; " +
-            "Result := Result + 'They stay listed in ' + DataDir + ', so PoolWatch can still put them back if you install it again. ' + " +
+            "Result := Result + 'They stay listed in ' + DataDir + ', so AI Dev Companion can still put them back if you install it again. ' + " +
             "'uninstall-summary.txt there says what was put back and what was not, and why.';"));
         Assert.Contains("Count := -1; if not LoadStringsFromFile(", Body("SummaryLines"));
         Assert.Contains("Exit; Count := 0; for I := 0 to", Body("SummaryLines"));
@@ -520,7 +520,7 @@ public sealed class UninstallerTests
                         "else Result := 'Some changes could not be put back. ';", notAll);
         Assert.Contains("'uninstall-summary.txt there says what was put back and what was not, and why.'", notAll);
         Assert.Contains("if PartCount > 0 then Result := Result + #13#10#13#10 + PartlyPutBackHeading + #13#10 + Part;", notAll);
-        Assert.Equal("PoolWatch put back these changes only in part:", Constant("PartlyPutBackHeading"));
+        Assert.Equal("AI Dev Companion put back these changes only in part:", Constant("PartlyPutBackHeading"));
     }
 
     /// <summary>
@@ -549,8 +549,8 @@ public sealed class UninstallerTests
     {
         var (count, lines) = SummaryLinesAsTheScript(summary, Constant("PutBackPrefix"), Number("MaxSummaryShown"));
         var (partCount, part) = SummaryLinesAsTheScript(summary, Constant("PartlyPutBackPrefix"), Number("MaxLineShown"));
-        string partly = Constant("PartlyPutBackHeading"), each = "PoolWatch put back each of these changes:";
-        return count + partCount == 0 ? "PoolWatch had no changes on this PC to put back."
+        string partly = Constant("PartlyPutBackHeading"), each = "AI Dev Companion put back each of these changes:";
+        return count + partCount == 0 ? "AI Dev Companion had no changes on this PC to put back."
             : count == 0 ? partly + "\r\n" + part
             : partCount == 0 ? each + "\r\n" + lines
             : partly + "\r\n" + part + "\r\n\r\n" + each + "\r\n" + lines;
@@ -585,11 +585,11 @@ public sealed class UninstallerTests
         Assert.Contains("if Count > MaxShown then Result := #13#10 + Format('And %d more.', [Count - MaxShown]) else Result := '';", Body("MoreLine"));
         string notice = PutBackDoneAsTheScript(summary);
         // Each line of a list starts with a line break of its own, so a blank line follows each heading.
-        Assert.Equal("PoolWatch put back these changes only in part:\r\n" +
+        Assert.Equal("AI Dev Companion put back these changes only in part:\r\n" +
                      $"\r\n- {diag.What}. The start type is back to Automatic, but starting it again failed: error 1067." +
                      $"\r\n- {contoso.What}. The start type is back to Automatic, but it was not started again: PoolWatch does not know whether it was " +
                      "running when it was turned off. Start it from Services (services.msc) if you need it running." +
-                     "\r\n\r\nPoolWatch put back each of these changes:\r\n" +
+                     "\r\n\r\nAI Dev Companion put back each of these changes:\r\n" +
                      string.Concat(plain.Take(10).Select(c => "\r\n- " + c.What)) + "\r\nAnd 2 more.", notice);
 
         // Eleven put back only in part, and nothing else: the first ten named with what was not done, the 11th counted
@@ -597,7 +597,7 @@ public sealed class UninstallerTests
         var services = Enumerable.Range(1, 11).Select(i => Row($"service:s{i}", ChangeKind.Service, $"Turned off Example Service {i} (Svc{i})")).ToList();
         string only = PutBackDoneAsTheScript(Program.UninstallSummary(services, null,
             [.. services.Select(c => (c, new UndoResult(true, "...") { Caveat = Failed }))], new DateTime(2026, 11, 1, 9, 0, 0)));
-        Assert.Equal("PoolWatch put back these changes only in part:\r\n" +
+        Assert.Equal("AI Dev Companion put back these changes only in part:\r\n" +
                      string.Concat(services.Take(10).Select(c => $"\r\n- {c.What}. The start type is back to Automatic, but starting it again failed: error 1067.")) +
                      "\r\nAnd 1 more.", only);
     }
@@ -615,10 +615,10 @@ public sealed class UninstallerTests
         // Asked, putting the changes back is the first choice (the task dialog's default) and anything but Keep chooses it,
         // a box that could not be shown included.
         Assert.Empty(BlocksAround("PutBackAnswer", "SetArrayLength(Labels, 2); " +
-            "Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before PoolWatch.'; " +
-            "Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. PoolWatch still removes its own sign-in task and desktop ' + " +
+            "Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before AI Dev Companion.'; " +
+            "Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. AI Dev Companion still removes its own sign-in task and desktop ' + " +
             "'shortcut, which would start files that are about to be removed.'; " +
-            "try Result := TaskDialogMsgBox('Put back what PoolWatch changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO; " +
+            "try Result := TaskDialogMsgBox('Put back what AI Dev Companion changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO; " +
             "except Log('The question could not be shown (' + GetExceptionMessage + '): every change is to be put back, the default.'); Result := True; end;"));
         // With nothing to put back, nothing is asked.
         Assert.Empty(BlocksAround("PutBackAnswer", "Result := True; if ListRead and (PutBackCount = 0) then Exit;"));
@@ -852,14 +852,14 @@ public sealed class UninstallerTests
         // kept; 12 otherwise: what was put back there; the changes kept when asked: where their list stays). On such a
         // folder nothing there is read or deleted (ChangesPutBack stays false, so the data question is never asked).
         Assert.Equal(["if Code = ExitNotAllPutBack then MsgBox(NotAllPutBack(DataDir), mbInformation, MB_OK) " +
-            "else if (Code = ExitOtherDataFolder) and KeepChanges then MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' + " +
-            "'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so PoolWatch can still ' + " +
+            "else if (Code = ExitOtherDataFolder) and KeepChanges then MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' + " +
+            "'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so AI Dev Companion can still ' + " +
             "'put them back if you install it again. Neither folder is deleted: check them, then delete them yourself.', mbInformation, MB_OK) " +
-            "else if Code = ExitOtherDataFolder then MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' + " +
-            "'starts with PoolWatch.safe-). PoolWatch put back what it could from there; uninstall-summary.txt in that folder ' + " +
+            "else if Code = ExitOtherDataFolder then MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' + " +
+            "'starts with PoolWatch.safe-). AI Dev Companion put back what it could from there; uninstall-summary.txt in that folder ' + " +
             "'says what was put back and what was not, and why. Neither folder is deleted: check them, then delete them ' + " +
             "'yourself.', mbInformation, MB_OK) " +
-            "else if KeepChanges and (PutBackChoice = ChoiceAsk) then MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so PoolWatch can still put them back ' + " +
+            "else if KeepChanges and (PutBackChoice = ChoiceAsk) then MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so AI Dev Companion can still put them back ' + " +
             "'if you install it again.', mbInformation, MB_OK)"], Block("CurUninstallStepChanged", guarded));
         // With "Keep my changes" the cleanup put nothing back (it returns 0, which PoolWatch makes 12 on such a folder).
         // 12, not 9: 9 is the code for private names that could not be opened, and 10 and 11 are the launcher's.
@@ -890,7 +890,7 @@ public sealed class UninstallerTests
             "MsgBox(Text + #13#10#13#10 + 'PoolWatch''s reports, logs and settings (' + DataDir + ') are to be deleted too.', mbInformation, MB_OK); " +
             "ShowRestPutBackInPart(DataDir);"));
         Assert.Equal(4, Block("DeleteDataWanted", told).Count);
-        Assert.Equal(asked, BlocksAround("DeleteDataWanted", "Result := MsgBox(Text + #13#10#13#10 + 'Also delete PoolWatch''s reports, logs and settings (' + DataDir + ')?', " +
+        Assert.Equal(asked, BlocksAround("DeleteDataWanted", "Result := MsgBox(Text + #13#10#13#10 + 'Also delete AI Dev Companion''s reports, logs and settings (' + DataDir + ')?', " +
             "mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;"));
         Assert.Equal(asked, BlocksAround("DeleteDataWanted", "Text := PutBackDone(DataDir); if SummaryNamesMore(DataDir, PartCount) then begin ... end;"));
         Assert.Equal(3, Block("DeleteDataWanted", asked).Count);
@@ -1085,22 +1085,22 @@ public sealed class UninstallerTests
                 Exit;
               if ListRead then
               begin
-                Text := 'These are the changes PoolWatch made on this PC that are still in effect. Uninstalling puts each one back ' +
-                  'as it was before PoolWatch changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount);
+                Text := 'These are the changes AI Dev Companion made on this PC that are still in effect. Uninstalling puts each one back ' +
+                  'as it was before AI Dev Companion changed it:' + #13#10 + PutBackList + MoreLine(PutBackCount);
                 if CaveatList <> '' then
                   Text := Text + #13#10 + CaveatList;
                 if LeftCount > 0 then
                   Text := Text + #13#10#13#10 + 'Uninstalling cannot put these back:' + #13#10 + LeftList + MoreLine(LeftCount);
               end
               else
-                Text := 'PoolWatch could not list its changes just now. Uninstalling puts back each change it recorded, or says ' +
+                Text := 'AI Dev Companion could not list its changes just now. Uninstalling puts back each change it recorded, or says ' +
                   'why it could not.' + #13#10#13#10 + CaveatIfGuardWasOn;
               SetArrayLength(Labels, 2);
-              Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before PoolWatch.';
-              Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. PoolWatch still removes its own sign-in task and desktop ' +
+              Labels[0] := 'Put them back (recommended)' + #10 + 'Each change goes back to how it was before AI Dev Companion.';
+              Labels[1] := 'Keep my changes' + #10 + 'They stay as they are. AI Dev Companion still removes its own sign-in task and desktop ' +
                 'shortcut, which would start files that are about to be removed.';
               try
-                Result := TaskDialogMsgBox('Put back what PoolWatch changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO;
+                Result := TaskDialogMsgBox('Put back what AI Dev Companion changed?', Text, mbConfirmation, MB_YESNO, Labels, 0) <> IDNO;
               except
                 Log('The question could not be shown (' + GetExceptionMessage + '): every change is to be put back, the default.');
                 Result := True;
@@ -1150,16 +1150,16 @@ public sealed class UninstallerTests
               Lines := SummaryLines(DataDir, PutBackPrefix, MaxSummaryShown, Count);
               Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount);
               if (Count < 0) or (PartCount < 0) then
-                Result := 'PoolWatch put back every change it recorded. Its summary could not be read, so this does not say whether one ' +
+                Result := 'AI Dev Companion put back every change it recorded. Its summary could not be read, so this does not say whether one ' +
                   'was put back only in part (a service not started again, say).'
               else if Count + PartCount = 0 then
-                Result := 'PoolWatch had no changes on this PC to put back.'
+                Result := 'AI Dev Companion had no changes on this PC to put back.'
               else if Count = 0 then
                 Result := PartlyPutBackHeading + #13#10 + Part
               else if PartCount = 0 then
-                Result := 'PoolWatch put back each of these changes:' + #13#10 + Lines
+                Result := 'AI Dev Companion put back each of these changes:' + #13#10 + Lines
               else
-                Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'PoolWatch put back each of these changes:' + #13#10 + Lines;
+                Result := PartlyPutBackHeading + #13#10 + Part + #13#10#13#10 + 'AI Dev Companion put back each of these changes:' + #13#10 + Lines;
               if (Count + PartCount <> 0) and (CaveatList <> '') then
                 Result := Result + #13#10 + CaveatList
               else if (Count + PartCount <> 0) and not ListRead then
@@ -1177,7 +1177,7 @@ public sealed class UninstallerTests
                 Result := 'Some changes could not be put back:' + #13#10 + Lines + #13#10#13#10
               else
                 Result := 'Some changes could not be put back. ';
-              Result := Result + 'They stay listed in ' + DataDir + ', so PoolWatch can still put them back if you install it again. ' +
+              Result := Result + 'They stay listed in ' + DataDir + ', so AI Dev Companion can still put them back if you install it again. ' +
                 'uninstall-summary.txt there says what was put back and what was not, and why.';
               Part := SummaryLines(DataDir, PartlyPutBackPrefix, MaxLineShown, PartCount);
               if PartCount > 0 then
@@ -1224,7 +1224,7 @@ public sealed class UninstallerTests
                     Text := Text + ', with what was not done';
                   Text := Text + '. Answer No to keep it.';
                 end;
-                Result := MsgBox(Text + #13#10#13#10 + 'Also delete PoolWatch''s reports, logs and settings (' + DataDir + ')?',
+                Result := MsgBox(Text + #13#10#13#10 + 'Also delete AI Dev Companion''s reports, logs and settings (' + DataDir + ')?',
                   mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
               end;
             end;
@@ -2149,7 +2149,7 @@ public sealed class UninstallerTests
                 Exit;
               RestartWorkLooked := True;
               if RestartWorkPending(App) then
-                FinishAtNextRestart('An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it.');
+                FinishAtNextRestart('An earlier setup or uninstall finishes when Windows restarts, so this setup will finish after it.');
             end;
             """), Whole("LookForRestartWork"));
         Assert.Equal(OneLine("""
@@ -2606,7 +2606,7 @@ public sealed class UninstallerTests
               if Held then
               begin
                 FinishFiles := HeldAll;
-                FinishAtNextRestart('Some of PoolWatch''s files are in use, so they cannot be replaced now. Each is listed below with what has it open.');
+                FinishAtNextRestart('Some app files are in use and can only be replaced after a restart. Each is listed below with what has it open.');
               end
               else if not FinishAtRestart then
               begin
@@ -3120,8 +3120,8 @@ public sealed class UninstallerTests
               FolderGoes: Boolean;
             begin
               FolderGoes := (RestartFailed + RestartStays = 0) and (RestartGiven > RestartCount);
-              Result := 'Some of PoolWatch''s files or folders could not be removed now: another program has them in use, or an ' +
-                'earlier update of PoolWatch finishes at the next restart.';
+              Result := 'Some app files or folders remain in use, or an ' +
+                'earlier update finishes at the next restart.';
               if (RestartCount > 0) and FolderGoes then
                 Result := Result + ' Windows deletes them, and the folder ' + App + ', when it next restarts:' + RestartList +
                   MoreLine(RestartCount)
@@ -3132,14 +3132,14 @@ public sealed class UninstallerTests
               if (RestartCount > MaxShown) and (ExpandConstant('{log}') <> '') then
                 Result := Result + ' The uninstaller''s log, ' + ExpandConstant('{log}') + ', names each of them.';
               if RestartFailed > 0 then
-                Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of PoolWatch''s files or ' +
+                Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of AI Dev Companion''s files or ' +
                   'folders to delete at the restart.', [RestartFailed]);
               if RestartStays > 0 then
-                Result := Result + #13#10#13#10 + Format('An earlier update of PoolWatch may have Windows move %d of its files ' +
+                Result := Result + #13#10#13#10 + Format('An earlier update of AI Dev Companion may have Windows move %d of its files ' +
                   'into %s at the restart, where they would stay after it: the uninstaller could not make their place ready for ' +
                   'Windows to delete after the move.', [RestartStays, App]);
               if RestartFailed + RestartStays > 0 then
-                Result := Result + ' After the restart, delete what is left of ' + App + ', and PoolWatch''s Start menu entry if ' +
+                Result := Result + ' After the restart, delete what is left of ' + App + ', and the PoolWatch shortcut in Start if ' +
                   'it is still there.';
               Result := Result + #13#10#13#10 + 'The uninstaller does not restart Windows: restart it when it suits you.';
             end;
@@ -3182,9 +3182,9 @@ public sealed class UninstallerTests
         var lineStarts = new[] { "RestartText", "RestartLogNote", "AddShown", "MoreLine" }.SelectMany(r => LineStarts(Whole(r)))
             .Where(s => s.Length > 0).ToList(); // MoreLine's '' when there is no more starts no line
         // The starts are read: each paragraph of the notice, the note, a list line and the count of the rest.
-        Assert.Equal(["Some of PoolWatch's files or folders could not be removed now: another program has them in use, or an earlier update of PoolWatch finishes at the next restart.",
-            "The uninstaller could not give Windows %d of PoolWatch's files or folders to delete at the restart.",
-            "An earlier update of PoolWatch may have Windows move %d of its files into %s at the restart, where they would stay after it: the uninstaller could not make their place ready for Windows to delete after the move.",
+        Assert.Equal(["Some app files or folders remain in use, or an earlier update finishes at the next restart.",
+            "The uninstaller could not give Windows %d of AI Dev Companion's files or folders to delete at the restart.",
+            "An earlier update of AI Dev Companion may have Windows move %d of its files into %s at the restart, where they would stay after it: the uninstaller could not make their place ready for Windows to delete after the move.",
             "The uninstaller does not restart Windows: restart it when it suits you.",
             "This uninstall does not finish at the next restart of Windows: Windows deletes then only what it was given, and what it could not be given stays after that restart, to delete by hand.",
             "This uninstall may not finish at the next restart of Windows: Windows deletes then what it was given, but a file an earlier update of PoolWatch may have it move into the install folder then would stay, to delete by hand.",
@@ -3290,17 +3290,17 @@ public sealed class UninstallerTests
                       if Code = ExitNotAllPutBack then
                         MsgBox(NotAllPutBack(DataDir), mbInformation, MB_OK)
                       else if (Code = ExitOtherDataFolder) and KeepChanges then
-                        MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
-                          'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so PoolWatch can still ' +
+                        MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
+                          'starts with PoolWatch.safe-). Your changes were kept: their list stays in that folder, so AI Dev Companion can still ' +
                           'put them back if you install it again. Neither folder is deleted: check them, then delete them yourself.',
                           mbInformation, MB_OK)
                       else if Code = ExitOtherDataFolder then
-                        MsgBox('PoolWatch could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
-                          'starts with PoolWatch.safe-). PoolWatch put back what it could from there; uninstall-summary.txt in that folder ' +
+                        MsgBox('AI Dev Companion could not use ' + DataDir + ', so it kept its data in a folder of its own next to it (its name ' +
+                          'starts with PoolWatch.safe-). AI Dev Companion put back what it could from there; uninstall-summary.txt in that folder ' +
                           'says what was put back and what was not, and why. Neither folder is deleted: check them, then delete them ' +
                           'yourself.', mbInformation, MB_OK)
                       else if KeepChanges and (PutBackChoice = ChoiceAsk) then
-                        MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so PoolWatch can still put them back ' +
+                        MsgBox('Your changes were kept. Their list stays in ' + DataDir + ', so AI Dev Companion can still put them back ' +
                           'if you install it again.', mbInformation, MB_OK);
                     end;
                   end;
@@ -4181,7 +4181,7 @@ public sealed class UninstallerTests
         string when = Whole("WhenToReplace");
         Assert.Contains("begin LookForRestartWork(App); Held := HeldFiles(App, True) > 0;", when);
         Assert.Contains("HeldUninstaller := Uninstaller; if Held then begin FinishFiles := HeldAll; " +
-                        "FinishAtNextRestart('Some of PoolWatch''s files are in use, so they cannot be replaced now. Each is listed below with what has it open.'); end " +
+                        "FinishAtNextRestart('Some app files are in use and can only be replaced after a restart. Each is listed below with what has it open.'); end " +
                         "else if not FinishAtRestart then begin Log('No file in the install folder is in use: Setup replaces them now.');", when);
         Assert.DoesNotMatch(@"\bCount\b", when);
         Assert.DoesNotContain("Result :=", when);
@@ -4533,9 +4533,9 @@ public sealed class UninstallerTests
                         "'be kept from running until then (Setup''s log says why), and it would not wait for the restart. It would ' + " +
                         "'remove the app''s Apps and Features entry and keep its changes and its sign-in task, and the files Windows ' + " +
                         "'puts back at the restart would then have no entry.' else if UninstallerProgramHeld then Text := Text + ' Until that restart " +
-                        "PoolWatch''s uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove the app from its list of apps " +
+                        "the uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove the app from its list of apps " +
                         "before then, answer No.' else if OldUninstaller or (Refused = 0) then Text := Text + ' Until that restart " +
-                        "PoolWatch''s uninstaller removes nothing.'; if Refused > 0 then Text := Text + ' Run Setup again before uninstalling the app.' " +
+                        "the uninstaller removes nothing.'; if Refused > 0 then Text := Text + ' Run Setup again before uninstalling the app.' " +
                         "else Text := Text + ' You can uninstall the app after the restart.';", deinit);
         Assert.Contains("Log(Text); if not WizardSilent then MsgBox(Text, mbInformation, MB_OK); end; end;", deinit);
         Assert.Single(Regex.Matches(Code(), @"\bUninstallerProgramHeld := True;"));
@@ -4737,7 +4737,7 @@ public sealed class UninstallerTests
             end;
             """), Whole("ProgramDir"));
         Assert.Contains("if RestartWorkLooked then Exit; RestartWorkLooked := True; if RestartWorkPending(App) then " +
-                        "FinishAtNextRestart('An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it.');",
+                        "FinishAtNextRestart('An earlier setup or uninstall finishes when Windows restarts, so this setup will finish after it.');",
             Whole("LookForRestartWork"));
         Assert.StartsWith("procedure WhenToReplace(const App: String); var Held, Uninstaller: Boolean; Quarter: Integer; begin LookForRestartWork(App);",
             Whole("WhenToReplace"));
@@ -4814,7 +4814,7 @@ public sealed class UninstallerTests
         Assert.Contains("Result := not FinishAtRestart;", Body("StartsNow"));
         // Each reason is added, never replaces an earlier one (an earlier setup's work and a file in use, say).
         Assert.Contains("if FinishReason <> '' then FinishReason := FinishReason + #13#10#13#10; FinishReason := FinishReason + Why;", Whole("FinishAtNextRestart"));
-        Assert.Contains("if Held then begin FinishFiles := HeldAll; FinishAtNextRestart('Some of PoolWatch''s files are in use, so they cannot be replaced now. " +
+        Assert.Contains("if Held then begin FinishFiles := HeldAll; FinishAtNextRestart('Some app files are in use and can only be replaced after a restart. " +
                         "Each is listed below with what has it open.'); end", Whole("WhenToReplace"));
         // Each file in use is named with what has it open, in the list the page shows and in the log.
         string held = Whole("FindHeld");
@@ -5106,8 +5106,7 @@ public sealed class UninstallerTests
                         "else if TakenOut > 1 then Result := Result + Format(' Setup set %d files of the version you had aside now (listed below), as it could ' + " +
                         "'keep no copy of them, so that the restart does not replace them.', [TakenOut]); " +
                         "if LauncherKept > 0 then Result := Result + ' Another program also keeps one of the launcher files from being set aside, ' + " +
-                        "'and Windows would not take it to set aside at that restart either (listed below), so after that restart ' + 'PoolWatch may start from old " +
-                        "and new files mixed until the setup has run again.' else Result := Result + ' To keep the app from starting with files from both versions, " +
+                        "'and Windows would not take it to set aside at that restart either (listed below), so after that restart ' + 'the app may start with files from both versions until the setup has run again.' else Result := Result + ' To keep the app from starting with files from both versions, " +
                         "Setup set aside the files ' + 'that start it, now or, where another program has one open, at that restart: after that restart the app ' + " +
                         "'does not start until the setup has run again.'; end;", text);
         Assert.DoesNotContain("would not take back the moves", text);
@@ -5256,9 +5255,9 @@ public sealed class UninstallerTests
         Assert.Contains("FolderGoes := (RestartFailed + RestartStays = 0) and (RestartGiven > RestartCount);", text);
         Assert.Contains("if (RestartCount > 0) and FolderGoes then Result := Result + ' Windows deletes them, and the folder ' + App + ', when it next restarts:'", text);
         Assert.Contains("else if FolderGoes then Result := Result + ' Windows deletes the folder ' + App + ', with the folders left in it, when it next restarts.';", text);
-        Assert.Contains("if RestartFailed > 0 then Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of PoolWatch''s files or ' + " +
+        Assert.Contains("if RestartFailed > 0 then Result := Result + #13#10#13#10 + Format('The uninstaller could not give Windows %d of AI Dev Companion''s files or ' + " +
                         "'folders to delete at the restart.', [RestartFailed]);", text);
-        Assert.Contains("if RestartStays > 0 then Result := Result + #13#10#13#10 + Format('An earlier update of PoolWatch may have Windows move %d of its files ' + " +
+        Assert.Contains("if RestartStays > 0 then Result := Result + #13#10#13#10 + Format('An earlier update of AI Dev Companion may have Windows move %d of its files ' + " +
                         "'into %s at the restart, where they would stay after it:", text);
         Assert.Contains("if RestartFailed + RestartStays > 0 then Result := Result + ' After the restart, delete what is left of ' + App +", text);
         Assert.Equal(2, Regex.Matches(text, @"' Windows deletes (them, and )?the folder ' \+ App").Count); // only those two say it
@@ -5284,7 +5283,7 @@ public sealed class UninstallerTests
         Assert.Equal(Engine.ExitCodes.OtherDataFolder, Number("ExitOtherDataFolder"));
         Assert.Equal((Engine.ExitCodes.DataNotSafe, Engine.ExitCodes.StillRunning, Engine.ExitCodes.NotAllPutBack, Engine.ExitCodes.NamesNotSafe),
             (Number("ExitDataNotSafe"), Number("ExitStillRunning"), Number("ExitNotAllPutBack"), Number("ExitNamesNotSafe")));
-        Assert.Contains("else Result := Format('PoolWatch''s cleanup failed (error %d). It may have put back some of its changes, and the ' + " +
+        Assert.Contains("else Result := Format('AI Dev Companion''s cleanup failed (error %d). It may have put back some of its changes, and the ' + " +
                         "'uninstaller cannot tell which, so it has removed nothing. Click Retry to try again. If this keeps happening, run ' + " +
                         "'AI Dev Companion''s setup again to repair it, then uninstall it.', [Code]);", Body("NotRemovedText"));
         Assert.DoesNotContain("could not put back its changes", Script());
@@ -5727,7 +5726,7 @@ public sealed class UninstallerTests
         Assert.Equal(4, Regex.Matches(Code(), @"\bRefused := Refused \+ 1;").Count);
         string deinit = Whole("DeinitializeSetup");
         Assert.Contains("'every file of the version you had back now'; if LauncherLeftNew(App) then Text := Text + ', and a new launcher file stays " +
-                        "after the next restart too, as Windows would not ' + 'take it to delete then: so that the app can safely start from one version at a time, " +
+                        "after the next restart too, as Windows would not ' + 'take it to delete then: to stop the app from starting with files from both versions, " +
                         "every file of the ' + 'version you had stays under the name Setup set it aside under (Setup''s log names each), and the app may ' + " +
                         "'not start after that restart until the setup has run again' else begin Text := Text + ': Windows puts back the rest when it next restarts'; " +
                         "if Refused > 0 then Text := Text + ', but for what it would not take for that restart: any old file it would not take to put ' + " +
@@ -5737,8 +5736,9 @@ public sealed class UninstallerTests
                         "then too, so that they start nothing from old and new files mixed'; end; Text := Text + '. Until that restart ' + UntilRestart(App) + '.';", deinit);
         Assert.Contains("if Refused > 0 then Text := Text + ' Run Setup again before uninstalling the app.'", deinit);
         // What the uninstaller would do comes whether or not Windows refused something (it is said before that advice).
-        Assert.True(deinit.IndexOf("if not Held then Text := Text + ' Do not uninstall", StringComparison.Ordinal) <
-                    deinit.IndexOf("if Refused > 0 then Text := Text + ' Run the setup again", StringComparison.Ordinal), deinit);
+        int uninstallAdvice = deinit.IndexOf("if not Held then Text := Text + ' Wait for the restart", StringComparison.Ordinal);
+        int setupAdvice = deinit.IndexOf("if Refused > 0 then Text := Text + ' Run Setup again", StringComparison.Ordinal);
+        Assert.True(uninstallAdvice >= 0 && setupAdvice > uninstallAdvice, deinit);
         Assert.Equal(10, Number("MaxShown"));
         Assert.Contains("Count := Count + 1; if Count <= MaxShown then List := List + #13#10 + '- ' + Shorten(Line, MaxLineShown);", Body("AddShown"));
         Assert.Contains("if Count > MaxShown then Result := #13#10 + Format('And %d more.', [Count - MaxShown])", Body("MoreLine"));
@@ -5828,23 +5828,23 @@ public sealed class UninstallerTests
         // PoolWatch still running (7) put nothing back. A process that still runs after a cleanup that was done is no
         // reason to remove nothing any more: what it holds goes at the next restart.
         string text = Body("NotRemovedText");
-        Assert.Contains("if Code = ExitStillRunning then Result := 'PoolWatch is still running, so it put nothing back and the uninstaller has removed nothing.", text);
-        Assert.Contains("else if Code = -1 then Result := 'PoolWatch could not be started for its cleanup, so it put nothing back", text);
-        Assert.Contains("else if Code = ExitDataNotSafe then Result := 'PoolWatch could not make its data folder (' + ExpandConstant('{commonappdata}\\PoolWatch') + ') safe to ' + " +
+        Assert.Contains("if Code = ExitStillRunning then Result := 'AI Dev Companion is still running, so it put nothing back and the uninstaller has removed nothing.", text);
+        Assert.Contains("else if Code = -1 then Result := 'AI Dev Companion could not be started for its cleanup, so it put nothing back", text);
+        Assert.Contains("else if Code = ExitDataNotSafe then Result := 'AI Dev Companion could not make its data folder (' + ExpandConstant('{commonappdata}\\PoolWatch') + ') safe to ' + " +
                         "'use, so it put nothing back and the uninstaller has removed nothing. Close any program that may have that folder ' + " +
-                        "'open, then click Retry. If this keeps happening, restart Windows, then uninstall PoolWatch again.'", text);
+                        "'open, then click Retry. If this keeps happening, restart Windows, then uninstall AI Dev Companion again.'", text);
         Assert.Contains("else if Code = ExitNamesNotSafe then Result := 'AI Dev Companion could not open its private names, so it could not ask a running AI Dev Companion to exit: it put ' + " +
                         "'nothing back and the uninstaller has removed nothing. Click Retry to try again. If this keeps happening, restart ' + " +
-                        "'Windows, then uninstall PoolWatch again.'", text);
+                        "'Windows, then uninstall AI Dev Companion again.'", text);
         // The launcher's own codes (10: PoolWatch could not be started; 11: the start was refused) mean PoolWatch did not
         // run, so it put nothing back: they say so, not that it may have put back part of the changes.
         Assert.Equal((Engine.ExitCodes.NotStarted, Engine.ExitCodes.Refused), (Number("ExitNotStarted"), Number("ExitRefused")));
-        Assert.Contains("else if Code = ExitNotStarted then Result := 'PoolWatch's launcher could not start PoolWatch for its cleanup (error 10), so it put " +
+        Assert.Contains("else if Code = ExitNotStarted then Result := 'AI Dev Companion's launcher could not start AI Dev Companion for its cleanup (error 10), so it put " +
                         "nothing back and the uninstaller has removed nothing.", Joined(text));
-        Assert.Contains("else if Code = ExitRefused then Result := 'PoolWatch refused to start its cleanup (error 11: it was started without administrator " +
+        Assert.Contains("else if Code = ExitRefused then Result := 'AI Dev Companion refused to start its cleanup (error 11: it was started without administrator " +
                         "rights, or with .NET's start-up variables set), so it put nothing back and the uninstaller has removed nothing.", Joined(text));
         int launcherCodes = text.IndexOf("else if Code = ExitNotStarted then", StringComparison.Ordinal);
-        int unknown = text.IndexOf("Result := Format('PoolWatch''s cleanup failed (error %d).", StringComparison.Ordinal);
+        int unknown = text.IndexOf("Result := Format('AI Dev Companion''s cleanup failed (error %d).", StringComparison.Ordinal);
         Assert.True(launcherCodes > 0 && unknown > launcherCodes, text);
         Assert.DoesNotContain("AppCount", text);
     }
@@ -6467,7 +6467,7 @@ public sealed class UninstallerTests
               Accounts := '';
               if not IsLink(Dir) then
                 FindDataLeft(Dir, '', List, Count);
-              Text := 'PoolWatch''s reports, logs and settings could not all be deleted: what is left of ' + Dir + ' is still in ' +
+              Text := 'AI Dev Companion''s reports, logs and settings could not all be deleted: what is left of ' + Dir + ' is still in ' +
                 'use, or could not be deleted for another reason.';
               if Count > 0 then
                 Text := Text + ' These files are left:' + List + MoreLine(Count);
@@ -6493,7 +6493,7 @@ public sealed class UninstallerTests
 
         // The words, as the script puts them together.
         const string Dir = @"C:\ProgramData\PoolWatch";
-        Assert.Equal("PoolWatch's reports, logs and settings could not all be deleted: what is left of C:\\ProgramData\\PoolWatch is still in use, " +
+        Assert.Equal("AI Dev Companion's reports, logs and settings could not all be deleted: what is left of C:\\ProgramData\\PoolWatch is still in use, " +
                      "or could not be deleted for another reason.\r\n\r\nDelete what is left of C:\\ProgramData\\PoolWatch yourself once no program has it in use.",
             DataLeftTextAsTheScript(Dir, []));
         var twelve = Enumerable.Range(1, 12).Select(i => $@"data\2026110{i % 10}\samples.csv (in use by x.exe, process {i}, run by PC\someone)").ToList();
@@ -6511,7 +6511,7 @@ public sealed class UninstallerTests
     private static string DataLeftTextAsTheScript(string dir, IReadOnlyList<string> left)
     {
         int maxShown = Number("MaxShown"), maxLine = Number("MaxLineShown");
-        string text = $"PoolWatch's reports, logs and settings could not all be deleted: what is left of {dir} is still in use, or could not be deleted for another reason.";
+        string text = $"AI Dev Companion's reports, logs and settings could not all be deleted: what is left of {dir} is still in use, or could not be deleted for another reason.";
         if (left.Count > 0)
             text += " These files are left:" + string.Concat(left.Take(maxShown).Select(l => "\r\n- " + Shorten(l, maxLine))) +
                     (left.Count > maxShown ? $"\r\nAnd {left.Count - maxShown} more." : "");
@@ -6551,7 +6551,7 @@ public sealed class UninstallerTests
                      "Part of PoolWatch may still run after its cleanup, so the cleanup is to run once more",
                      "PoolWatch still runs from the install folder: ",
                      "In use, so Setup writes its uninstaller in a folder of its own: ",
-                     "An earlier setup or uninstall of PoolWatch finishes when Windows restarts, so this one does too, after it.",
+                     "An earlier setup or uninstall finishes when Windows restarts, so this setup will finish after it.",
                      "Windows puts this version of AI Dev Companion in place the next time it restarts",
                      "is not there, or the launcher beside it is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing",
                      "finishes when Windows next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed nothing",
@@ -6576,9 +6576,9 @@ public sealed class UninstallerTests
         InE2e("[regex]::Escape(\"Set aside $beta1Exe until the next restart, when Windows puts it back\")");
         Assert.Contains("Log('None of ' + Path + ', ' + MsgFile + ' and ' + ExeFile + ' could be set aside until the next restart, ' +", Code());
         InE2e("[regex]::Escape(\"None of $beta1Dat, $beta1Msg and $beta1Exe could be set aside until the next restart\")");
-        Assert.Contains("' Until that restart the uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove PoolWatch " +
+        Assert.Contains("' Until that restart the uninstaller is not there to start, so it removes nothing: if ' + 'Windows offers to remove the app " +
                         "from its list of apps before then, answer No.'", Code());
-        InE2e("Until that restart the uninstaller is not there to start, so it removes nothing: if Windows offers to remove PoolWatch from its " +
+        InE2e("Until that restart the uninstaller is not there to start, so it removes nothing: if Windows offers to remove the app from its " +
                         "list of apps before then, answer No\\.'");
         InE2e("-match 'Until that restart the launcher is missing, so the app cannot start\\. Until that restart the uninstaller removes nothing'");
         Assert.Contains("Meanwhile := 'until then ' + UntilRestart(ExpandConstant('{app}'));", Code());
@@ -7247,8 +7247,8 @@ public sealed class UninstallerTests
                 end;
             end;
             """), Whole("ShowRestPutBackInPart"));
-        Assert.Equal("PoolWatch put back these changes only in part (%d to %d of %d):", Constant("PartlyPutBackMoreHeading"));
-        Assert.Equal("PoolWatch put back this change only in part (%d of %d):", Constant("PartlyPutBackOneMoreHeading"));
+        Assert.Equal("AI Dev Companion put back these changes only in part (%d to %d of %d):", Constant("PartlyPutBackMoreHeading"));
+        Assert.Equal("AI Dev Companion put back this change only in part (%d of %d):", Constant("PartlyPutBackOneMoreHeading"));
 
         const string DataDir = @"C:\ProgramData\PoolWatch";
         const string NotKnown = "the start type is back to Automatic, but it was not started again: PoolWatch does not know whether it was running when " +
@@ -7268,11 +7268,11 @@ public sealed class UninstallerTests
         // named next; then 11 to 20, then 21 to 23.
         var boxes = DeleteDataNoticesAsTheScript(Summary(23, 12), DataDir);
         Assert.Equal(3, boxes.Count);
-        Assert.StartsWith("PoolWatch put back these changes only in part:\r\n" + string.Concat(Enumerable.Range(1, 10).Select(Line)) + "\r\nAnd 13 more.", boxes[0]);
+        Assert.StartsWith("AI Dev Companion put back these changes only in part:\r\n" + string.Concat(Enumerable.Range(1, 10).Select(Line)) + "\r\nAnd 13 more.", boxes[0]);
         Assert.EndsWith("\r\nAnd 2 more.\r\n\r\nThe other 13 changes put back only in part are named next, with what was not done." +
                         "\r\n\r\nPoolWatch's reports, logs and settings (C:\\ProgramData\\PoolWatch) are to be deleted too.", boxes[0]);
-        Assert.Equal("PoolWatch put back these changes only in part (11 to 20 of 23):\r\n" + string.Concat(Enumerable.Range(11, 10).Select(Line)), boxes[1]);
-        Assert.Equal("PoolWatch put back these changes only in part (21 to 23 of 23):\r\n" + string.Concat(Enumerable.Range(21, 3).Select(Line)), boxes[2]);
+        Assert.Equal("AI Dev Companion put back these changes only in part (11 to 20 of 23):\r\n" + string.Concat(Enumerable.Range(11, 10).Select(Line)), boxes[1]);
+        Assert.Equal("AI Dev Companion put back these changes only in part (21 to 23 of 23):\r\n" + string.Concat(Enumerable.Range(21, 3).Select(Line)), boxes[2]);
         // Every one of them is named once, across the boxes.
         Assert.All(Enumerable.Range(1, 23), i => Assert.Single(boxes, b => b.Contains($"(Svc{i}).", StringComparison.Ordinal)));
 
@@ -7282,9 +7282,9 @@ public sealed class UninstallerTests
         var eleven = DeleteDataNoticesAsTheScript(Summary(11, 0), DataDir);
         Assert.Contains("\r\n\r\nThe other change put back only in part is named next, with what was not done.\r\n\r\n", eleven[0]);
         Assert.DoesNotContain("The other 1 ", eleven[0]);
-        Assert.Equal(["PoolWatch put back this change only in part (11 of 11):\r\n" + Line(11)], eleven.Skip(1));
-        Assert.Equal("PoolWatch put back this change only in part (21 of 21):\r\n" + Line(21), DeleteDataNoticesAsTheScript(Summary(21, 0), DataDir)[^1]);
-        Assert.Equal(["PoolWatch put back these changes only in part (11 to 20 of 20):\r\n" + string.Concat(Enumerable.Range(11, 10).Select(Line))],
+        Assert.Equal(["AI Dev Companion put back this change only in part (11 of 11):\r\n" + Line(11)], eleven.Skip(1));
+        Assert.Equal("AI Dev Companion put back this change only in part (21 of 21):\r\n" + Line(21), DeleteDataNoticesAsTheScript(Summary(21, 0), DataDir)[^1]);
+        Assert.Equal(["AI Dev Companion put back these changes only in part (11 to 20 of 20):\r\n" + string.Concat(Enumerable.Range(11, 10).Select(Line))],
             DeleteDataNoticesAsTheScript(Summary(20, 0), DataDir).Skip(1));
         // Ten or fewer, or none put back only in part (eleven put back plainly, say): the notice alone, and it says nothing
         // is named next.
@@ -7342,7 +7342,7 @@ public sealed class UninstallerTests
         Assert.Contains("else begin Text := PutBackDone(DataDir); if SummaryNamesMore(DataDir, PartCount) then begin " +
                         "Text := Text + #13#10#13#10 + 'uninstall-summary.txt in ' + DataDir + ' names them all'; " +
                         "if PartCount > 0 then Text := Text + ', with what was not done'; Text := Text + '. Answer No to keep it.'; end; " +
-                        "Result := MsgBox(Text + #13#10#13#10 + 'Also delete PoolWatch''s reports, logs and settings (' + DataDir + ')?', " +
+                        "Result := MsgBox(Text + #13#10#13#10 + 'Also delete AI Dev Companion''s reports, logs and settings (' + DataDir + ')?', " +
                         "mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES; end; end;", Body("DeleteDataWanted"));
         // The file the question points to is the one the cleanup writes, in the folder it asks about.
         Assert.Equal("uninstall-summary.txt", typeof(Program).GetField("UninstallSummaryName",
