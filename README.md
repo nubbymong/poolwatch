@@ -1,31 +1,15 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/poolwatch-wordmark-header-dark.png">
-    <img alt="PoolWatch" src="docs/brand/poolwatch-wordmark-header-light.png" width="440">
-  </picture>
+  <img alt="AI Dev Companion" src="src/PoolWatch/Assets/companion-banner.png" width="520">
 </h1>
 
-<p align="center"><sub>THE MISSION</sub></p>
+AI Dev Companion is the new name for PoolWatch. The Windows tray app watches the kernel pool, shows what is making it
+grow and can clear the standby cache. You choose which fixes to apply and can review or undo recorded changes.
 
-<h3 align="center">Keeps your Windows 11 PC fast and stable through long days of agentic coding.</h3>
+**Current stable release:** PoolWatch 1.1.2. Get the signed `PoolWatch-v1.1.2-setup-win-x64.exe` from
+[Latest release](https://github.com/nubbymong/poolwatch/releases/latest).
 
-<p align="center">
-  PoolWatch is a free Windows tray app for people who run Claude Code, Codex and other coding agents all day. It
-  watches the kernel pool (memory that Windows and its drivers keep for themselves), clears what holds it, fixes known
-  issues and, if you want, trims background work. Every change it makes is listed, with a way to put it back.
-</p>
-
-<p align="center">
-  <a href="https://github.com/nubbymong/poolwatch/releases/latest"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/nubbymong/poolwatch?style=for-the-badge&amp;label=Download&amp;labelColor=486581&amp;color=C62F37">
-    <img alt="Download the latest PoolWatch release" src="https://img.shields.io/github/v/release/nubbymong/poolwatch?style=for-the-badge&amp;label=Download&amp;labelColor=102A43&amp;color=C62F37">
-  </picture></a>
-  <br>
-  Get <code>PoolWatch-v1.1.2-setup-win-x64.exe</code> from the release page (<a href="#install">install steps</a>).
-  <br>
-  Free and open source · Windows 11, 64-bit · Signed · No telemetry ·
-  <a href="docs/TECHNICAL.md#why-it-needs-administrator-rights">Runs as administrator</a>
-</p>
+**Opt-in preview:** AI Dev Companion 1.2.0-beta.1 updates PoolWatch in place on Windows 11. See the
+[releases list](https://github.com/nubbymong/poolwatch/releases) for availability.
 
 <p align="center">
   <a href="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img alt="Tests on main: status" src="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
@@ -45,7 +29,7 @@
   reached about 23 GB, and even typing lagged.
 </p>
 
-## What PoolWatch does
+## What AI Dev Companion does
 
 <table>
   <tr>
@@ -110,7 +94,7 @@ even typing ([how PoolWatch started](docs/DESIGN.md#1-why-it-exists)).
 - Only a restart makes the PC feel fast again.
 
 To check, open Task Manager, go to **Performance** > **Memory**, and watch **Paged pool** and **Non-paged pool** while
-you work. If they keep growing over hours, PoolWatch can help. If they stay flat, you do not need it.
+you work. If they keep growing over hours, the app can help. If they stay flat, you do not need it.
 
 It helps most if you:
 
@@ -120,14 +104,11 @@ It helps most if you:
 
 ## How it works
 
-The picture at the top is an illustration. The screenshots below come from PoolWatch's own tests on a GitHub test
-machine, not a developer's PC, so the programs they name belong to the tests or to that machine: Leaker is the test
-tool that grows the pool, and Runner.Worker is GitHub's runner, which runs the tests. They are taken a minute or two
-after PoolWatch starts, so no cache clear has run yet and the trend and the growth rate are not known yet.
+The chart above uses illustrative numbers. For the stable interface, see the [PoolWatch 1.1.2 screenshot gallery](docs/POOLWATCH-1.1.2.md).
 
 ### 1. It looks at your PC and sets it up with you
 
-At first start, **Set up PoolWatch** opens on its own, before the main window: eight short steps, about 3 minutes. It
+At first start, the setup guide opens before the main window: eight short steps, about 3 minutes. It
 reads your PC and lists each known cause of a growing kernel pool with how much it affects this PC, the highest first
 (high, medium, low, not known where it could not check, then none), and, for a cause setup has a fix for, the step with
 that fix. Then you choose when PoolWatch empties the standby cache (on a schedule, at a pool size, whichever comes
@@ -138,11 +119,7 @@ shader cache. For Microsoft Defender on a Dev Drive it shows you where the setti
 Defender. Setup changes no services: it shows where to trim them later, in the app. Last, you choose what PoolWatch
 keeps on disk: **Reports only** (the default: a report each time the pool grows, and no record of the day) or
 **Detailed recording** (the reports, plus a record of the whole day). Nothing changes until you press **Next** on the
-step where you chose it ([setup in the user guide](docs/USER-GUIDE.md#at-first-start-set-up-poolwatch)).
-
-<p align="center">
-  <img alt="Set up PoolWatch, step 2 of 8, How your PC is impacted: each known cause of a growing kernel pool with its impact level. On the test machine Background services is Low impact, with Trim in the app; the Windows token leak is Not known (it could not be checked there) and the other three are None, each with Still watching" src="docs/screenshots/6-setup-2-your-pc.png">
-</p>
+step where you chose it. [Setup in the user guide](docs/USER-GUIDE.md#at-first-start)
 
 ### 2. It watches, and says what grew
 
@@ -153,18 +130,10 @@ clears freed and the net change, and the memory in use now); the graph, with a m
 more from PoolWatch**, up to three cards for what PoolWatch found on this PC and for parts of the app you may not have
 found yet. It stays calm, because growth often goes away by itself, and turns red only for a real risk.
 
-<p align="center">
-  <img alt="The Simple view: the kernel pool now with its paged and non-paged parts, the trend (not known yet so soon after start), the next cache clear with its ring, four tiles for the last 6 hours, the graph, and the Get more from PoolWatch cards" src="docs/screenshots/1-simple-view.png" width="830">
-</p>
-
 Switch on **Advanced view** for the details: a graph of the last hour, 6 or 24 hours with the growth and clears beside
 it (and **Show RAM** for the PC's memory behind it), and **Pool causes**, which lists what grew, what the clears freed
 of it, its impact, the likely cause and how sure PoolWatch is
 ([the Advanced view in the user guide](docs/USER-GUIDE.md#advanced-view)).
-
-<p align="center">
-  <img alt="The Advanced view: the graph with the 1 h, 6 h and 24 h choice and Show RAM ticked (nearly all of its 6 hours are the band before PoolWatch started), its Growth and clears panel beside it, and Pool causes: what grew, its impact, the likely cause and how sure PoolWatch is, with the top row selected and its evidence below" src="docs/screenshots/2-advanced-view.png" width="830">
-</p>
 
 ### 3. It recognises known issues
 
@@ -204,10 +173,6 @@ background by what each costs now, and switches one off with the same switch as 
 Scheduler's Disable: nothing is deleted. Protected services (security, Windows Update, input and audio, Hyper-V and
 WSL, core) are never changed ([services, tasks and the AI agent in the user guide](docs/USER-GUIDE.md#services)).
 
-<p align="center">
-  <img alt="The Services tab, where the test machine shows only the Windows services group: each service with what you lose, its cost, its state and its source, the Decide with your AI agent and Import answer buttons, and Put back... and Turn off at the bottom right" src="docs/screenshots/3-services.png" width="830">
-</p>
-
 ### 5. It writes reports for whoever makes the program or driver
 
 When something keeps growing, PoolWatch writes a report with a timeline, the likely causes and the evidence for each.
@@ -217,10 +182,6 @@ recording** (setup's Records step, or **Records** in Settings) it also keeps a r
 builds up slowly over days: up to about 60 MB a day on a PC doing heavy agentic coding.
 
 ## You stay in control
-
-<p align="center">
-  <img alt="Active changes: a feature you turned on, with Turn off, a service PoolWatch turned off, with Put back, and Put all back and Close at the bottom" src="docs/screenshots/7-active-changes.png">
-</p>
 
 Nothing changes without your OK. Every change PoolWatch made to your PC that is still in effect is listed under
 **Active changes**: the features you turned on (starting at sign-in, the automatic cache clear, the token-leak guard,
@@ -247,24 +208,22 @@ SECURITY.md's known limitations say what it does not cover in a folder given wit
 [What it does with those rights](docs/TECHNICAL.md#why-it-needs-administrator-rights); how each action is checked:
 [SECURITY.md](SECURITY.md), which also lists the [known limitations](SECURITY.md#known-limitations).
 
-**Signed and checkable.** Every PoolWatch program, the setup and its uninstaller are signed, with a timestamp, and each
-release lists the SHA-256 of the setup and both zips in `SHA256SUMS.txt`. Releases after 1.0.0 also carry their
+**Signed and checkable.** PoolWatch 1.1.2 ships signed programs, setup and uninstaller. Its release lists the SHA-256 of the setup and both zips in `SHA256SUMS.txt`. Releases after 1.0.0 also carry their
 signed build provenance, a record of the commit and the workflow run that built those files
 ([how to verify a release](docs/TECHNICAL.md#verify-a-release)).
 
 ## Privacy
 
 **Nothing leaves your PC except the update check**, which is on by default and easy to turn off. Once a day,
-PoolWatch asks GitHub's API whether a newer stable release of PoolWatch is out:
+the app asks GitHub whether a newer stable release is out:
 
 - It sends one request for PoolWatch's latest release on GitHub, which carries PoolWatch's own version in its
   User-Agent line ("PoolWatch/1.1.2"). No sign-in, no cookies, nothing about you or your PC. The full request is in
   [SECURITY.md](SECURITY.md#security-model).
 - GitHub sees your IP address and the time, as it does for any web page.
 - The first check waits until you have finished setup; its last step has the switch.
-- When a newer version is out, the bottom of the window says "PoolWatch x.y.z is available. See what's new", and the
-  tray menu says "PoolWatch x.y.z is available". Either opens that release's page in your browser. PoolWatch never
-  downloads, installs or runs anything.
+- When a newer stable version is out, the window and tray menu link to its release page. The check only provides
+  information. It does not offer beta releases to stable users.
 - Turn it off with **Tell me when a new version is out** on setup's last step, or under **Update notices** in Settings
   (in the Advanced view).
 
@@ -306,58 +265,39 @@ an export before you post it.
 
 ## Install
 
-Already using PoolWatch? Install 1.1.2 before the GitHub repository changes its name so update notices keep working.
-If you are still on an older version after the rename, download and run the installer from the
-[new releases page](https://github.com/nubbymong/ai-dev-companion/releases/latest).
+### Stable PoolWatch 1.1.2
 
-1. From the [latest release](https://github.com/nubbymong/poolwatch/releases/latest), download
-   `PoolWatch-v1.1.2-setup-win-x64.exe`.
-2. Run it, and click **Yes** when Windows asks whether to allow it to make changes
-   ([why it needs administrator rights](docs/TECHNICAL.md#why-it-needs-administrator-rights)).
-3. Click **Next**, then **Install**. Setup installs PoolWatch in `C:\Program Files\PoolWatch`, with .NET included, and
-   adds it to the Start menu. Leave **Start PoolWatch now** ticked and click **Finish**.
+1. Download `PoolWatch-v1.1.2-setup-win-x64.exe` from the [latest stable release](https://github.com/nubbymong/poolwatch/releases/latest).
+2. Run setup and approve the Windows administrator prompt. Setup installs into `C:\Program Files\PoolWatch` with
+   .NET included and adds the **PoolWatch** shortcut in Start.
+3. Leave **Start PoolWatch now** selected when setup finishes, or use **PoolWatch** in Start later.
 
-**Set up PoolWatch** opens next, on its own. The first time, it cannot be skipped: the main window waits until you
-finish it. Closing setup asks first; if you close it, PoolWatch keeps running in the tray, and setup opens again when
-you open PoolWatch and at its next start, as it does if PoolWatch stops before then. Its icon stays in the notification
-area by the clock (if you do not see it, click the **^** arrow there): closing the window keeps it running. To stop
-PoolWatch, right-click the icon and choose **Exit**. If it starts when you sign in, it starts again at your next
-sign-in, until you turn off "Start PoolWatch when you sign in" in Active changes. **Run setup again...** in the tray
-menu opens setup later, and **Settings...**, just above it, opens Settings in either view.
+Install 1.1.2 before the planned GitHub repository rename to keep update notices working. If you are on an older
+version when the repository moves, find the current installer in GitHub Releases and run it manually.
 
-To update, run the new version's setup: it asks the running PoolWatch to exit first, and keeps your settings, reports
-and Active changes. If another program still has one of PoolWatch's files in use, the update finishes the next time
-Windows restarts, and the setup says so and names each file in use and the program that has it open. Its last page
-also says what starts PoolWatch until then: the version you had, unless an earlier setup that did not finish, an
-earlier uninstall or a file another program holds leaves less in place until that restart. The
-setup never restarts Windows itself, also when you run it again before that restart.
+### AI Dev Companion 1.2.0-beta.1
 
-> [!NOTE]
-> **Warnings for a new app.** Releases are signed, but Windows and your browser still warn about a program few people
-> have downloaded yet. The warnings fade as more people install it.
->
-> - Your browser may say the file "isn't commonly downloaded": choose **Keep**.
-> - Windows may show **Windows protected your PC**: click **More info**, check that **Publisher** is the name in the
->   copyright line of [LICENSE](LICENSE), then click **Run anyway**.
+Find the preview installer in the [GitHub releases list](https://github.com/nubbymong/poolwatch/releases). Choose it manually to opt in.
+It requires Windows 11 build 22000 or later and administrator rights. The installer updates an existing PoolWatch
+installation in place and keeps settings, reports and recorded changes in `%ProgramData%\PoolWatch`. The Start
+shortcut remains **PoolWatch**. Windows on Arm runs the x64 build through emulation. CI exercises selected x64
+scenarios on a Windows 11 Arm runner. Use the installer or the self-contained zip on Arm.
 
-Prefer to install by hand? Each release also has two zips: see
-[the zips in the user guide](docs/USER-GUIDE.md#the-zips-install-by-hand).
+First-time setup opens before the main window and resumes after interruption. If an earlier setup was finished
+without a Records choice, the app opens just that step. Your saved Simple or Advanced view is kept. In Simple
+view, **Clear now** and **Settings** are available together. The tray menu also opens Settings in either view.
 
-**Requirements**
+If a file is still in use during the upgrade, setup explains which files are in use and what can start before the restart. Use the last page's instructions. Setup leaves restarting to you.
 
-- Windows 11, 64-bit. The setup also installs on Windows 10 22H2, which is not tested: Dev Drives and the token leak
-  exist only on Windows 11.
-- Windows on Arm: PoolWatch runs through Windows' built-in x64 emulation. Its unit tests and headless checks run on
-  GitHub's Windows 11 Arm machines, but it is not tested on a real Arm PC yet. Use the setup or the self-contained zip
-  there.
-- Optional: the Debugging Tools for Windows (part of the Windows SDK). Its `pooltag.txt` names most of Windows' pool
-  tags; without it, PoolWatch looks up the tag in the drivers and in a built-in table.
+Update notices check stable releases only. The preview will keep running while 1.1.2 is Latest and can offer
+stable 1.2.0 when it is published. Choose **Update notices** in Settings to turn checks off.
 
-**Uninstall.** Open **Settings** > **Apps** > **Installed apps**, click **...** next to **PoolWatch**, and choose
-**Uninstall**. It lists what PoolWatch changed and puts back everything it can (it lists anything it cannot), unless
-you choose to keep your changes. Once everything is put back, it asks whether to delete its reports, logs and
-settings: the default keeps them
-([uninstall details and silent options](docs/USER-GUIDE.md#uninstall)).
+**Uninstall.** Use **Settings** > **Apps** > **Installed apps** and choose the name of the installed version.
+The uninstaller lists recorded changes and offers to put them back or keep them. It tells you about anything
+it could not restore and keeps reports, logs and settings by default. [Uninstall options](docs/USER-GUIDE.md#uninstall)
+
+[Administrator rights](docs/TECHNICAL.md#why-it-needs-administrator-rights) · [Verify a release](docs/TECHNICAL.md#verify-a-release) ·
+[Install from a zip](docs/USER-GUIDE.md#the-zips-install-by-hand)
 
 ## Learn more
 
@@ -372,7 +312,7 @@ settings: the default keeps them
 
 ## Credits
 
-PoolWatch builds on other people's work. The About window (tray menu, **About PoolWatch**) lists the same credits,
+The About window (tray menu, **About AI Dev Companion** in the preview) lists these credits,
 with links; [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the licence texts.
 
 - [bentoner/windows-token-leak](https://github.com/bentoner/windows-token-leak): documented the Windows 11 token leak,

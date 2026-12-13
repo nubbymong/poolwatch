@@ -1,14 +1,13 @@
-# PoolWatch user guide
+# AI Dev Companion user guide
 
-Everything about installing and using PoolWatch that the front page ([README](../README.md)) keeps short. The
-screenshots come from PoolWatch's own tests on a GitHub test machine, a minute or two after PoolWatch starts, so no
-cache clear has run in them yet and the trend and the growth rate are not known yet. The programs they name belong to
-the tests or to that machine (Leaker is the test tool that grows the pool; Runner.Worker and HostedComputeAgent are
-GitHub's), and update notices are off on it. The figures in the text are examples.
+This guide covers the opt-in AI Dev Companion preview. For the stable interface, see the
+[PoolWatch 1.1.2 screenshot gallery](POOLWATCH-1.1.2.md). [Install and upgrade instructions](../README.md#install)
 
-## At first start: Set up PoolWatch
+<a id="at-first-start-set-up-poolwatch"></a>
 
-At first start, **Set up PoolWatch** opens on its own, in a window of its own: eight short steps, about 3 minutes. The
+## At first start
+
+At first start, the setup guide opens before the main window: eight short steps, about 3 minutes. The
 main window waits until you finish: setup is how PoolWatch fits itself to your PC. The first time, its close button (or
 Esc) asks before it closes setup; if you close it, PoolWatch keeps running in the tray and watching the kernel pool,
 any change you already made with Next stays, and setup opens again when you open PoolWatch and at its next start, as
@@ -16,14 +15,6 @@ it does if PoolWatch stops before you finish. Later, **Run setup again...** in t
 then closing it cancels it at once. **How PoolWatch works**, at
 the bottom of every step, explains the kernel pool, why it grows with AI agents, and why emptying the standby cache is
 safe.
-
-| | |
-|---|---|
-| ![Setup, step 1: Welcome](screenshots/6-setup-1-welcome.png) | ![Setup, step 2: How your PC is impacted](screenshots/6-setup-2-your-pc.png) |
-| ![Setup, step 3: You stay in control](screenshots/6-setup-3-safety.png) | ![Setup, step 4: the standby cache](screenshots/6-setup-4-standby-cache.png) |
-| ![Setup, step 5: Fixes for this PC](screenshots/6-setup-5-fixes.png) | ![Setup, step 6: Services, for later in the app](screenshots/6-setup-6-services.png) |
-| ![Setup, step 7: what PoolWatch keeps on disk](screenshots/6-setup-7-records.png) | ![Setup, step 8: PoolWatch is watching](screenshots/6-setup-8-ready.png) |
-| ![How PoolWatch works](screenshots/6-setup-how-it-works.png) | ![The Records step alone, as it opens after an upgrade from 1.0.0-beta.2](screenshots/6-setup-records-alone.png) |
 
 1. **Welcome.** What PoolWatch does, and a choice: **Simple** or **Advanced**. It picks the view the app opens in;
    you can switch it later in the app. Both run the same eight steps.
@@ -108,11 +99,11 @@ the Standby cache and Fixes steps, Next is greyed for a second when the step app
 and after a change that did not work, so you can read what Next will do or why the change failed. Holding Enter does
 not repeat Next: press it again to go on.
 
-## Using PoolWatch
+<a id="using-poolwatch"></a>
+
+## Using the app
 
 ### Simple view
-
-![The Simple view: the kernel pool now, the trend, the next cache clear, four tiles, the graph and the cards](screenshots/1-simple-view.png)
 
 The window opens in the view you chose in setup, and later in the view you used last. The Simple view has:
 
@@ -127,6 +118,7 @@ The window opens in the view you chose in setup, and later in the view you used 
   tooltip and menu say so.
 - **Clear now**, which empties the standby cache at once. It takes a few seconds, and video or the mouse may stutter
   while it runs.
+- The preview also offers **Settings** alongside **Clear now**.
 - **Four tiles**, over the graph's 6 hours: **Growth per hour** (how fast the kernel pool grew with PoolWatch's own
   clears added back: "without the clears"), **Cleared** (what the clears freed, and how many), **Net change** ("up 307
   MB") and **Memory in use** now ("41 GB", "of 127 GB, 71 GB cache"). See [Growth and clears](#growth-and-clears).
@@ -180,10 +172,6 @@ Switch on **Advanced view** for the details. The header stays, and the window ad
   - **Services**: see [Services](#services).
   - **Tasks and startup apps**: see [Tasks and startup apps](#tasks-and-startup-apps).
 
-| | |
-|---|---|
-| ![Advanced view: the graph with Show RAM ticked and the Growth and clears panel beside it, and Pool causes with a row selected](screenshots/2-advanced-view.png) | ![Settings](screenshots/4-settings.png) |
-
 **Impact** is the same scale setup uses, from a row's growth per hour: **None** under 10 MB an hour, **Low** under 5 GB
 a day, **Medium** under 10 GB a day, and **High** at 10 GB a day or more (1 GB is 1,073,741,824 bytes, as PoolWatch
 shows sizes). Where a row's figures follow the window picked (the rows about a tag that has reached 4 MB and is
@@ -226,8 +214,6 @@ back to how it was. Unticking the token-leak guard and saving also puts back the
 you signed in, also when an earlier run of PoolWatch changed it, when Windows allows it. If Windows does not allow
 that just then, the message after Save says so, and Active changes lists the setting with **Put back** to try again;
 signing out also puts it back. A setting the guard found already changed, and did not change itself, is left as it is.
-
-![Advanced settings: the settings in one grid](screenshots/5-settings-advanced.png)
 
 ### When the cache is cleared
 
@@ -311,8 +297,6 @@ Click a column header in any list to sort by it; click it again to reverse the o
 the order.
 
 ### Services
-
-![The Services tab](screenshots/3-services.png)
 
 The Services tab lists the background services you may not need. On this tab and the next, the graph steps aside, so
 its room goes to the list.
@@ -473,8 +457,6 @@ does not turn it off again.
 
 ### Tasks and startup apps
 
-![The Tasks and startup apps tab, with the top row selected and its detail panel below](screenshots/3b-tasks-and-startup-apps.png)
-
 This tab lists startup apps, scheduled tasks and apps busy in the background, ranked by what each costs now.
 
 - **All**, **Startup apps**, **Scheduled tasks** or **Busy in the background** picks what the list shows; **Find**
@@ -499,22 +481,22 @@ This tab lists startup apps, scheduled tasks and apps busy in the background, ra
 
 ### The tray icon
 
-The binoculars by the clock, with a dot in the state's colour:
+The preview shows a key by the clock. Stable PoolWatch shows binoculars. In both versions the badge shows the app’s state.
 
 - **Green**: all is well, also while something grows for a while (PoolWatch keeps an eye on it).
 - **Amber**: an incident is open (a growth PoolWatch is writing a report on), or something keeps memory after the
   program that grew it has stopped, or the token-leak guard is not protecting this sign-in right now (below).
 - **Red**: something needs attention: the non-paged pool past PoolWatch's alert level and still rising, or a growth
   whose cause a trace confirmed.
-- **Grey binoculars**: starting, no reading yet.
+- **Grey** means the app is waiting for its first reading.
 
 When PoolWatch opens an incident for a growth, a notice by the clock says so, with what grows as its title ("Kernel
 pool: Open files (File) is growing"). It names a likely cause only when the evidence is strong; otherwise it says
 "Click here to open PoolWatch for details." A pool that falls gives no notice. A notice by the clock leaves the screen
 after a few seconds (Windows' own setting) for the notification centre, so the one that matters most, **Non-paged pool
 over the limit**, is a small window at the bottom right of the screen with the taskbar instead, as the token-leak
-guard's are: it stays above other windows until you close it, with **Open PoolWatch** and **Close** (or Esc once you
-click into it), and it never takes the keyboard from the program you are typing in. A long text is cut to fit it. It
+guard's are. It stays above other windows until you close it, with **Open app** and **Close** in the preview (Esc also
+closes it when it has focus). A refresh updates the open notice without taking the keyboard from your current program. A long text is cut to fit it. It
 waits while a game or another program runs in Direct3D's exclusive full screen, or Windows' presentation mode is on,
 and shows when that ends, or after 2 minutes at most: on a PC that hung, this notice came 6 minutes before the hang. A
 browser's video, a slide show or a Remote Desktop window in full screen does not hold it. The log says it was held and
@@ -554,15 +536,14 @@ its appends, the `poolwatch-<date>-<time>-<process id>-<n>.log` file next to it,
 with Detailed recording, `findings.jsonl` in that day's folder under it (`data\<yyyyMMdd>\`), say what the guard did.
 
 Point at the icon for the paged and non-paged pool; double-click it to open the window. Right-click it for the
-token-leak guard's line while it is not protected (above), **Open PoolWatch**, **Settings...** (in either view; the
-Simple view's header has no Settings button), **Run setup again...**, **Active changes...**, **Links under
+token-leak guard's line while it is not protected (above), **Open AI Dev Companion** (**Open PoolWatch** on stable), **Settings...** in either view, **Run setup again...**, **Active changes...**, **Links under
 AppData...** (only with the Claude or Codex desktop app installed, below), a line when a newer version is out, and the
 tools for
 technical users: **Capture now** (a short trace that shows which program allocates the memory), **Since boot
 report**, **Open incident folder**, **Export vendor bundle...**, **Copy latest incident summary**, **Mark...** and the
-experiments; then **Report an issue...** and **About PoolWatch**. **Exit**, at the bottom, stops PoolWatch until you
-start it again (or until you next sign in, if it starts at sign-in). Until setup was finished once, Open PoolWatch and
-a double-click open setup instead.
+experiments, **Report an issue...** and **About**. **Exit** at the bottom stops the app. Until setup is completed,
+opening the app opens setup. In the preview a second start brings an open Records step forward, then opens the saved
+view when that step closes.
 
 To pin PoolWatch to the taskbar, pin its Start menu entry, or the window of a PoolWatch you started from that entry.
 The window of a PoolWatch started any other way (at sign-in, or by opening `PoolWatch.exe` in Explorer) offers no
@@ -572,8 +553,6 @@ pin it, right-click its `PoolWatch.exe` in Explorer and choose **Pin to taskbar*
 Windows 11).
 
 ## Active changes
-
-![Active changes](screenshots/7-active-changes.png)
 
 Every change PoolWatch made to your PC that is still in effect is in one window. Open it from the window's footer or
 the tray menu. It has up to three groups (a group with nothing in it is left out):
@@ -754,8 +733,6 @@ Fast Startup on).
 
 ## Report an issue
 
-![Report an issue](screenshots/8-report-issue.png)
-
 From the tray menu, from About, or from a card after PoolWatch recorded an incident:
 
 1. Write what happened.
@@ -781,12 +758,15 @@ every file, and asks the assistant to change nothing and post nothing.
 
 ## The zips (install by hand)
 
-Each release also has two zips, if you would rather install by hand:
+The releases list includes zip options. These are the files for the current stable PoolWatch 1.1.2 release:
 
 | File | Needs |
 |---|---|
 | `PoolWatch-v1.1.2-win-x64-selfcontained.zip` | nothing else (.NET is inside) |
 | `PoolWatch-v1.1.2-win-x64.zip` | the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64), installed for all users |
+
+The AI Dev Companion preview requires Windows 11 build 22000 or later. Use the self-contained zip on Windows on Arm
+to run the x64 build under emulation. See the [preview filenames](TECHNICAL.md#preview-assets).
 
 Start PoolWatch with `PoolWatch.exe`. That program is PoolWatch's launcher: it asks for administrator rights and starts
 PoolWatch itself, `app\PoolWatch.exe` in the `app` folder beside it, with an environment it builds from Windows' own
@@ -812,8 +792,8 @@ to run from it. Starting at sign-in works there too; the Codex shortcut (see
 
 ## Uninstall
 
-Open **Settings** > **Apps** > **Installed apps**, click **...** next to **PoolWatch**, and choose **Uninstall** (or
-right-click PoolWatch in the Start menu and choose **Uninstall**). The uninstaller:
+Open **Settings** > **Apps** > **Installed apps**, choose **PoolWatch** on stable or **AI Dev Companion** in the
+preview, then select **Uninstall**. Both versions use the **PoolWatch** shortcut in Start. The uninstaller then does the following.
 
 1. lists the changes PoolWatch made that are still in effect, and any it cannot put back (with why), and asks: **Put
    them back (recommended)**, the default, or **Keep my changes**. Putting them back turns back on the services,
@@ -938,9 +918,11 @@ its log, and in a box when started by hand).
 Installed from a zip: use **Put all back** in Active changes, exit PoolWatch (tray menu > **Exit**), then delete
 `C:\Program Files\PoolWatch` and `C:\ProgramData\PoolWatch`.
 
-## About PoolWatch
+<a id="about-poolwatch"></a>
 
-The About window (tray menu, **About PoolWatch**) lists the credits, with links; the README's
+## About
+
+From the tray menu, choose **About PoolWatch** on stable or **About AI Dev Companion** in the preview. It lists the credits, with links. The README's
 [Credits](../README.md#credits) has the same list. Under **Monitoring** it says what PoolWatch itself costs against its
 budget (CPU, memory, disk writes) and what its report folders wrote: how much of it had to be written at once (an
 incident opening or closing, say, written whatever the budget), how much could wait and whether that is within what
@@ -948,5 +930,3 @@ its budget of 1 MB an hour allows so far, how many times a write that could wait
 incidents' reports are behind now (the oldest written how long ago, and any whose last write failed), and how many
 open incidents' charts and CSV files are half an hour old or more. The same figures are in `cache\profile.json`
 (`writeBudget`), written every hour.
-
-![About PoolWatch, with the credits and licences](screenshots/9-about.png)

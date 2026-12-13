@@ -1,21 +1,24 @@
 # Security
 
-PoolWatch always runs as administrator, so a weakness in it can matter more than in an ordinary app. Thank you for
-reporting one privately.
+AI Dev Companion runs as administrator. Please use private reporting for security issues in the preview and stable PoolWatch.
 
 ## Reporting a vulnerability
 
 **Do not open a public issue.** Use GitHub's private vulnerability reporting:
 [Report a vulnerability](https://github.com/nubbymong/poolwatch/security/advisories/new) (Security tab → "Report a
 vulnerability"). Only the maintainer sees the report; a fix is developed privately and published with an advisory.
-PoolWatch's Report an issue window links to the same page.
+The app’s **Report an issue** window links to the same page.
 
-Please include the PoolWatch version, your Windows build, what an attacker needs (a standard user? malware running as
+Please include the app version, your Windows build, what an attacker needs (a standard user? malware running as
 you? local admin?), and the steps. Leave out personal data: do not attach an unredacted incident folder (see
 "Privacy" in the README).
 
 PoolWatch is maintained by one person in their spare time. Expect an acknowledgement within a week; fixes go into the
 next release. Only the latest release is supported.
+
+The preview requires Windows 11 build 22000 or later for setup and ordinary startup. The stop, uninstall cleanup
+and changes dump commands remain available for recovery, with the usual launcher and install-folder checks.
+The install folder, data folder, sign-in task and launcher names retain the PoolWatch identities.
 
 ## Security model
 
@@ -375,7 +378,7 @@ PoolWatch run their code, change the wrong thing, or leak data.
   `PoolWatch/<version>` and an `Accept` header asking for GitHub's JSON (`application/vnd.github+json`). GitHub sees
   the IP address it comes from, and it goes through the PC's proxy when one is set. Redirects are not followed,
   the request gives up after 15 seconds, and an answer over 1 MiB is refused (unread when its length says so). Only a
-  stable release is offered (a pre-release or a draft never is). Its page must be exactly
+  newer stable release is offered, even when the installed version is a beta. Its page must be exactly
   `https://github.com/nubbymong/poolwatch/releases/tag/<tag>` or
   `https://github.com/nubbymong/ai-dev-companion/releases/tag/<tag>`, with the tag exactly as GitHub returned it.
   These are the two names of the same repository before and after the planned rename. A saved page is checked again
@@ -386,7 +389,9 @@ PoolWatch run their code, change the wrong thing, or leak data.
   github.com, learn.microsoft.com and support.microsoft.com). A pack holds text, pool tags, program names, numbers and
   links: nothing in it is run, and it cannot make PoolWatch suggest or change anything.
 
-## What PoolWatch changes on your PC
+<a id="what-poolwatch-changes-on-your-pc"></a>
+
+## What AI Dev Companion changes on your PC
 
 PoolWatch watches and reads. This is every elevated or system-changing action it can take; everything else only reads,
 or writes its own data folder. The changes that last are listed under **Active changes**, each of which can be turned

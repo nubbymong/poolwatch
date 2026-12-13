@@ -1,6 +1,6 @@
-# PoolWatch design
+# AI Dev Companion design
 
-How PoolWatch works and why it is built the way it is. The code refers to these sections by number
+How AI Dev Companion works and why it is built this way. Names such as `PoolWatch.exe` in the design refer to the existing installation and code. The code refers to these sections by number
 ("DESIGN.md section 7"). What PoolWatch changes on your PC, and how each change is confirmed, is in
 [SECURITY.md](../SECURITY.md).
 
@@ -318,8 +318,8 @@ on), and every lasting one is listed under Active changes, where it can be put b
   highest privileges, which starts the launcher, avoids the daily UAC prompt; it is only ever created for an installed
   copy, and at every start an existing one is trusted only when it is exactly the task PoolWatch makes
   (`LogonTaskPolicy.Judge`).
-- Windows 11 (the setup also installs on Windows 10 22H2, untested). One x64 build, which Windows on Arm runs through
-  its built-in x64 emulation. .NET 10 (`net10.0-windows`, WinForms): a framework-dependent build and a self-contained
+- The AI Dev Companion installer and ordinary app starts require Windows 11 build 22000 or later. The stop,
+  cleanup and changes dump modes remain available for recovery. One x64 build runs through emulation on Windows on Arm. .NET 10 (`net10.0-windows`, WinForms): a framework-dependent build and a self-contained
   build, which the setup installs.
 - **Staying light.** What only the window shows (the suggestions, the known-issue notes, the next-clear line) is
   worked out at most once a minute while the window is visible, never per sample. Incidents and the Pool causes
@@ -1179,25 +1179,24 @@ where coding agents would read it as contributor instructions.
 PoolWatch is meant to be simple: say what makes the pool grow, clear the cache, fix what it knows, and help trim
 background work. The window shows that and little else; the analysis behind it is the same in both of its views.
 
-**Icons and the tray.** The binoculars everywhere (`TrayIcons`, the `.ico` files in `Assets`): `poolwatch.ico` (16 to
-256 px) on every window's title bar and the taskbar, and in the tray the binoculars with a dot in the state's colour,
+**Icons and the tray.** The key in `poolwatch.ico` (16 to 256 px) appears on the title bar and taskbar. The tray
+uses a state badge with the key (`TrayIcons`, the `.ico` files in `Assets`),
 calm on purpose (`UiData.State`): red only for a real risk (an open incident of the non-paged pool over its limit and
 still rising, or an open growth whose cause a trace confirmed); amber while another incident is open or a tag keeps its
 memory after the activity that grew it stopped, and, over green, while the token-leak guard says this sign-in is not
 protected (`GuardTray.State`, from `TokenLeakGuard.NotProtectedNow`: the guard on, the workaround wanted or the guard's
 last word asking for the click, no check running, and the live timeout reported and not 0, read at each refresh);
-green otherwise, also while a tag grows for a while (watched, not alarming); grey binoculars while starting, before the
+green otherwise, also while a tag grows for a while (watched, not alarming); the grey key and badge while starting, before the
 first reading. A test reads every window's source and fails on a tray-state icon in a title bar. The tray icon's
 tooltip has the paged and non-paged totals, and, while the guard is not protected, the line "Token-leak guard: not
 protected right now. Click to turn it on." (before an experiment's status, so it is the last part the 127-character
 limit cuts). Its menu: that line at the top, only while the guard is not protected (it, and a left click on the icon,
-turn the workaround on: `GuardTray.Clicked`, `TokenLeakGuard.TurnOnFromTray`), Open PoolWatch, Settings... (in
-either view, the window the Advanced view's Settings button opens, one at a time: the Simple view's header has no
-Settings button), Run setup again..., Active changes..., "PoolWatch x.y.z is available" (only while a newer release
+turn the workaround on: `GuardTray.Clicked`, `TokenLeakGuard.TurnOnFromTray`), Open AI Dev Companion, Settings... (the same window used by the Settings button in Simple and on the Pool causes
+tab in Advanced), Run setup again..., Active changes..., "AI Dev Companion x.y.z is available" (only while a newer release
 is out and update notices are on; it opens that release's page, section 18), the tools that are not on the window
 (Capture now, Since boot report, Open incident folder, Export vendor bundle, Copy latest incident summary, Mark, the
 experiments), Remove my
-clear task and Remove old clear-cache tasks (only while there is one to remove), Report an issue..., About PoolWatch
+clear task and Remove old clear-cache tasks (only while there is one to remove), Report an issue..., About AI Dev Companion
 (version, overhead, data folder, what PoolWatch changes, credits and licences) and Exit. When a growth incident (or one
 of the non-paged pool over its limit) opens, a notice says so in the status sentence's words, with its headline as its
 title (Windows 11 shows a notice as a toast with PoolWatch's name and icon above it, so no notice's title is
@@ -1386,7 +1385,7 @@ Both views share the header and the graph:
   list is rebuilt only when what it says changed, so nothing flickers. A button runs its change off the UI thread; its
   answer stays a minute above the cards after its card has gone, in red when it failed.
 - **the footer**: Active changes (section 13) with a count of the changes in effect, the Advanced view switch and,
-  while a newer release is out and update notices are on, "PoolWatch x.y.z is available. See what's new", whose link
+  while a newer release is out and update notices are on, "AI Dev Companion x.y.z is available. See what's new", whose link
   opens that release's page (section 18).
 
 **The Advanced view** adds the 1 h / 6 h / 24 h choice and Show RAM on the graph, the **Growth and clears** panel beside
@@ -2376,7 +2375,7 @@ including the case of any leading "v". A download never qualifies. The tag is co
 SemVer precedence. A newer release is announced once per version, also across restarts. If only the repository name
 changes, the notice uses the new page without a second alert.
 
-The window's footer says "PoolWatch x.y.z is available. See what's new" and the tray menu "PoolWatch x.y.z is
+The window's footer says "AI Dev Companion x.y.z is available. See what's new" and the tray menu "PoolWatch x.y.z is
 available". The link and the menu item open the page through the same allow-list as every other link. Both read the
 release each time they are drawn (a release taken back gives the older one, or none) and show nothing while the
 setting is off. Nothing is downloaded or run.
@@ -2837,5 +2836,5 @@ Remove in Active changes and the uninstaller delete it only if it still matches.
   cleared.
 - **Known issues only explain.** A pack gives a reason to a suggestion the rules already make; an issue with no
   built-in action (the NTFS records one) shows only as a note in the Advanced view.
-- **Windows on Arm and Windows 10 22H2 are not tested on real hardware.** On Arm the x64 build runs under Windows'
-  emulation, which only CI's Arm jobs (section 12) are set up to check; Windows 10 22H2 has no check at all.
+- **Windows on Arm uses the x64 build in emulation.** CI covers the scenarios listed in section 12 on its Arm runners.
+  Hardware validation for other Arm configurations remains outside that CI coverage.
