@@ -2367,18 +2367,23 @@ A check is one GET of the latest release from
 through a rename or a transfer, so whoever holds the name later cannot answer for PoolWatch. It has no credentials, no
 cookies and no redirects, the User-Agent `PoolWatch/<version>` and `Accept: application/vnd.github+json`, a 15-second
 limit and a 1 MiB answer limit (refused unread when its length says so). Only a stable SemVer tag counts (pre-releases
-and drafts are never offered), and only when its page is exactly that release's page,
-`https://github.com/nubbymong/poolwatch/releases/tag/<tag>`, so a notice never names one release and opens another,
-and never a download. The tag is compared with the running version by SemVer precedence; a newer release is announced
-once per version, also across restarts. The window's footer says "PoolWatch x.y.z is available. See what's new" and
-the tray menu "PoolWatch x.y.z is available"; the link and the menu item open the page through the same allow-list as
-every other link. Both read the release each time they are drawn (a release taken back gives the older one, or none)
-and show nothing while the setting is off. Nothing is downloaded or run. The last check and the latest stable release
-seen live in `cache\update-check.json`, at most 4 KB, read back as untrusted (its page must be that release's own).
-Failures (offline, the rate limit, a
-refused or malformed answer) are quiet: the first is logged as one line, the next only after a check works again. The
-first check loads the HTTP and TLS libraries once (a few MB); the timer wakes at most four times a day and does no I/O
-then.
+and drafts are never offered). The only pages accepted before and after the planned rename are
+`https://github.com/nubbymong/poolwatch/releases/tag/<tag>` and
+`https://github.com/nubbymong/ai-dev-companion/releases/tag/<tag>`. The tag must match GitHub's answer exactly,
+including the case of any leading "v". A download never qualifies. The tag is compared with the running version by
+SemVer precedence. A newer release is announced once per version, also across restarts. If only the repository name
+changes, the notice uses the new page without a second alert.
+
+The window's footer says "PoolWatch x.y.z is available. See what's new" and the tray menu "PoolWatch x.y.z is
+available". The link and the menu item open the page through the same allow-list as every other link. Both read the
+release each time they are drawn (a release taken back gives the older one, or none) and show nothing while the
+setting is off. Nothing is downloaded or run.
+
+The last check and the latest stable release seen live in `cache\update-check.json`, at most 4 KB, read back as
+untrusted. The saved page must use one of the two paths above and the saved version with "v", "V" or no prefix.
+Any mismatch discards the whole saved result. Failures (offline, the rate limit, a refused or malformed answer) are
+quiet. The first is logged as one line, the next only after a check works again. The first check loads the HTTP and
+TLS libraries once (a few MB).
 
 ## 19. Installer, uninstall and the exit signal
 
