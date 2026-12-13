@@ -68,6 +68,7 @@ installer-e2e.ps1 reinstall-0b
 installer-e2e.ps1 installer-installed-each-file
 installer-e2e.ps1 stable-upgrade-rollback
 installer-e2e.ps1 stable-upgrade-retry
+installer-e2e.ps1 stable-upgrade-restart
 installer-e2e.ps1 stable-upgrade-installed
 installer-e2e.ps1 stable-upgrade-keep
 installer-e2e.ps1 stable-upgrade-restore

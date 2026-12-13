@@ -519,7 +519,7 @@ public sealed class ActiveChangesTests : IDisposable
         Assert.Contains("Active changes", texts);           // its heading
         Assert.Contains(ChangeWords.Lead, texts);
         Assert.Contains("FEATURES YOU TURNED ON", texts);
-        Assert.Contains("TURNED OFF BY POOLWATCH", texts);
+        Assert.Contains("TURNED OFF BY THE APP", texts);
         Assert.Contains(ChangeWords.UninstallPutsBackTheOthers, texts); // the shortcut it cannot put back is not put back by uninstalling
         Assert.DoesNotContain(texts, t => t.Contains("restore point", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(texts, t => t.Contains("Undo", StringComparison.Ordinal) || t.Contains("Applied changes", StringComparison.Ordinal));
@@ -547,7 +547,7 @@ public sealed class ActiveChangesTests : IDisposable
         Assert.Equal(ChangeWords.UninstallPutsAllBack, Promise());
         form.ShowList([], ChangeWords.NothingActive); // nothing listed
         Assert.Equal("", Promise());
-        form.ShowList([], "PoolWatch could not read the changes: access is denied"); // the list could not be read
+        form.ShowList([], "AI Dev Companion could not read the changes: access is denied"); // the list could not be read
         Assert.Equal("", Promise());
         var stats = form.SmokeStats();
         Assert.Equal("", stats.GetType().GetProperty("uninstallNote")!.GetValue(stats)); // what CI reads

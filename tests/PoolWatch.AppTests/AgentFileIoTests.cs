@@ -193,7 +193,7 @@ public sealed class AgentFileIoTests : IDisposable
         Assert.Null(error);
         Assert.Equal(101, bytes!.Length);
         Assert.Equal(300, AgentFileIo.Read(file, 1000).Bytes!.Length);
-        Assert.Equal("PoolWatch could not open the file: it is not there.", AgentFileIo.Read(Path.Combine(_root, "none.json"), 10).Error);
+        Assert.Equal("Could not open the file: it is not there.", AgentFileIo.Read(Path.Combine(_root, "none.json"), 10).Error);
         Assert.Equal<(byte[]?, string?)>((null, AgentFileIo.FolderNotFile), AgentFileIo.Read(_root, 10));
         Assert.Equal(AgentFileIo.FolderNotFile, AgentFileIo.Write(Directory.CreateDirectory(Path.Combine(_root, "a folder")).FullName, Prompt));
     }

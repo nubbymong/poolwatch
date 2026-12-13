@@ -6689,9 +6689,9 @@ public sealed class UninstallerTests
             """), OneLine(ScriptCode.PowerShellFunction(e2e, "Complete-RestartWork").Value));
         string psLf = ScriptCode.PowerShell(e2e).Replace("\r\n", "\n");
         const string RestartWorkCheck = "Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) ";
-        Assert.Equal(7, Regex.Matches(psLf, @"(?<!function )Complete-RestartWork\b").Count);
-        Assert.Equal(7, Regex.Matches(psLf, Regex.Escape("$notDone = @(Complete-RestartWork)")).Count);
-        Assert.Equal(7, Regex.Matches(psLf, Regex.Escape("$notDone = @(Complete-RestartWork)") + @"\n(?:(?![^\n]*(?:Get-RestartWork|Complete-RestartWork))[^\n]*\n)*?[ ]*" +
+        Assert.Equal(8, Regex.Matches(psLf, @"(?<!function )Complete-RestartWork\b").Count);
+        Assert.Equal(8, Regex.Matches(psLf, Regex.Escape("$notDone = @(Complete-RestartWork)")).Count);
+        Assert.Equal(8, Regex.Matches(psLf, Regex.Escape("$notDone = @(Complete-RestartWork)") + @"\n(?:(?![^\n]*(?:Get-RestartWork|Complete-RestartWork))[^\n]*\n)*?[ ]*" +
                                             Regex.Escape(RestartWorkCheck)).Count);
         pinned.Add(RestartWorkCheck);
         // A process the test starts and later ends or checks is kept as the process its start gave, with a handle to

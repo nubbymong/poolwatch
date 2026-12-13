@@ -93,7 +93,7 @@ public class CheckMarkerTests
         Assert.Contains("(Get-FileHash -LiteralPath $fixtureSetup -Algorithm SHA256).Hash -ne $fixture.Sha256", script);
         string[] markers =
         [
-            "stable-upgrade-rollback", "stable-upgrade-retry", "stable-upgrade-installed",
+            "stable-upgrade-rollback", "stable-upgrade-retry", "stable-upgrade-restart", "stable-upgrade-installed",
             "stable-upgrade-keep", "stable-upgrade-restore", "stable-upgrade-from-1-1-1", "stable-upgrade-from-1-1-2",
         ];
         var ids = MarkersOf("installer-e2e.ps1", script).Ids;
@@ -108,6 +108,7 @@ public class CheckMarkerTests
         Assert.Contains("$rolledBackNoticeId.IconUri -eq $stableNoticeId.IconUri", script);
         Assert.Contains("""$installedNoticeId.DisplayName -eq "AI Dev Companion" -and $installedNoticeId.IconUri -eq $noticeIcon""", script);
         Assert.Contains("$pendingLauncherHash -eq $oldLauncherHash", script);
+        Assert.Contains("Assert-True (Test-OnlyPoolWatchStartEntry) \"$step after restart has one Start entry pointing to the launcher\"", script);
         Assert.Contains("foreach ($path in $fixtureSettings, $fixtureReport)", script);
         Assert.Contains("Assert-True ($hash -eq $fixtureData[$path])", script);
         Assert.Contains("Assert-True ($installed.DisplayName -eq 'AI Dev Companion'", script);

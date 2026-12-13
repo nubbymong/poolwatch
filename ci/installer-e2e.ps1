@@ -1407,10 +1407,12 @@ foreach ($fixture in $stableInstallers) {
         }
     } finally { Stop-Held $holder }
     $notDone = @(Complete-RestartWork)
+    Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) "$step restart work all went through, and Windows has none left ($($notDone -join ', '))"
+    Assert-True (Test-OnlyPoolWatchStartEntry) "$step after restart has one Start entry pointing to the launcher"
+    Write-Host 'CHECK-RAN: stable-upgrade-restart'
     $installed = Get-Entry
     $task = Get-ScheduledTask -TaskName 'PoolWatch' -TaskPath '\' -ErrorAction SilentlyContinue
     Assert-True ($installed.DisplayName -eq 'AI Dev Companion' -and $installed.DisplayVersion -ne $original.DisplayVersion) "$step upgrade registered AI Dev Companion"
-    Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0 -and (Test-OnlyPoolWatchStartEntry)) "$step restart finished and left one Start entry"
     $newAppHash = if (Test-Path -LiteralPath $exe -PathType Leaf) { (Get-FileHash -LiteralPath $exe).Hash }
     $newAppVersion = if ($newAppHash) { (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion }
     $newLauncherVersion = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-Item -LiteralPath $launcher).VersionInfo.ProductVersion }
