@@ -12,6 +12,8 @@ What changed in each PoolWatch release, newest first, in plain words.
 - **If you already use PoolWatch**, install 1.1.2 before the rename to keep getting update notices. If you miss it,
   get the latest installer from the [new releases page](https://github.com/nubbymong/ai-dev-companion/releases/latest)
   after the rename and run it to update.
+- PoolWatch skips graph updates while you use Services or Tasks and startup apps. The graph catches up as soon as you
+  return to it.
 
 ## 1.1.1 - 2026-11-29
 

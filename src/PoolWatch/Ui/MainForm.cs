@@ -1242,6 +1242,7 @@ internal sealed class MainForm : Form
     }
 
     private long _statusSamples = -1;
+    private bool _graphVisible;
 
     public void RefreshNow() => RefreshNow(force: false);
 
@@ -1255,19 +1256,36 @@ internal sealed class MainForm : Form
     {
         using var _ui = Core.Util.Profiler.Stage("ui.refresh");
         var state = UiData.State(_analysis);
+        bool graphVisible = !IsAdvanced || _tabs.SelectedIndex == 0;
+        if (graphVisible != _graphVisible)
+        {
+            _graphVisible = graphVisible;
+            if (graphVisible)
+            {
+                _statusSamples = -1;
+            }
+            else
+            {
+                _chart.Release();
+                _growthRead = null;
+            }
+        }
         if (_engine.SampleCount != _statusSamples || force) // the chart and the header change only with a new sample
         {
             _statusSamples = _engine.SampleCount;
-            _chart.StartedUtc = UiData.StartedUtc(_analysis);
-            _chart.SetData(UiData.Chart(_analysis, _chart.Span));
-            _chart.SetClears(UiData.Clears(_analysis, _chart.Span));
-            if (IsAdvanced)
+            if (graphVisible)
             {
-                _growth.Show(_window, GrowthOf(_window.Span));
-                if (_chart.ShowRam)
+                _chart.StartedUtc = UiData.StartedUtc(_analysis);
+                _chart.SetData(UiData.Chart(_analysis, _chart.Span));
+                _chart.SetClears(UiData.Clears(_analysis, _chart.Span));
+                if (IsAdvanced)
                 {
-                    var (columns, total) = UiData.Ram(_analysis, _chart.Span);
-                    _chart.SetRam(columns, total);
+                    _growth.Show(_window, GrowthOf(_window.Span));
+                    if (_chart.ShowRam)
+                    {
+                        var (columns, total) = UiData.Ram(_analysis, _chart.Span);
+                        _chart.SetRam(columns, total);
+                    }
                 }
             }
             UpdateHeader(state);

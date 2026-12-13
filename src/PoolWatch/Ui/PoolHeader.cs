@@ -210,18 +210,20 @@ internal sealed class PoolHeaderView : Control
 
     /// <summary>
     /// The facts, and the tooltips over the trend (the fuller status sentence) and the next clear (the whole line about
-    /// clearing); repaints only when they changed. True when a text its size is measured from changed (<see cref="Measured"/>):
-    /// the window lays the header out again only then. The ring moves with every sample, and it, the arrow, the colours and
-    /// the note only repaint.
+    /// clearing). True when a text its size is measured from changed (<see cref="Measured"/>): the window lays the
+    /// header out again only then. The arrow, colours and note can repaint without a layout. A change to the ring alone
+    /// repaints only in the full header, where the ring is visible.
     /// </summary>
     public bool Show(HeaderFacts facts, string trendTip, string nextTip)
     {
         (_trendTip, _nextTip) = (trendTip, nextTip);
         if (facts == _facts) return false;
         bool resized = Measured(facts) != Measured(_facts);
+        bool compactRingOnly = _compact && facts.Ring != _facts.Ring && !resized
+            && (facts.Trend, facts.TrendTone, facts.Note, facts.NoteTone) == (_facts.Trend, _facts.TrendTone, _facts.Note, _facts.NoteTone);
         _facts = facts;
         AccessibleName = facts.Spoken;
-        Invalidate();
+        if (!compactRingOnly) Invalidate();
         return resized;
     }
 

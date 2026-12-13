@@ -21,6 +21,7 @@ internal sealed class ServiceListView : ListView
     private readonly HashSet<string> _ticked = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
     private IReadOnlyList<ServiceRow> _rows = [];
+    private Dictionary<string, ServiceRow> _rowsByName = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Each group's services as the filter shows them now: what its header's tick and Space act on.</summary>
     private Dictionary<string, List<ServiceRow>> _members = new();
     private ServiceFilter _filter = ServiceFilter.Default;
@@ -89,8 +90,11 @@ internal sealed class ServiceListView : ListView
     /// <summary>The services to show (after a read of the list). Ticks of services no longer tickable go; the rest stay.</summary>
     public void SetRows(IReadOnlyList<ServiceRow> rows)
     {
-        _rows = rows;
+        var byName = new Dictionary<string, ServiceRow>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rows) byName[r.Name] = r;
         var tickable = rows.Where(r => r.Tickable).Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _rows = rows;
+        _rowsByName = byName;
         int before = _ticked.Count;
         _ticked.RemoveWhere(n => !tickable.Contains(n));
         Rebuild();
@@ -103,22 +107,22 @@ internal sealed class ServiceListView : ListView
     /// </summary>
     public void UpdateCosts(Func<ServiceOption, (string Text, ImpactLevel? Level)> cost)
     {
-        var byName = new Dictionary<string, ServiceRow>(StringComparer.OrdinalIgnoreCase);
         foreach (var r in _rows)
         {
             var (text, level) = cost(r.Option);
             if (r.Cells.Length > ServiceRows.CostColumn && r.Cells[ServiceRows.CostColumn] != text) r.Cells[ServiceRows.CostColumn] = text;
-            r.Level = level;
-            byName[r.Name] = r;
+            if (r.Level != level) r.Level = level;
         }
         foreach (ListViewItem it in Items)
         {
-            if (it.Tag is not ServiceOption o || it.SubItems.Count <= ServiceRows.CostColumn || !byName.TryGetValue(o.Service.Name, out var row)) continue;
+            if (it.Tag is not ServiceOption o || it.SubItems.Count <= ServiceRows.CostColumn || !_rowsByName.TryGetValue(o.Service.Name, out var row)) continue;
             var sub = it.SubItems[ServiceRows.CostColumn];
-            bool changed = sub.Text != row.Cells[ServiceRows.CostColumn] || !Equals(sub.Tag, row.Level);
-            sub.Text = row.Cells[ServiceRows.CostColumn];
-            sub.Tag = row.Level;
-            if (changed && IsHandleCreated) Invalidate(sub.Bounds);
+            string text = row.Cells[ServiceRows.CostColumn];
+            bool textChanged = sub.Text != text;
+            bool levelChanged = (sub.Tag as ImpactLevel?) != row.Level;
+            if (textChanged) sub.Text = text;
+            if (levelChanged) sub.Tag = row.Level;
+            if ((textChanged || levelChanged) && IsHandleCreated) Invalidate(sub.Bounds);
         }
     }
 
