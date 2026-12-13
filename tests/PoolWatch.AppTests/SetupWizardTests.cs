@@ -996,13 +996,13 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         FixRow SignInRow(SignInState state) => FixRows.From(Busy() with { SignIn = state }, LeakState.NotFound, false, true).Single(r => r.Fix == Fix.SignIn);
         foreach (var state in new[] { SignInState.TaskOff, SignInState.TriggerOff, SignInState.NoTrigger })
             Assert.Equal((FixInput.Status, "Off", RecommendationRules.KeptOffText(state)), (SignInRow(state).Input, SignInRow(state).Status!, SignInRow(state).Detail));
-        Assert.Contains("sign-in trigger of your PoolWatch logon task is turned off", SignInRow(SignInState.TriggerOff).Detail);
+        Assert.Contains("sign-in trigger of your AI Dev Companion logon task is turned off", SignInRow(SignInState.TriggerOff).Detail);
         Assert.Contains("has no sign-in trigger", SignInRow(SignInState.NoTrigger).Detail);
         // None: the switch. One that is there for another reason: the switch, and the row says why and that finishing
         // with it on replaces the task.
         Assert.Equal((FixInput.Toggle, "So it watches from the moment you sign in."), (SignInRow(SignInState.NoTask).Input, SignInRow(SignInState.NoTask).Detail));
         foreach (var state in new[] { SignInState.NotHighest, SignInState.NotKnown, SignInState.NotSafe })
-            Assert.Equal((FixInput.Toggle, RecommendationRules.ReplacedWhy(state) + " With this on, finishing replaces it with one that starts PoolWatch when you sign in."),
+            Assert.Equal((FixInput.Toggle, RecommendationRules.ReplacedWhy(state) + " With this on, finishing replaces it with one that starts the app when you sign in."),
                 (SignInRow(state).Input, SignInRow(state).Detail));
         // Not found: no guard to offer (PoolWatch keeps watching). Not installed with the installer: said so, no switch.
         var plain = FixRows.From(Busy() with { InstalledInProgramFiles = false }, LeakState.NotFound, false, launcherInstalled: false);
@@ -1027,7 +1027,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(links, other.Links);
         // The guard's own words, its reason and the sentence that claims a test kept apart (no text cut off another's).
         Assert.Equal(TokenGuardWords.Reason + " " + TokenGuardWords.Tested, TokenGuardWords.Why);
-        Assert.Equal("PoolWatch tested this PC and found the leak.", TokenGuardWords.Tested);
+        Assert.Equal("The check found the leak on this PC.", TokenGuardWords.Tested);
         Assert.Equal(TokenGuardWords.Reason + Environment.NewLine + Environment.NewLine + TokenGuardWords.Details, other.Why);
         Assert.DoesNotContain(TokenGuardWords.Tested, other.Why);
         Assert.StartsWith("On some Windows 11 versions, a Windows bug leaks a little of ", other.Why);
@@ -1507,7 +1507,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
             CheckGives = LeakVerdict.Leak, CheckGate = new(), RunGate = new(),
             RunResult = r => r.Id switch
             {
-                RecommendationId.StartAtSignIn => (false, "PoolWatch could not set itself to start when you sign in."),
+                RecommendationId.StartAtSignIn => (false, "Could not set the app to start when you sign in."),
                 RecommendationId.TokenLeakGuard => (false, "PoolWatch could not turn the guard on."),
                 _ => (true, ""),
             },
@@ -1773,7 +1773,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         var host = new FakeHost(Busy() with { TokenLeak = TokenLeakStatus.NeedsTest })
         {
             CheckGives = LeakVerdict.Leak, CheckGate = new(), ShortcutMade = true,
-            RunResult = r => r.Id == RecommendationId.StartAtSignIn ? (false, "PoolWatch could not set itself to start when you sign in.") : (true, ""),
+            RunResult = r => r.Id == RecommendationId.StartAtSignIn ? (false, "Could not set the app to start when you sign in.") : (true, ""),
         };
         var session = new SetupSession(host, firstRun: true, advanced: false, clock: () => now);
         var (view, fonts) = View(session, 100, new Size(880, 586));
@@ -2106,7 +2106,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     {
         // Every row there is: two Dev Drives, the Codex app, services, the leak found (its "Why?" open), and an error under a row.
         var host = new FakeHost(Busy()) { Updates = new FakeUpdates(), RunResult = r => r.Id == RecommendationId.StartAtSignIn
-            ? (false, "PoolWatch could not set itself to start when you sign in. It runs from a folder you can change.") : (true, "") };
+            ? (false, "Could not set the app to start when you sign in. It runs from a folder you can change.") : (true, "") };
         var session = await Session(Busy(), host);
         var (view, fonts) = View(session, percent, SmallScreenClient(percent));
         using (view)
@@ -2506,7 +2506,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Contains(texts, t => t.File == "the repository's AGENTS.md" && t.Text.Contains("the uninstaller puts back by default all it can"));
         Assert.Contains(texts, t => t.File == "the repository's CONTRIBUTING.md" && t.Text.Length > 0);
         Assert.Contains(texts, t => t.File == "the repository's CHANGELOG.md" && t.Text.Length > 0);
-        Assert.Contains(texts, t => t.File == "PoolWatch.iss" && t.Text.Contains("another program has them in use, or an earlier update of PoolWatch finishes"));
+        Assert.Contains(texts, t => t.File == "PoolWatch.iss" && t.Text.Contains("Some app files or folders remain in use, or an earlier update finishes"));
         Assert.Contains(texts, t => t.File == "SetupWizardTests.cs" && t.Text.Contains("The scan finds the words it is for"));
         // A claim in a comment after code on its line, or between /* and */, is found as well.
         Assert.Equal(["The uninstaller puts back everything PoolWatch changed.", "Uninstalling puts it all back."],
@@ -2949,6 +2949,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
 
         public Task<(int All, int CanPutBack)?> ActiveChanges() => Task.FromResult<(int All, int CanPutBack)?>(Changes);
         public void MarkCompleted() => Completed++;
+        public bool HasRecordsChoice => RecordsChosen > 0;
         public void MarkRecordsChosen() => RecordsChosen++;
         public event Action<Action<Settings>>? Applied;
         /// <summary>Something follows <see cref="Applied"/> (the setup window, from when it is made until it is disposed).</summary>
@@ -3129,6 +3130,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         public Task<(bool Ok, string Message)> ApplyRecords(RecordMode mode, int days) => new RecordsSetup(_ => { }, live, smoke: false).Apply(mode, days);
         public Task<(int All, int CanPutBack)?> ActiveChanges() => Task.FromResult<(int All, int CanPutBack)?>((0, 0));
         public void MarkCompleted() { }
+        public bool HasRecordsChoice => false;
         public void MarkRecordsChosen() { }
         public event Action<Action<Settings>>? Applied
         {

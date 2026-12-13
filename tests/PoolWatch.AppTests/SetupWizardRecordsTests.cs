@@ -537,16 +537,13 @@ public sealed partial class SetupWizardTests
         Assert.Equal(["main"], calls);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ASecondLaunchBringsTheOpenRecordsStepForwardAndKeepsTheSavedView(bool advanced)
+    [Fact]
+    public void ASecondLaunchBringsTheOpenRecordsStepForwardWithoutChangingTheView()
     {
         var calls = new List<string>();
-        var openedViews = new List<bool>();
         bool recordsOpen = false;
         var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
-            showMain: () => { calls.Add("main"); openedViews.Add(advanced); },
+            showMain: () => calls.Add("main"),
             switchToAdvanced: _ => calls.Add("advanced"), switchToSimple: () => calls.Add("simple"),
             rememberView: _ => calls.Add("remember"), startUpdates: () => calls.Add("updates"),
             recordsChosen: () => false, openRecords: () => { recordsOpen = true; calls.Add("records"); },
@@ -561,7 +558,6 @@ public sealed partial class SetupWizardTests
         gate.RecordsClosed();
         Assert.False(gate.UsesGuideForOpen);
         Assert.Equal(["records", "updates", "records", "main"], calls);
-        Assert.Equal(advanced, Assert.Single(openedViews));
     }
 
     [Theory]
@@ -576,16 +572,10 @@ public sealed partial class SetupWizardTests
             switchToSimple: () => calls.Add("simple"), rememberView: _ => calls.Add("remember"), startUpdates: () => { },
             recordsChosen: () => !open, openRecords: () => calls.Add("records"), recordsOpen: () => open);
 
-        // Keep the red test runnable before the gate exposes the distinct token-guard route.
-        var method = typeof(FirstRunGate).GetMethod("ShowTokenGuard",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        Assert.NotNull(method);
-        var showTokenGuard = method.CreateDelegate<Action<Action>>(gate);
-
-        showTokenGuard(() => calls.Add("offer"));
+        gate.ShowTokenGuard(() => calls.Add("offer"));
         if (recordsOpen)
         {
-            showTokenGuard(() => calls.Add("offer"));
+            gate.ShowTokenGuard(() => calls.Add("offer"));
             Assert.Equal(["records", "records"], calls);
             open = false;
             gate.RecordsClosed();
@@ -623,6 +613,7 @@ public sealed partial class SetupWizardTests
         Assert.Contains("new SetupWizardForm(Setup, firstRun: false, advanced: _view?.Advanced == true, recordsOnly: true);", tray);
         Assert.Contains("_gate.RecordsClosed();", tray);
         string host2 = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "Setup", "SetupSession.cs"));
+        Assert.Contains("public bool HasRecordsChoice => _c.Store.RecordsChosen;", host2);
         Assert.Contains("public void MarkRecordsChosen() => _c.Store.MarkRecordsChosen(DateTime.UtcNow);", host2);
     }
 }

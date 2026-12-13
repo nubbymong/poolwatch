@@ -566,8 +566,10 @@ public sealed class CommandLineTests
         int launch = program.IndexOf("Engine.LaunchGate.Check(args,", StringComparison.Ordinal);
         int floor = program.IndexOf("if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);", StringComparison.Ordinal);
         int paths = program.IndexOf("opt.ResolvePaths(", StringComparison.Ordinal);
+        int ownFolder = program.IndexOf("UseOwnFolder();", StringComparison.Ordinal);
+        int telling = program.IndexOf("var tell = TellingFor(opt, consoleMode);", StringComparison.Ordinal);
         int installation = program.IndexOf("Engine.InstallGuard.RefuseElevatedFromUserWritable", StringComparison.Ordinal);
-        Assert.True(launch >= 0 && launch < floor && floor < paths && paths < installation);
+        Assert.True(launch >= 0 && launch < paths && paths < ownFolder && ownFolder < telling && telling < floor && floor < installation);
         Assert.Contains("message => TellNotStarted(tell, message)); }", program);
         Assert.Contains("catch (Exception ex) { return Failed(tell, ex); } }", program);
         Assert.Contains("Console.Error.WriteLine(ex.Shown); tell.Box?.Invoke(ex.Shown, \"AI Dev Companion: data folder cannot be used\", MessageBoxIcon.Warning); " +

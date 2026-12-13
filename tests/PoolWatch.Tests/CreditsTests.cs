@@ -124,6 +124,7 @@ public class CreditsTests
     {
         const string oldPath = "https://github.com/nubbymong/poolwatch/releases/tag/";
         const string newPath = "https://github.com/nubbymong/ai-dev-companion/releases/tag/";
+        Assert.Equal(200, ReleasePage.MaxLength);
         foreach (var path in new[] { oldPath, newPath })
         {
             Assert.True(ReleasePage.IsValid(path + "v1.1.2"));

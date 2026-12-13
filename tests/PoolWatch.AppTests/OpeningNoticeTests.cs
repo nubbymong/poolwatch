@@ -92,7 +92,10 @@ public sealed class OpeningNoticeTests
         Assert.Contains("_gate.ShowWindow", tray);
         Assert.Contains("OpeningNotice.ForStartup(opt.Tray, smoke)", runner);
         Assert.Contains("_gate.UsesGuideForOpen ? _guide is { Visible: true } : _form is { Visible: true }", tray);
-        Assert.Contains("_opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), _gate.ShowWindow);", tray);
+        Assert.Contains("_opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), open);", tray);
+        Assert.Contains("public void ShowWindow() => OpenWindow(_gate.ShowWindow);", tray);
+        Assert.Contains("private void ShowTokenGuard() => OpenWindow(() => _gate.ShowTokenGuard(OfferTokenGuard));", tray);
+        Assert.Contains("form.BeginInvoke(form.ShowTokenGuardOffer);", tray);
         Assert.Contains("Opening AI Dev Companion", OpeningNotice.Message);
     }
 }

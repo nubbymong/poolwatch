@@ -1178,7 +1178,7 @@ try {
     while ((Get-CimInstance Win32_Process -Filter "Name LIKE '[_]unins%'") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
     $filesAfter = Get-ProgramFiles
     $changed = @($filesHeld.Keys | Where-Object { $filesAfter[$_] -ne $filesHeld[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesHeld.ContainsKey($_) })
-    Assert-True ($changed.Count -eq 0 -and (Get-UninstallLog 'uninstall-failed-held-before-restart') -match 'finishes when Windows next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed nothing') "upgrade-failed-held: this version's uninstaller, started before the restart, removed nothing and said to restart Windows first (exit $($p.ExitCode); $($changed -join ', '))"
+    Assert-True ($changed.Count -eq 0 -and (Get-UninstallLog 'uninstall-failed-held-before-restart') -match 'finishes when Windows next restarts, so its files are not in place yet: AI Dev Companion put nothing back and the uninstaller has removed nothing') "upgrade-failed-held: this version's uninstaller, started before the restart, removed nothing and said to restart Windows first (exit $($p.ExitCode); $($changed -join ', '))"
     Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion' -and (Get-StartMode $service) -eq 'Disabled') "upgrade-failed-held: after that uninstall the Start menu entry, the Uninstall entry and the change to $service are as they were"
 } finally { Stop-Held $holder }
 Write-Host 'CHECK-RAN: upgrade-failed-held-before-restart'
@@ -1403,8 +1403,8 @@ foreach ($fixture in $stableInstallers) {
             $pendingLauncherHash = if (Test-Path -LiteralPath $launcher -PathType Leaf) { (Get-FileHash -LiteralPath $launcher).Hash }
             Assert-True ($code -eq 3010 -and $heldAppHash -eq $oldAppHash -and $pendingLauncherHash -eq $oldLauncherHash) "$attempt leaves the stable launcher and app in place until restart (exit $code)"
             Assert-True (Test-OnlyPoolWatchStartEntry) "$attempt leaves one Start entry pointing to the installed launcher"
+            Write-Host 'CHECK-RAN: stable-upgrade-retry'
         }
-        Write-Host 'CHECK-RAN: stable-upgrade-retry'
     } finally { Stop-Held $holder }
     $notDone = @(Complete-RestartWork)
     $installed = Get-Entry

@@ -40,6 +40,7 @@ internal interface ISetupHost
     Task<(int All, int CanPutBack)?> ActiveChanges();
     void MarkCompleted();
     /// <summary>The owner chose what PoolWatch keeps on disk (setup.json): the Records step no longer opens by itself.</summary>
+    bool HasRecordsChoice { get; }
     void MarkRecordsChosen();
     /// <summary>
     /// Raised after a setting was put into effect while setup is open (Settings' Save from the tray, Undo, a suggestion), on
@@ -84,6 +85,7 @@ internal sealed class SetupHost : ISetupHost
     public Task<(bool Ok, string Message)> ApplyCache(CacheChoice choice, double hours, double gb, bool urgent, bool replaceOwnTask) =>
         _cache.Apply(choice, hours, gb, replaceOwnTask, urgent);
     public Task<(bool Ok, string Message)> ApplyRecords(RecordMode mode, int days) => _records.Apply(mode, days);
+    public bool HasRecordsChoice => _c.Store.RecordsChosen;
     public void MarkRecordsChosen() => _c.Store.MarkRecordsChosen(DateTime.UtcNow);
 
     public event Action<Action<Settings>>? Applied
@@ -330,8 +332,8 @@ internal sealed class SetupSession
         // On to begin with (the setting's default, and while it is still to be chosen after an upgrade with automatic
         // clearing off), else as set: Settings.UrgentAsOffered.
         Urgent = running.UrgentAsOffered();
-        // The first run starts on the recommended Reports only; opened again (or alone after an upgrade), on what is in effect.
-        Records = Flow.FirstRun ? RecordChoices.Recommended : running.RecordMode;
+        // Offer Reports only on an unchosen first run. A choice committed before finishing setup is already in effect.
+        Records = Flow.FirstRun && !host.HasRecordsChoice ? RecordChoices.Recommended : running.RecordMode;
         Days = _daysInEffect = running.RetentionDays;
         _recordsInEffect = (running.RecordMode, running.RetentionDays);
         Leak = ImpactRows.Leak(null, running.TokenGuardEnabled, host.LeakTestNow, checking: false, notRun: false);

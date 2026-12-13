@@ -318,9 +318,10 @@ internal sealed class TrayApp : ApplicationContext, IShell
     /// The token-leak notice was clicked: the window (setup while it was never completed), then the guard as the window's
     /// view offers it, once the window shows (the Simple view's card, or Settings in the Advanced view). Nothing is turned on.
     /// </summary>
-    private void ShowTokenGuard()
+    private void ShowTokenGuard() => OpenWindow(() => _gate.ShowTokenGuard(OfferTokenGuard));
+
+    private void OfferTokenGuard()
     {
-        ShowWindow();
         if (_form is { Visible: true, IsDisposed: false } form) form.BeginInvoke(form.ShowTokenGuardOffer);
     }
 
@@ -385,11 +386,13 @@ internal sealed class TrayApp : ApplicationContext, IShell
     }
 
     /// <summary>The main window, or setup while it was never completed (<see cref="FirstRunGate"/>).</summary>
-    public void ShowWindow()
+    public void ShowWindow() => OpenWindow(_gate.ShowWindow);
+
+    private void OpenWindow(Action open)
     {
         // Read the fields, not Form: its getter constructs the main window on first use.
         bool visible = _gate.UsesGuideForOpen ? _guide is { Visible: true } : _form is { Visible: true };
-        _opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), _gate.ShowWindow);
+        _opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), open);
     }
 
     private void ShowMain()
@@ -756,6 +759,8 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
     /// <summary>The start asked for the main window, which waits for the Records step to close.</summary>
     private bool _mainAfterRecords;
 
+    private Action? _guardOfferAfterRecords;
+
     /// <summary>
     /// The tray app starts: setup while it was never completed; else the Records step alone while no record mode was
     /// chosen (the main window, when it was asked for, once that closes); else the main window when it was asked for (not
@@ -778,19 +783,30 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
     {
         if (!_mainAfterRecords) return;
         _mainAfterRecords = false;
-        ShowWindow();
+        var offer = _guardOfferAfterRecords;
+        _guardOfferAfterRecords = null;
+        ShowWindow(offer);
     }
 
     /// <summary>Brings setup forward while incomplete or while the Records step is open.</summary>
-    public void ShowWindow()
+    public void ShowWindow() => ShowWindow(offer: null);
+
+    internal void ShowTokenGuard(Action offer) => ShowWindow(offer);
+
+    private void ShowWindow(Action? offer)
     {
         if (SetupFirstNow) openSetup();
         else if (RecordsOpenNow && openRecords is not null)
         {
             _mainAfterRecords = true;
+            _guardOfferAfterRecords ??= offer;
             openRecords();
         }
-        else showMain();
+        else
+        {
+            showMain();
+            offer?.Invoke();
+        }
     }
 
     /// <summary>A way into the Advanced view: setup instead while it was never completed (the view is not switched behind its back).</summary>

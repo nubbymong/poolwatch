@@ -5393,7 +5393,7 @@ public sealed class UninstallerTests
         Assert.Contains("Launcher := LauncherPath(ExpandConstant('{app}')); if Launcher = '' then begin Log(", Body("RunCleanup"));
         Assert.Contains("Result := NotInPlace; end else if Exec(Launcher, Params,", Body("RunCleanup"));
         Assert.Contains("Launcher := LauncherPath(ExpandConstant('{app}')); if (Launcher = '') or not Exec(Launcher, '--changes-dump \"' + ListFile + '\"'", Body("ReadChangeList"));
-        Assert.Contains("else if Code = NotInPlace then begin if RestartWorkPending(ExpandConstant('{app}')) then Result := 'An update of PoolWatch, a setup of it " +
+        Assert.Contains("else if Code = NotInPlace then begin if RestartWorkPending(ExpandConstant('{app}')) then Result := 'An update of AI Dev Companion, a setup of it " +
                         "that did not finish, or an earlier uninstall finishes when Windows next restarts", Joined(Body("NotRemovedText")));
         Assert.Contains("is not there, or the launcher beside it is of another version, so AI Dev Companion put nothing back and the uninstaller has removed nothing. " +
                         "Run AI Dev Companion's setup again to repair it, then uninstall it.", Joined(Body("NotRemovedText")));

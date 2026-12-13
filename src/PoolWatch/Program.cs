@@ -36,14 +36,14 @@ internal static class Program
         // An elevated PoolWatch runs only with the environment its launcher (the install folder's PoolWatch.exe) built: any
         // other start is handed to the launcher, or refused (Engine.LaunchGate). Before anything else that does work.
         if (Engine.LaunchGate.Check(args, exempt: !Engine.InstallGuard.Applies(opt), wait: consoleMode) is { } handedOver) return handedOver;
-        var tell = TellingFor(opt, consoleMode);
-        if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);
         // The files named on the command line, as the caller meant them (against the folder the launcher was started in,
         // which starts PoolWatch in its own app folder); then PoolWatch's own folder (administrator-only once installed) is
         // its current one, also in a start without the launcher, so nothing it opens or loads by a bare name comes from
         // the folder it was started in.
         opt.ResolvePaths(Engine.LaunchGate.StartedIn(Environment.GetEnvironmentVariables(), Environment.CurrentDirectory));
         UseOwnFolder();
+        var tell = TellingFor(opt, consoleMode);
+        if (!MeetsWindowsFloor(Environment.OSVersion.Version, opt)) return RefuseUnsupportedWindows(opt, tell);
         try
         {
             // An elevated PoolWatch runs only from an administrator-only folder, in every mode that does
