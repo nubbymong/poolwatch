@@ -51,7 +51,7 @@ public class CreditsTests
     [Fact]
     public void TheCreditsPagesTheRepositoryAndItsAdvisoryPageMayBeOpened()
     {
-        const string home = "https://github.com/nubbymong/ai-dev-companion";
+        const string home = "https://github.com/nubbymong/poolwatch";
         Assert.Equal(home, Credits.RepoUrl);
         Assert.Equal(home + "/blob/main/THIRD-PARTY-NOTICES.md", Credits.NoticesUrl);
         Assert.Equal(home + "/security/advisories/new", IssueReport.AdvisoryUrl);
@@ -96,22 +96,23 @@ public class CreditsTests
     [Theory]
     [InlineData("")]
     [InlineData("https://evil.example/")]
-    [InlineData("http://github.com/nubbymong/ai-dev-companion")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companionx")]
-    [InlineData("https://github.com/nubbymong/poolwatch")]
-    [InlineData("https://github.com/nubbymong/poolwatch/issues/new?title=x")]
+    [InlineData("http://github.com/nubbymong/poolwatch")]
+    [InlineData("https://github.com/nubbymong/poolwatchx")]
+    [InlineData("https://github.com/nubbymong/ai-dev-companion")]
+    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=x")]
+    [InlineData("https://github.com/nubbymong/ai-dev-companion/security/advisories/new")]
     [InlineData("https://github.com/nubbymong/AI-Dev-Companion/releases/tag/v1.2.0")]
     [InlineData("https://github.com/nubbymong/PoolWatch/releases/tag/v1.2.0")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=\"x\" calc.exe")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=a b")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=x#frag")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/newer?title=x")]
-    [InlineData("https://github.com/nubbymong/ai-dev-companion/issues/new?title=x\\..\\..")]
+    [InlineData("https://github.com/nubbymong/poolwatch/")]
+    [InlineData("https://github.com/nubbymong/poolwatch/issues/new")]
+    [InlineData("https://github.com/nubbymong/poolwatch/issues/new?title=\"x\" calc.exe")]
+    [InlineData("https://github.com/nubbymong/poolwatch/issues/new?title=a b")]
+    [InlineData("https://github.com/nubbymong/poolwatch/issues/new?title=x#frag")]
+    [InlineData("https://github.com/nubbymong/poolwatch/issues/newer?title=x")]
+    [InlineData("https://github.com/nubbymong/poolwatch/issues/new?title=x\\..\\..")]
     [InlineData("file:///C:/Windows/System32/calc.exe")]
     [InlineData("javascript:alert(1)")]
-    [InlineData("HTTPS://GITHUB.COM/NUBBYMONG/AI-DEV-COMPANION")]
+    [InlineData("HTTPS://GITHUB.COM/NUBBYMONG/POOLWATCH")]
     public void NothingElseMayBeOpened(string url) => Assert.False(Credits.IsAllowedLink(url));
 
     [Fact]
@@ -136,6 +137,7 @@ public class CreditsTests
     [Fact]
     public void AnUpdateNoticeMayOpenItsReleasesOwnPageAndNothingElseThere()
     {
+        Assert.True(Credits.IsAllowedLink("https://github.com/nubbymong/ai-dev-companion/releases/tag/v1.2.0"));
         Assert.True(Credits.IsAllowedLink(ReleasePage.For("v1.2.0")));
         Assert.False(Credits.IsAllowedLink(ReleasePage.Prefix + "tag/v1\" x"));
         Assert.False(Credits.IsAllowedLink(ReleasePage.Prefix + "download/v1.2.0/PoolWatch-v1.2.0-setup-win-x64.exe"));

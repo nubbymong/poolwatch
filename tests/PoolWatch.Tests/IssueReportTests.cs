@@ -193,7 +193,7 @@ public class IssueReportTests
     [Fact]
     public void TheDetailsArePlainLinesWithTheIncidentLast()
     {
-        Assert.Equal("PoolWatch 1.0.0, installer (setup.exe)\nWindows: Windows 11 Pro 25H2, build 26200.8655, Insider, x64\nMemory: 64.0 GB\nDev Drives: 1\n" +
+        Assert.Equal("AI Dev Companion 1.0.0, installer (setup.exe)\nWindows: Windows 11 Pro 25H2, build 26200.8655, Insider, x64\nMemory: 64.0 GB\nDev Drives: 1\n" +
                      "Kernel pool now: 9.6 GB (paged and non-paged pool), up 1.2 GB in the last hour\n" +
                      "Automatic cache clear: on, every 1 h; last clear at 09:12 (standby list, automatic) freed 4.7 GB\nToken-leak guard: off; no saved test result\n" +
                      "PoolWatch itself (last 10 min): CPU 0.21% of one core, 64 MB now, 1.2 MB/h written\nLargest kernel pool tags:\n" +
@@ -203,10 +203,10 @@ public class IssueReportTests
     }
 
     [Fact]
-    public void TheFullTextHasTheTitleTheWordsAndWhatPoolWatchSaw()
+    public void TheFullTextHasTheTitleTheWordsAndWhatTheAppSaw()
     {
-        Assert.Equal("It froze\n\nWhat happened\nline one\nline two\n\nWhat PoolWatch saw\nPoolWatch 1.0.0\n",
-            IssueReport.FullText("It froze", "line one\r\nline two", "PoolWatch 1.0.0\n"));
+        Assert.Equal("It froze\n\nWhat happened\nline one\nline two\n\nWhat AI Dev Companion saw\nAI Dev Companion 1.0.0\n",
+            IssueReport.FullText("It froze", "line one\r\nline two", "AI Dev Companion 1.0.0\n"));
         Assert.Equal("It froze\n", IssueReport.FullText(" It froze ", "  ", ""));
     }
 
@@ -239,6 +239,18 @@ public class IssueReportTests
         Assert.Equal("first line", Field(IssueReport.Url(" first line \r\nsecond", "", ""), "title"));
         Assert.Null(Field(IssueReport.Url("t", "", ""), "version"));
     }
+
+
+    [Fact]
+    public void APreviewReportKeepsItsVersionAndUsesTheLiveIssuePage()
+    {
+        const string version = "1.2.0-beta.1";
+        string url = IssueReport.Url("Example", version, "Windows 11");
+        Assert.StartsWith("https://github.com/nubbymong/poolwatch/issues/new?", url);
+        Assert.Equal(version, Field(url, "version"));
+        Assert.StartsWith($"AI Dev Companion {version}, ", IssueReport.Details(Facts with { Version = version }));
+    }
+
 
     [Fact]
     public void ATitleThatFillsTheRoomIsKeptWholeAndALongerOneIsCut()
