@@ -73,23 +73,30 @@ public sealed partial record SemVersion(int Major, int Minor, int Patch, string 
     private static partial Regex Grammar();
 }
 
-/// <summary>PoolWatch's release pages on GitHub: the only address an update notice may open.</summary>
+/// <summary>The GitHub release pages an update notice may open before and after the repository rename.</summary>
 public static class ReleasePage
 {
     public const string Prefix = "https://github.com/nubbymong/poolwatch/releases/";
     public const int MaxLength = 200;
     private const string TagPrefix = Prefix + "tag/";
+    private const string RenamedTagPrefix = "https://github.com/nubbymong/ai-dev-companion/releases/tag/";
 
-    /// <summary>The page of the release tagged <paramref name="tag"/> ("v1.2.0"), as GitHub writes it.</summary>
+    /// <summary>The page of the release tagged <paramref name="tag"/> ("v1.2.0") under the original repository name.</summary>
     public static string For(string tag) => TagPrefix + tag;
 
+    /// <summary>Only the page for this exact tag, including the case of any leading "v".</summary>
+    public static bool IsFor(string? url, string tag) =>
+        IsValid(url) && (url == For(tag) || url == RenamedTagPrefix + tag);
+
     /// <summary>
-    /// One release's page: "tag/" under <see cref="Prefix"/>, then a tag of plain characters with no "/" or "..". So never
-    /// a download or another page of the releases, no query, no escapes, and no quote or space for explorer.exe's
-    /// command line.
+    /// Either exact path followed by one tag of plain characters with no "/" or "..". This rules out downloads,
+    /// queries, escapes and any quote or space for explorer.exe's command line.
     /// </summary>
     public static bool IsValid(string? url) =>
-        url is not null && url.Length > TagPrefix.Length && url.Length <= MaxLength && url.StartsWith(TagPrefix, StringComparison.Ordinal) &&
-        url[TagPrefix.Length..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_') &&
+        url is not null && url.Length <= MaxLength && (HasTag(url, TagPrefix) || HasTag(url, RenamedTagPrefix));
+
+    private static bool HasTag(string url, string prefix) =>
+        url.Length > prefix.Length && url.StartsWith(prefix, StringComparison.Ordinal) &&
+        url[prefix.Length..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_') &&
         !url.Contains("..", StringComparison.Ordinal);
 }
