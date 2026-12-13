@@ -53,6 +53,15 @@ public sealed class AgentsGuideTests : IDisposable
     }
 
     [Fact]
+    public void TheShippedGuidePointsToTheLiveRepository()
+    {
+        Assert.Equal("https://github.com/nubbymong/poolwatch", PoolWatch.Core.Credits.RepoUrl);
+        Assert.Contains($"({PoolWatch.Core.Credits.RepoUrl}, MIT licence)", AgentsGuide.Text);
+        Assert.DoesNotContain("https://github.com/nubbymong/ai-dev-companion", AgentsGuide.Text);
+    }
+
+
+    [Fact]
     public void TheGuideAndAboutSayThatGitHubSeesTheAddressTheUpdateCheckComesFrom()
     {
         // The one connection PoolWatch makes itself carries nothing about the PC, but GitHub still sees where it comes from.
