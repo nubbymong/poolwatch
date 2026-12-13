@@ -451,6 +451,8 @@ switch ($Scenario) {
         }
     }
     'experiment' {
+        & "$PSScriptRoot\..\tests\experiment-summary-tests.ps1"
+        . "$PSScriptRoot\..\tests\experiment-summary.ps1"
         # A guided A/B run with 1-minute phases where the "app" is Leaker holding 60,000 File handles. The script
         # plays the user: it starts Leaker at the "start" prompt and closes it (its own child) at the "close" prompt.
         $pw = Start-PoolWatch $Exe @('--headless', '--duration', '260', '--config', "$PSScriptRoot\diag-config.json", '--out', $Out,
@@ -477,7 +479,7 @@ switch ($Scenario) {
         $summary = Get-Content "$Out\summary.json" -Raw | ConvertFrom-Json
         Write-Host "  experiment: $($summary.experiment | ConvertTo-Json -Compress -Depth 4)"
         Assert-True ($summary.experiment.phase -eq 'Done') "the experiment finished ($($summary.experiment.phase))"
-        Assert-True ($summary.experiment.statement -match 'Growth stopped when Leaker closed') "plain statement: $($summary.experiment.statement)"
+        Assert-True (Test-LeakerExperimentStatement $summary.experiment) "plain statement: $($summary.experiment.statement)"
         $file = @($summary.experiment.grew | Where-Object { $_.Name -eq 'File' })
         Assert-True ($file.Count -eq 1 -and [int64]$file[0].WithApp -gt 10MB -and $file[0].Stopped) "File grew with Leaker running and stopped after it closed ($($file | ConvertTo-Json -Compress))"
         $rep = @(Read-Reports 'Experiment')
