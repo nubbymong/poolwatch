@@ -252,8 +252,8 @@ public static class LinkWords
 
     public static string SetQuestion(LinkFinding f) =>
         "Set these for your account:\r\n\r\n" + string.Join("\r\n", f.EnvSettings.Select(s => $"    {s.Name} = {s.Value}" + (s.Seen is { } seen ? $"  (now {seen})" : ""))) +
-        "\r\n\r\nAI Dev Companion sets only these variables. Instructions for the remaining steps follow. Active changes can put " +
-        "them back.";
+        "\r\n\r\nAI Dev Companion sets only these variables and does not reinstall, move or delete anything. " +
+        "Instructions for the remaining steps follow. Active changes can put them back.";
 
     // ---------------------------------------------------------------- the steps left to the user, and the prompt
 

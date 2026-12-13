@@ -4,9 +4,9 @@
   "id": "windows-token-leak",
   "title": "The Windows 11 token leak",
   "explanation": "On Windows 11 25H2, and probably 24H2, which shares its code, Windows keeps a security token in the kernel pool for almost every program that starts another program, and never gives it back. Coding assistants, Git and build tools start thousands of programs an hour, so it adds up to gigabytes, and starting programs gets slower until the next restart.",
-  "workaround": "A Windows setting stops the leak, but Windows resets it at each sign-in, so the token-leak guard sets it again each time PoolWatch starts. While it is on, other programs can bring their windows to the front and take your keystrokes, even while you type; most people find that rare and easy to live with. To stop it, turn it off in Active changes. A restart frees what has already leaked.",
+  "workaround": "A Windows setting stops the leak, but Windows resets it at each sign-in, so the token-leak guard sets it again each time the app starts. While it is on, other programs can bring their windows to the front and take your keystrokes, even while you type; most people find that rare and easy to live with. To stop it, turn it off in Active changes. A restart frees what has already leaked.",
   "actions": ["token-guard"],
-  "suggestion": "This is the known Windows token leak. The guard turns on the Windows setting that stops it, each time PoolWatch starts.",
+  "suggestion": "This is the known Windows token leak. The guard turns on the Windows setting that stops it, each time the app starts.",
   "evidence": [
     {
       "tagGrowth": { "tags": ["Toke"], "name": "security tokens", "pool": "paged", "minMBPerHour": 20 },

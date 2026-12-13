@@ -1018,7 +1018,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         // The guard's reason says PoolWatch tested this PC and found the leak: only where a check did.
         var found = FixRows.From(Busy(), LeakState.GuardOn, false, true, leakFound: true).Single(r => r.Fix == Fix.TokenGuard);
         Assert.Equal((FixInput.Status, FixRows.GuardWhy), (found.Input, found.Why));
-        Assert.Contains("tested this PC and found the leak", found.Why);
+        Assert.Contains("The check found the leak on this PC.", found.Why);
         Assert.Equal(links, found.Links);
         // Turned on for another reason (the leak seen building up, a Windows update since the check): the same "Why?",
         // what you will notice, how to undo it and the pages about it, without the claim of a test.

@@ -91,13 +91,13 @@ public class KnowledgePackTests
         Assert.Equal(["bentoner", "gunrgbcr"], token.Credits.Select(c => c.Name));
         Assert.Contains("no code was copied", token.Credits[1].What); // gunrgbcr declares no licence: the idea only
         Assert.Equal(["token-guard"], token.Actions);
-        // Wherever the guard is explained: what you will notice, that it is set again each time PoolWatch starts (Windows resets
-        // it at each sign-in, and PoolWatch may start at other times), and how to stop it.
+        // Wherever the guard is explained: what you will notice, that it is set again each time the app starts (Windows resets
+        // it at each sign-in, and the app may start at other times), and how to stop it.
         Assert.Contains("take your keystrokes, even while you type", token.Workaround);
         Assert.Contains("rare and easy to live with", token.Workaround);
         Assert.Contains("turn it off in Active changes", token.Workaround);
-        Assert.Contains("sets it again each time PoolWatch starts", token.Workaround);
-        Assert.Contains("each time PoolWatch starts", token.Suggestion); // the card keeps it once the pack gives the guide's row its reason
+        Assert.Contains("sets it again each time the app starts", token.Workaround);
+        Assert.Contains("each time the app starts", token.Suggestion); // the card keeps it once the pack gives the guide's row its reason
         Assert.DoesNotContain("sign-in", token.Suggestion);
 
         var ntfc = byId["ntfc-ai-desktop-apps"];
@@ -107,7 +107,7 @@ public class KnowledgePackTests
             "https://github.com/openai/codex/issues/31212"], Urls(ntfc));
         Assert.Empty(ntfc.Actions);
         // Shown beside the shader-cache note for the Codex app, which offers something worth trying: not "cannot".
-        Assert.StartsWith("PoolWatch has no sure fix for this", ntfc.Workaround);
+        Assert.StartsWith("AI Dev Companion has no sure fix for this", ntfc.Workaround);
 
         var shader = byId["codex-gpu-shader-cache"];
         Assert.Equal("https://github.com/openai/codex/issues/31212#issuecomment-5635622083", shader.Links[0].Url);

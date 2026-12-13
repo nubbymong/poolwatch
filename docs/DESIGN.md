@@ -1200,11 +1200,11 @@ experiments), Remove my
 clear task and Remove old clear-cache tasks (only while there is one to remove), Report an issue..., About AI Dev Companion
 (version, overhead, data folder, what PoolWatch changes, credits and licences) and Exit. When a growth incident (or one
 of the non-paged pool over its limit) opens, a notice says so in the status sentence's words, with its headline as its
-title (Windows 11 shows a notice as a toast with PoolWatch's name and icon above it, so no notice's title is
-"PoolWatch"): "Kernel pool: Open files (File) is growing" ("Non-paged pool over the limit" for the second, whose text
+title (Windows 11 shows a notice as a toast with the AI Dev Companion name and icon above it, so the notice's own title
+names the event): "Kernel pool: Open files (File) is growing" ("Non-paged pool over the limit" for the second, whose text
 starts with that sentence; "Kernel pool growing" when a tag's words are too long for a title, which shows 63
-characters), then "AI Dev Companion is keeping an eye on X." only at strong evidence or a trace, else "Click here to open
-PoolWatch for details." (`PoolCauses.IncidentNotice`). A release or a capture gives no notice. Which of these notices
+characters), then "AI Dev Companion is keeping an eye on X." only at strong evidence or a trace, else
+"Click here to open AI Dev Companion for details." (`PoolCauses.IncidentNotice`). A release or a capture gives no notice. Which of these notices
 show is Settings' Notifications choice (`Settings.PoolNotices`, read at each notice and at each refresh of the tray
 icon, so a change applies at once): every one, as the incident opens (the default, also for a `settings.json` without
 it); only one the tray icon shows red, by the icon's own rule (`PoolCauses.NoticeWanted`), told as the incident opens

@@ -505,7 +505,8 @@ public class AppDataLinksTests
         string question = LinkWords.ReplaceQuestion(already);
         Assert.StartsWith(@"Remove this entry from your PATH:", question);
         Assert.Contains(@"C:\Users\someone\.codex\packages\standalone\current\bin", question);
-        Assert.Contains("rather than add that folder a second time", question);
+        Assert.Contains("AI Dev Companion removes this duplicate entry.", question);
+        Assert.Contains("Every other entry stays as it is, and the link itself is not deleted.", question);
         Assert.StartsWith("Replace this entry on your PATH:", LinkWords.ReplaceQuestion(Entry()));
     }
 
@@ -722,7 +723,7 @@ public class AppDataLinksTests
         Assert.Contains("a block of about 96 bytes", LinkWords.Details(rows[0]));
         Assert.Contains("in the Claude app's own copy", LinkWords.What(rows[5]));
         Assert.Equal("Advice only", LinkWords.Fix(rows[5]));
-        Assert.Contains("PoolWatch changes nothing in an app's own copy", LinkWords.Details(rows[5]));
+        Assert.Contains("AI Dev Companion leaves each app's own copy intact", LinkWords.Details(rows[5]));
         Assert.False(rows[5].Actionable);
         foreach (var f in rows.Where(r => r.HasSteps))
         {

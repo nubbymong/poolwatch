@@ -218,7 +218,7 @@ public class KnownIssueMatcherTests
         Assert.Equal("Pool tags: Toke", lines[^1]);
 
         var ntfc = Single(Grew(Quiet() with { Running = [ClaudeDesktop] }, ("NtFC", 0, 2048)), "ntfc-ai-desktop-apps").Note(shown);
-        Assert.Contains("What helps: PoolWatch has no sure fix for this", ntfc);
+        Assert.Contains("What helps: AI Dev Companion has no sure fix for this", ntfc);
         Assert.DoesNotContain("The app can ", ntfc);
     }
 
@@ -333,7 +333,7 @@ public class KnownIssueMatcherTests
         var guide = RecommendationRules.FirstRun(ThreeOffers() with { Facts = Facts() with { TokenLeak = TokenLeakStatus.Leaks } });
         var row = KnownIssueMatcher.Explain(guide, matches).Single(r => r.Id == RecommendationId.TokenLeakGuard);
         Assert.Equal(guard.Why, row.Why);
-        Assert.Contains("each time PoolWatch starts", row.Why);
+        Assert.Contains("each time the app starts", row.Why);
         Assert.DoesNotContain("sign-in", row.Why);
     }
 
