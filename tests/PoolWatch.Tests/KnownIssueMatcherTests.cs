@@ -209,17 +209,17 @@ public class KnownIssueMatcherTests
         var shown = RecommendationRules.OnEvidence(ThreeOffers());
         var lines = Single(Grew(Quiet(), ("Toke", 60, 0)), "windows-token-leak").Note(shown).Split(Environment.NewLine);
         Assert.Equal("Known issue: The Windows 11 token leak", lines[0]);
-        Assert.Equal("What PoolWatch sees: Security tokens grew 60 MB in the last hour. This PC runs Windows build 26200.9106.", lines[1]);
+        Assert.Equal("What the app sees: Security tokens grew 60 MB in the last hour. This PC runs Windows build 26200.9106.", lines[1]);
         Assert.StartsWith("What is going on: On Windows 11 25H2", lines[2]);
         Assert.StartsWith("What helps: A Windows setting stops the leak", lines[3]);
-        Assert.Equal($"PoolWatch can turn on its token-leak guard: untick Advanced view to see the suggestion \"{Title(RecommendationId.TokenLeakGuard)}\".", lines[4]);
+        Assert.Equal($"The app can turn on its token-leak guard: untick Advanced view to see the suggestion \"{Title(RecommendationId.TokenLeakGuard)}\".", lines[4]);
         Assert.Equal("Read more: Windows 11 leaks a kernel token for every process that creates a process: https://github.com/bentoner/windows-token-leak", lines[5]);
         Assert.Equal("Credit: bentoner documented the leak, its cause and the setting that stops it (https://github.com/bentoner/windows-token-leak).", lines[7]);
         Assert.Equal("Pool tags: Toke", lines[^1]);
 
         var ntfc = Single(Grew(Quiet() with { Running = [ClaudeDesktop] }, ("NtFC", 0, 2048)), "ntfc-ai-desktop-apps").Note(shown);
         Assert.Contains("What helps: PoolWatch has no sure fix for this", ntfc);
-        Assert.DoesNotContain("PoolWatch can ", ntfc);
+        Assert.DoesNotContain("The app can ", ntfc);
     }
 
     /// <summary>The title of a suggestion the rules offer on <see cref="ThreeOffers"/>: the note names the card by it.</summary>
@@ -235,9 +235,9 @@ public class KnownIssueMatcherTests
 
         // The hourly clear is on and each clear still frees gigabytes of ReFS records: the issue is named, as already handled.
         var refs = Cleared(Quiet() with { FileSystems = ["ReFS"] }, Now.AddHours(-1), ("Reff", 2048));
-        Assert.Equal("PoolWatch already clears the cache every hour and shows what each clear freed.",
+        Assert.Equal("The app already clears the cache every hour and shows what each clear freed.",
             ActionLine(refs, ThreeOffers() with { AutoClearOn = true }, "refs-standby-metadata"));
-        Assert.Equal($"PoolWatch can clear the cache every hour and show what each clear freed: untick Advanced view to see the suggestion \"{Title(RecommendationId.HourlyCacheClear)}\".",
+        Assert.Equal($"The app can clear the cache every hour and show what each clear freed: untick Advanced view to see the suggestion \"{Title(RecommendationId.HourlyCacheClear)}\".",
             ActionLine(refs, ThreeOffers(), "refs-standby-metadata"));
         // Hidden in the last 30 days, so not offered: the note promises nothing.
         var hidden = new Dictionary<string, Moment> { [Recommendation.KeyOf(RecommendationId.HourlyCacheClear, null)] = Clocks.At(Now) };
@@ -245,9 +245,9 @@ public class KnownIssueMatcherTests
 
         // The shortcut's words name no app: the line above them in the note has just said which one is running.
         var codex = Grew(Quiet() with { Running = [CodexDesktop] }, ("NtFC", 0, 2048));
-        Assert.Equal($"PoolWatch can create a desktop shortcut that starts the app without its GPU shader disk cache: untick Advanced view to see the suggestion \"{Title(RecommendationId.ChatGptShortcut)}\".",
+        Assert.Equal($"The app can create a desktop shortcut that starts the app without its GPU shader disk cache: untick Advanced view to see the suggestion \"{Title(RecommendationId.ChatGptShortcut)}\".",
             ActionLine(codex, ThreeOffers(), "codex-gpu-shader-cache"));
-        Assert.Equal("PoolWatch already made a desktop shortcut that starts the app without its GPU shader disk cache; use it instead of the usual one.",
+        Assert.Equal("The app already made a desktop shortcut that starts the app without its GPU shader disk cache; use it instead of the usual one.",
             ActionLine(codex, ThreeOffers() with { ChatGptShortcutMade = true }, "codex-gpu-shader-cache"));
         // No growth linked to the app yet, so no shortcut is offered: the note promises nothing.
         Assert.Null(ActionLine(codex, ThreeOffers() with { ChatGptNamedInGrowth = false }, "codex-gpu-shader-cache"));
@@ -255,7 +255,7 @@ public class KnownIssueMatcherTests
         // A setup guide row that is not an offer (this build tested clean) is never pointed at.
         var guide = RecommendationRules.FirstRun(ThreeOffers() with { Facts = Facts() with { TokenLeak = TokenLeakStatus.Clean } });
         Assert.Equal(RecommendationState.Info, guide.Single(r => r.Id == RecommendationId.TokenLeakGuard).State);
-        Assert.DoesNotContain("PoolWatch can ", Single(Grew(Quiet(), ("Toke", 120, 0)), "windows-token-leak").Note(guide));
+        Assert.DoesNotContain("The app can ", Single(Grew(Quiet(), ("Toke", 120, 0)), "windows-token-leak").Note(guide));
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public class KnownIssueMatcherTests
         var matches = KnownIssueMatcher.Match(KnowledgeBase.Embedded(), Grew(Quiet(), ("Toke", 120, 0)));
         var guard = KnownIssueMatcher.Explain(rules, matches)[0];
         Assert.Equal("Security tokens grew 120 MB in the last hour. This is the known Windows token leak. The guard turns on the " +
-                     "Windows setting that stops it, each time PoolWatch starts. With it on, any app may bring its window to the front.", guard.Why);
+                     "Windows setting that stops it, each time the app starts. With it on, any app may bring its window to the front.", guard.Why);
         // The notice is the rules' own trade-off sentence, so the two can never drift apart.
         string notice = KnownActions.Find("token-guard")!.Notice!;
         Assert.EndsWith(notice, rules[0].Why);

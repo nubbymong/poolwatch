@@ -42,7 +42,7 @@ public static class GrowthText
     public const string GrowsCaption = "It grows", FallsCaption = "It falls";
     /// <summary>The rate's caption while it says no direction: before the rate is known, or when it is nothing.</summary>
     public const string RateNotSaidCaption = "Growth per hour";
-    public const string PerHourTip = "The kernel pool's change with PoolWatch's own cache clears added back, for each hour PoolWatch measured.";
+    public const string PerHourTip = "The kernel pool's change per measured hour, with the app's own cache clears added back.";
     public const string GrewLabel = "Grew", FellLabel = "Fell on its own", NetLabel = "Net change";
     public const string PickerName = "Time window";
     public const string NotKnown = "not known yet";

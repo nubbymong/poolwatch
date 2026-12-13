@@ -451,8 +451,7 @@ public sealed class AgentWindowsTests : IDisposable
     public void AReviewRowOfAServiceWhoseStateWindowsCouldNotGiveSaysWhenItIsAskedToStop()
     {
         _pc.Backend.Live["MapsBroker"] = _pc.Backend.Live["MapsBroker"] with { Running = false, NeitherRunningNorStopped = true, StateUnknown = true };
-        Assert.Equal("service · set to not start, and asked to stop if Windows can say by then that it is running or paused (it could not say " +
-                     "when PoolWatch looked)",
+        Assert.Equal("service · set to not start, and asked to stop if Windows can say by then that it is running or paused (Windows could not say earlier)",
             AgentReview.Of(_pc.Plan(), _pc.Items().Options).Sections[0].Rows.Single(r => r.Name == "Downloaded Maps Manager (MapsBroker)").What);
     }
 

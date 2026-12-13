@@ -116,14 +116,14 @@ public static class PoolStatusLine
     }
 
     /// <summary>
-    /// " PoolWatch is keeping an eye on X." when the evidence is strong or a trace confirmed it; otherwise nothing. Growth
+    /// " AI Dev Companion is keeping an eye on X." when the evidence is strong or a trace confirmed it; otherwise nothing. Growth
     /// often goes away by itself, so a weaker suspect is not named here (Pool causes lists every suspect with its evidence).
     /// </summary>
     private static string CauseSentence(PoolStatusLead? lead) => lead is null ? "" : CauseSentence(lead.Cause, lead.Confidence);
 
     /// <summary>The same for a cause on its own (the tray's notice when an incident opens uses this rule too).</summary>
     public static string CauseSentence(string? cause, Confidence confidence) =>
-        cause is { Length: > 0 } && confidence >= Confidence.StronglyCorrelated ? $" PoolWatch is keeping an eye on {cause}." : "";
+        cause is { Length: > 0 } && confidence >= Confidence.StronglyCorrelated ? $" AI Dev Companion is keeping an eye on {cause}." : "";
 }
 
 /// <summary>Small plain-English formatters shared by the window (pure, unit-tested).</summary>

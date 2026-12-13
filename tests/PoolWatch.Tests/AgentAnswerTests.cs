@@ -332,10 +332,10 @@ public class AgentAnswerTests
     [InlineData("{ \"version\": 2 }", "\"version\" must be 1")]
     [InlineData("{ \"version\": \"1\" }", "\"version\" must be 1")]
     [InlineData("{ \"version\": 1.5 }", "\"version\" must be 1")]
-    [InlineData("{ \"version\": 1, \"command\": \"x\" }", "field PoolWatch does not know: \"command\"")]
-    [InlineData("{ \"version\": 1, \"TurnOff\": {} }", "field PoolWatch does not know: \"TurnOff\"")]
-    [InlineData("{ \"version\": 1, \"turnOff\": { \"drivers\": [\"x\"] } }", "list PoolWatch does not know: \"drivers\"")]
-    [InlineData("{ \"version\": 1, \"keep\": { \"services\": [\"a\"], \"url\": [\"x\"] } }", "list PoolWatch does not know: \"url\"")]
+    [InlineData("{ \"version\": 1, \"command\": \"x\" }", "an unknown field: \"command\"")]
+    [InlineData("{ \"version\": 1, \"TurnOff\": {} }", "an unknown field: \"TurnOff\"")]
+    [InlineData("{ \"version\": 1, \"turnOff\": { \"drivers\": [\"x\"] } }", "an unknown list: \"drivers\"")]
+    [InlineData("{ \"version\": 1, \"keep\": { \"services\": [\"a\"], \"url\": [\"x\"] } }", "an unknown list: \"url\"")]
     [InlineData("{ \"version\": 1, \"version\": 1 }", "\"version\" twice")]
     [InlineData("{ \"version\": 1, \"turnOff\": { \"services\": [\"a\"], \"services\": [\"b\"] } }", "\"services\" twice")]
     [InlineData("{ \"version\": 1, \"turnOff\": [\"MapsBroker\"] }", "must be an object")]
@@ -401,7 +401,7 @@ public class AgentAnswerTests
     [Fact]
     public void BytesMustBeUtf8AndAByteOrderMarkIsAllowed()
     {
-        Assert.Contains("not UTF-8", AgentAnswer.Read([0x7B, 0xFF, 0x7D], AgentPc.Small()).Error);
+        Assert.Equal("The answer must use UTF-8 text.", AgentAnswer.Read([0x7B, 0xFF, 0x7D], AgentPc.Small()).Error);
         byte[] withBom = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("""{ "version": 1, "turnOff": { "services": ["MapsBroker"] } }""")];
         Assert.Equal(["MapsBroker"], AgentAnswer.Read(withBom, AgentPc.Small()).Plan!.ServiceNames);
         Assert.Equal(["MapsBroker"], Plan("\uFEFF{ \"version\": 1, \"turnOff\": { \"services\": [\"MapsBroker\"] } }").ServiceNames);

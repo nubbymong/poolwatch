@@ -50,10 +50,10 @@ public class StatusLineTests
         var lead = new PoolStatusLead(OpenFiles, (long)(1.1 * GB), TimeSpan.FromMinutes(50), "Stream Deck", Confidence.StronglyCorrelated);
         var s = Describe(10 * GB, TwoHours, 150 * MB, (long)(1.2 * GB), lead);
         Assert.Equal(PoolStatusKind.Growing, s.Kind);
-        Assert.Equal("Kernel pool grew 1.2 GB in the last hour. PoolWatch is keeping an eye on Stream Deck.", s.Text);
+        Assert.Equal("Kernel pool grew 1.2 GB in the last hour. AI Dev Companion is keeping an eye on Stream Deck.", s.Text);
 
         var traced = Describe(10 * GB, TwoHours, 150 * MB, (long)(1.2 * GB), lead with { Confidence = Confidence.ConfirmedByTrace, Cause = "Example Device Service" });
-        Assert.EndsWith("PoolWatch is keeping an eye on Example Device Service.", traced.Text);
+        Assert.EndsWith("AI Dev Companion is keeping an eye on Example Device Service.", traced.Text);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class StatusLineTests
         // A growth says when the next clear runs, after a cause and after the last clear's result.
         Assert.Equal("Kernel pool grew 484 MB in the last hour. The next cache clear is in 12 min.", Describe(10 * GB, TwoHours, 20 * MB, 484 * MB, nextClear: next).Text);
         var lead = new PoolStatusLead(Metadata, 400 * MB, TimeSpan.FromHours(1), "Explorer", Confidence.StronglyCorrelated);
-        Assert.Equal("Kernel pool is steady at 9.6 GB, but File system metadata (Reff, refs.sys) grew 400 MB in the last hour. PoolWatch is keeping an eye on " +
+        Assert.Equal("Kernel pool is steady at 9.6 GB, but File system metadata (Reff, refs.sys) grew 400 MB in the last hour. AI Dev Companion is keeping an eye on " +
                      "Explorer. The cache clear at 03:56 freed 1.3 GB. The next cache clear is in 12 min.",
             Describe((long)(9.6 * GB), TwoHours, 0, 0, lead, ownClear: clear, nextClear: next).Text);
 
@@ -138,7 +138,7 @@ public class StatusLineTests
         var caught = Describe((long)(9.6 * GB), TimeSpan.FromMinutes(1), 500 * MB, null,
             new PoolStatusLead(OpenFiles, 12 * MB, TimeSpan.FromSeconds(40), "Leaker", Confidence.StronglyCorrelated));
         Assert.Equal(PoolStatusKind.TagGrowing, caught.Kind);
-        Assert.Equal("Kernel pool is 9.6 GB, and Open files (File, Windows kernel) grew 12 MB in 40 seconds. PoolWatch is keeping an eye on Leaker.", caught.Text);
+        Assert.Equal("Kernel pool is 9.6 GB, and Open files (File, Windows kernel) grew 12 MB in 40 seconds. AI Dev Companion is keeping an eye on Leaker.", caught.Text);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class StatusLineTests
         var lead = new PoolStatusLead(Metadata, 400 * MB, TimeSpan.FromHours(1), "Explorer", Confidence.StronglyCorrelated);
         var s = Describe((long)(9.6 * GB), TwoHours, -50 * MB, -150 * MB, lead);
         Assert.Equal(PoolStatusKind.TagGrowing, s.Kind);
-        Assert.Equal("Kernel pool is steady at 9.6 GB, but File system metadata (Reff, refs.sys) grew 400 MB in the last hour. PoolWatch is keeping an eye on Explorer.", s.Text);
+        Assert.Equal("Kernel pool is steady at 9.6 GB, but File system metadata (Reff, refs.sys) grew 400 MB in the last hour. AI Dev Companion is keeping an eye on Explorer.", s.Text);
 
         Assert.Contains("grew 400 MB in 25 minutes.", Describe((long)(9.6 * GB), TwoHours, 0, 0, lead with { Over = TimeSpan.FromMinutes(25) }).Text);
 
@@ -163,7 +163,7 @@ public class StatusLineTests
         Assert.Equal("Kernel pool is 9.6 GB. It takes a few minutes to tell whether it is growing.", Describe((long)(9.6 * GB), TimeSpan.FromMinutes(1), 0, null, tiny).Text);
         Assert.Contains("grew 1 MB in the last hour.", Describe((long)(9.6 * GB), TwoHours, 0, 0, lead with { Growth = 512 * KB }).Text);
         // While the total grows, the tag's amount is not said, so the same lead's cause is still named.
-        Assert.Equal("Kernel pool grew 300 MB in the last hour. PoolWatch is keeping an eye on Explorer.", Describe(10 * GB, TwoHours, 20 * MB, 300 * MB, tiny).Text);
+        Assert.Equal("Kernel pool grew 300 MB in the last hour. AI Dev Companion is keeping an eye on Explorer.", Describe(10 * GB, TwoHours, 20 * MB, 300 * MB, tiny).Text);
     }
 
     [Fact]

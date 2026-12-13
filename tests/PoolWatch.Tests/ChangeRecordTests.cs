@@ -274,7 +274,7 @@ public class ChangeRecordTests
         Assert.Equal("Turned off MapsBroker (profile Build box, edited)", ChangeWords.Service("", "MapsBroker", turnedOff: true, "profile Build box, edited"));
         Assert.Equal("Turned off MapsBroker", ChangeWords.Service("", "MapsBroker", turnedOff: true, "manual"));
         Assert.Equal("Turned off MapsBroker", ChangeWords.Service("", "MapsBroker", turnedOff: true, "Telemetry only"));
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns Maps (MapsBroker) off again then. Putting it back also takes it out of Build box, so it stays on.",
+        Assert.Equal("Build box, the profile applied when the app starts, turns Maps (MapsBroker) off again then. Putting it back also takes it out of Build box, so it stays on.",
             ChangeWords.KeptOffAtStart("Build box", "Maps (MapsBroker)"));
     }
 
@@ -282,7 +282,7 @@ public class ChangeRecordTests
     public void TheGuardsNoteSaysItIsTurnedOnAgainEachTimePoolWatchStarts()
     {
         // The guard's check runs each time the tray app starts (from the sign-in task or by hand), not at a sign-in as such.
-        Assert.Contains("PoolWatch turns it on again each time it starts. Turn off stops that", ChangeWords.TokenGuardNote);
+        Assert.Contains("The app turns it on again each time it starts. Turn off stops that", ChangeWords.TokenGuardNote);
         Assert.DoesNotContain("sign-in", ChangeWords.TokenGuardNote);
     }
 

@@ -196,7 +196,7 @@ it put back and what it could not
 **Why it asks for administrator rights.** Reading the kernel pool by tag, seeing every program that starts, recording a
 trace and clearing the standby cache all need them. Watching happens on its own. Every change to your PC waits for your
 click or a setting you turned on, apart from creating the app's own data folder and tidying up after an older
-the app (SECURITY.md lists each). It never installs a driver, runs only from inside Program Files and refuses a copy
+PoolWatch release (SECURITY.md lists each). It never installs a driver, runs only from inside Program Files and refuses a copy
 there that you could change without administrator rights, starts as administrator only through its launcher (the
 install folder's `PoolWatch.exe`, also there as `PoolWatch-selfcontained.exe` in a copy unpacked from a zip, which
 everything that starts the app starts), with an environment the launcher
@@ -231,7 +231,7 @@ Your browser opens a web page only when **you** click one: Report an issue (its 
 the app's version and Windows), the links in About and in setup's explanations, or an update notice. The app has no
 telemetry, no crash upload and no symbol server.
 
-**Your coding agents' transcripts stay on your PC.** the app reads Claude Code transcripts on this PC only, to name
+**Your coding agents' transcripts stay on your PC.** The app reads Claude Code transcripts on this PC only, to name
 the session behind a growth, and never sends them. To explain a growth it also reads every program's command line and,
 for a program that runs under Claude Code, its working folder; for setup, it looks at your installed Store apps and AI
 tools. It keeps what it finds in its data folder and sends none of it: Report an issue takes out session names and ids,

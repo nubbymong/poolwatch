@@ -414,7 +414,7 @@ public sealed class ProfileAtStartTests : IDisposable
         var rows = source.List().ToList();
         var maps = rows.Single(r => r.Id == Core.Changes.ChangeIds.Service("MapsBroker"));
         Assert.Equal("Turned off MapsBroker (profile Build box, at start)", maps.What);
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns MapsBroker off again then. Putting it back also takes it out of Build box, so it stays on.", maps.Warning);
+        Assert.Equal("Build box, the profile applied when the app starts, turns MapsBroker off again then. Putting it back also takes it out of Build box, so it stays on.", maps.Warning);
         Assert.Equal(new AtStartHold("Build box", "MapsBroker"), maps.AtStart); // Undo all says it once for all of them
         var edge = rows.Single(r => r.Id == Core.Changes.ChangeIds.Service("edgeupdate"));
         Assert.Equal(("Turned off edgeupdate", (string?)null, (AtStartHold?)null), (edge.What, edge.Warning, edge.AtStart)); // turned off to Manual: "Turned off", not a Windows default
@@ -596,7 +596,7 @@ public sealed class ProfileAtStartTests : IDisposable
         var run = ctl.ApplyProfile(store.Current.Find("Build box")!, ProfileAtStart.Via("Build box"));
         Assert.Empty(run.TurnedOff);
         Assert.Equal(ServiceStartType.Automatic, svc.Live["DiagTrack"].StartType);
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns DiagTrack off again then. Set to its Windows default also takes it out of " +
+        Assert.Equal("Build box, the profile applied when the app starts, turns DiagTrack off again then. Set to its Windows default also takes it out of " +
                      "Build box, so it stays on.", Ui.ProfileText.RestoreKeepsOn(new ServiceProfileSet { Profiles = [new("Build box", ["DiagTrack"])], AtStart = "Build box" },
                          ["DiagTrack"], action: "Set to its Windows default"));
     }

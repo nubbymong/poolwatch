@@ -266,7 +266,7 @@ public sealed class ChangeLedgerTests : IDisposable
         Assert.All(rows, r => Assert.Equal(ChangeWords.UnreadNote("Access is denied."), r.Note));
         Assert.Equal(rows.Count, rows.Select(r => r.Id).Distinct().Count());
         Assert.Equal([ChangeKind.LogonTask, ChangeKind.AutoClear, ChangeKind.Service, ChangeKind.Shortcut], rows.Select(r => r.Kind));
-        Assert.Equal("PoolWatch could not read the services it changed", rows[2].What);
+        Assert.Equal("The app could not read the services it changed", rows[2].What);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class ChangeLedgerTests : IDisposable
         Assert.Contains(ChangeWords.AutoClearKeepsTaskNote, question);
         Assert.Contains("This task runs RAMMap from C:\\Tools.", question); // the warning, which a yes accepts
         Assert.DoesNotContain("a note", question);
-        Assert.Contains("PoolWatch cannot put this back. why not", question);
+        Assert.Contains("The app cannot put this back. why not", question);
 
         string results = Ui.ActiveChangesView.PutAllBackResults([(plain, new UndoResult(true, "gone")), (refused, new UndoResult(false, "why not"))]);
         Assert.Equal("Not done: the Shortcut\nwhy not\n\nDone: the LogonTask\ngone", results); // what was not done first
@@ -400,7 +400,7 @@ public sealed class ChangeLedgerTests : IDisposable
         string question = Ui.ActiveChangesView.PutAllBackQuestion([maps, sys, clear, plain]);
         Assert.DoesNotContain(maps.Warning!, question);             // not once a row
         Assert.Contains(clear.Warning!, question);
-        Assert.EndsWith("\n\nBuild box, the profile PoolWatch applies when it starts, turns 2 of these services off again then: MapsBroker, SysMain. " +
+        Assert.EndsWith("\n\nBuild box, the profile applied when the app starts, turns 2 of these services off again then: MapsBroker, SysMain. " +
                         "Put all back also takes them out of Build box, so they stay on.", question);
 
         // The yes accepts it: no box per service (each with No as its default), only the other warning is asked.
@@ -417,9 +417,9 @@ public sealed class ChangeLedgerTests : IDisposable
         // Past the first ten rows too: the sentence counts and names every service the profile holds.
         var many = Enumerable.Range(1, 12).Select(i => Held($"S{i}")).ToList();
         string long12 = Ui.ActiveChangesView.PutAllBackQuestion(many);
-        Assert.Contains("And 2 more, listed in the window.\n\nBuild box, the profile PoolWatch applies when it starts, turns 12 of these services off again then: S1, S2,", long12);
+        Assert.Contains("And 2 more, listed in the window.\n\nBuild box, the profile applied when the app starts, turns 12 of these services off again then: S1, S2,", long12);
         Assert.EndsWith("S11, S12. Put all back also takes them out of Build box, so they stay on.", long12);
-        Assert.Equal("Build box, the profile PoolWatch applies when it starts, turns 1 of these services off again then: S1. Put all back also takes it out of " +
+        Assert.Equal("Build box, the profile applied when the app starts, turns 1 of these services off again then: S1. Put all back also takes it out of " +
                      "Build box, so it stays on.", Ui.ActiveChangesView.PutAllBackQuestion([many[0]]).Split("\n\n")[^1]);
     }
 

@@ -124,7 +124,7 @@ public class HeaderTests
         Assert.Equal((null, HeaderTone.Calm), MainForm.HeaderNote(null, null, PoolStatusKind.Steady, TrayState.Green));
         // A cause PoolWatch is sure of, in soft words; a weak one is not named.
         var lead = new PoolStatusLead("File system metadata (Reff, refs.sys)", 700 * MB, TimeSpan.FromHours(1), "Stream Deck", Confidence.StronglyCorrelated);
-        Assert.Equal(("PoolWatch is keeping an eye on Stream Deck.", HeaderTone.Calm), MainForm.HeaderNote(lead, null, PoolStatusKind.Growing, TrayState.Green));
+        Assert.Equal(("AI Dev Companion is keeping an eye on Stream Deck.", HeaderTone.Calm), MainForm.HeaderNote(lead, null, PoolStatusKind.Growing, TrayState.Green));
         Assert.Null(MainForm.HeaderNote(lead with { Confidence = Confidence.Weak }, null, PoolStatusKind.Growing, TrayState.Green).Note);
         // A tag that grew while the total held, and a saturated PC (amber).
         Assert.Equal("File system metadata (Reff, refs.sys) grew 700 MB in the last hour.",
@@ -145,7 +145,7 @@ public class HeaderTests
         host.Controls.Add(header);
         var last = Now.AddMinutes(-4);
         var f = HeaderText.Of(Totals(8601 * MB, 243 * MB), Split(4710 * MB, 3891 * MB), new NextClear(NextClearKind.Scheduled, Now.AddMinutes(37), 8 * GB),
-            [Clear(last, 914 * MB)], 1, Now, "PoolWatch is keeping an eye on Example Device Service.", HeaderTone.Calm);
+            [Clear(last, 914 * MB)], 1, Now, "AI Dev Companion is keeping an eye on Example Device Service.", HeaderTone.Calm);
         header.Show(f, "Kernel pool grew 243 MB in the last 10 minutes.", "Next cache clear in 37 min (sooner if the kernel pool reaches 8 GB).");
         header.Size = new Size(width, header.NeededHeight(width));
         using (var bmp = new Bitmap(header.Width, header.Height)) header.DrawToBitmap(bmp, new Rectangle(Point.Empty, header.Size));
@@ -189,7 +189,7 @@ public class HeaderTests
         Assert.False(header.Show(sample, "", ""));
         Assert.Equal(sample, header.Facts); // shown (it repaints), only not laid out
         // A note and other colours: drawn in the room the facts leave, so the size stays.
-        var noted = sample with { Note = "PoolWatch is keeping an eye on Example Device Service.", NoteTone = HeaderTone.Watch, TrendTone = HeaderTone.Calm, Trend = TrendKind.Steady };
+        var noted = sample with { Note = "AI Dev Companion is keeping an eye on Example Device Service.", NoteTone = HeaderTone.Watch, TrendTone = HeaderTone.Calm, Trend = TrendKind.Steady };
         Assert.False(header.Show(noted, "", ""));
         Assert.Equal(noted.Spoken, header.AccessibleName);
         Assert.Equal((width, height), (header.OneRowWidth, header.NeededHeight(600)));

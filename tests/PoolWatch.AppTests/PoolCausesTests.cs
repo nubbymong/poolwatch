@@ -312,7 +312,7 @@ public class PoolCausesTests
     {
         var info = new TagInfo("<unknown>", "File objects", "pooltag.txt");
         var strong = Open(owners: [Ranked(LeakerByPid, Confidence.StronglyCorrelated)], suspects: [Process("Leaker.exe")]);
-        Assert.Equal(new NoticeText("Kernel pool: Open files (File) is growing", "PoolWatch is keeping an eye on Leaker."), PoolCauses.IncidentNotice(strong, info, Running));
+        Assert.Equal(new NoticeText("Kernel pool: Open files (File) is growing", "AI Dev Companion is keeping an eye on Leaker."), PoolCauses.IncidentNotice(strong, info, Running));
 
         // A weaker suspect is not named, as on the status line: growth often goes away by itself.
         var weak = Process("Leaker.exe");
@@ -325,7 +325,7 @@ public class PoolCausesTests
         Assert.Equal(details, PoolCauses.IncidentNotice(system, info, Running));
 
         var total = PoolCauses.IncidentNotice(Open(IncidentKind.NonPagedTotal, traced: [new TraceOwner { Owner = new Owner(OwnerKind.App, "app:codex", "Codex") }]), info, Running);
-        Assert.Equal(new NoticeText("Non-paged pool over the limit", "Kernel pool: Open files (File) is growing. PoolWatch is keeping an eye on Codex.", Stays: true), total);
+        Assert.Equal(new NoticeText("Non-paged pool over the limit", "Kernel pool: Open files (File) is growing. AI Dev Companion is keeping an eye on Codex.", Stays: true), total);
 
         // A tag whose words are too long for a title: the title says what happens, and the text what grows.
         var wordy = new TagInfo("examplenetworkdriver.sys", "Receive buffers of the example network", "pooltag.txt");
@@ -379,7 +379,7 @@ public class PoolCausesTests
         var log = new List<string>();
         var asked = new List<PoolTag>();
         var strong = Open(owners: [Ranked(LeakerByPid, Confidence.StronglyCorrelated)]);
-        Assert.Equal(new NoticeText("Kernel pool: Open files (File) is growing", "PoolWatch is keeping an eye on Leaker."),
+        Assert.Equal(new NoticeText("Kernel pool: Open files (File) is growing", "AI Dev Companion is keeping an eye on Leaker."),
             PoolCauses.TrayNotice(strong, PoolNoticeLevel.EveryGrowth, t => { asked.Add(t); return info; }, Running, log.Add)); // never the bare tag code
         Assert.Equal([PoolTag.Parse("File")], asked);
         Assert.Null(PoolCauses.TrayNotice(Open(IncidentKind.Release, owners: [Ranked(LeakerByPid, Confidence.StronglyCorrelated)]), PoolNoticeLevel.EveryGrowth, _ => info, Running, log.Add));
@@ -511,7 +511,7 @@ public class PoolCausesTests
         Assert.Empty(notices.TurnedRed(open, attention));
         // A trace confirms its cause: the icon turns red, and its notice comes at the next refresh, once.
         growth.TraceOwners = Codex();
-        Assert.Equal(new[] { new NoticeText("Kernel pool: Open files (File) is growing", "PoolWatch is keeping an eye on Codex.") }, notices.TurnedRed(open, attention));
+        Assert.Equal(new[] { new NoticeText("Kernel pool: Open files (File) is growing", "AI Dev Companion is keeping an eye on Codex.") }, notices.TurnedRed(open, attention));
         Assert.Empty(notices.TurnedRed(open, attention));
         Assert.Empty(notices.TurnedRed(open, attention));
         // The non-paged pool over its limit is red as it opens: its notice then, and none at a refresh.

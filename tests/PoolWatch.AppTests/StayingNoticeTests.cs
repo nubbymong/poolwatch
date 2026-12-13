@@ -123,7 +123,7 @@ public class StayingNoticeTests
         Assert.Null(staying.Open);
         Assert.Equal(["notice held while a full-screen Direct3D program or presentation mode runs (it shows when that ends, or after 2 minutes at most): " +
                       "Non-paged pool over the limit"], log);
-        var newer = NonPaged with { Text = "Kernel pool: Open files (File) is growing. PoolWatch is keeping an eye on Codex." };
+        var newer = NonPaged with { Text = "Kernel pool: Open files (File) is growing. AI Dev Companion is keeping an eye on Codex." };
         now += 30_000;
         Assert.True(staying.Hold(newer));
         Assert.Null(staying.Release()); // still presenting
@@ -162,7 +162,7 @@ public class StayingNoticeTests
         Assert.Equal(2 * 60 * 1000, StayingNotice.MaxHoldMs);
         Assert.True(staying.Hold(NonPaged));
         now += 60_000;
-        var newer = NonPaged with { Text = "Kernel pool: Open files (File) is growing. PoolWatch is keeping an eye on Codex." };
+        var newer = NonPaged with { Text = "Kernel pool: Open files (File) is growing. AI Dev Companion is keeping an eye on Codex." };
         Assert.True(staying.Hold(newer));
         now += 59_999;
         Assert.Null(staying.Release()); // a millisecond short of 2 minutes

@@ -13,7 +13,7 @@ namespace PoolWatch.Core.Knowledge;
 public sealed record KnownIssueMatch(KnownIssue Issue, IReadOnlyList<string> Seen, IReadOnlyList<PoolTag> Tags, IReadOnlyList<string> ActionsOn)
 {
     /// <summary>
-    /// The Pool causes note, one line per part: the issue, what PoolWatch sees, what helps, what PoolWatch already does or
+    /// The Pool causes note, one line per part: the issue, what the app sees, what helps, what the app already does or
     /// can do about it, where to read more, who found it. <paramref name="suggestions"/> are the suggestions PoolWatch shows
     /// now (<see cref="RecommendationRules.Current"/>): the note points at an action's suggestion only while it is offered,
     /// and says nothing of an action that is neither in effect nor offered.
@@ -23,14 +23,14 @@ public sealed record KnownIssueMatch(KnownIssue Issue, IReadOnlyList<string> See
         var lines = new List<string>
         {
             "Known issue: " + Issue.Title,
-            "What PoolWatch sees: " + string.Join(" ", Seen),
+            "What the app sees: " + string.Join(" ", Seen),
             "What is going on: " + Issue.Explanation,
             "What helps: " + Issue.Workaround,
         };
         foreach (var action in Issue.Actions.Select(a => KnownActions.Find(a)!))
-            if (ActionsOn.Contains(action.Id)) lines.Add($"PoolWatch already {action.Done}.");
+            if (ActionsOn.Contains(action.Id)) lines.Add($"The app already {action.Done}.");
             else if (suggestions.FirstOrDefault(s => s.Id == action.Suggestion && s.State == RecommendationState.Offer) is { } offer)
-                lines.Add($"PoolWatch can {action.Does}: untick Advanced view to see the suggestion \"{offer.Title}\".");
+                lines.Add($"The app can {action.Does}: untick Advanced view to see the suggestion \"{offer.Title}\".");
         lines.AddRange(Issue.Links.Select(l => $"Read more: {l.Title}: {l.Url}"));
         lines.AddRange(Issue.Credits.Select(c => $"Credit: {c.Name} {c.What}" + (c.Url is { } url ? $" ({url})." : ".")));
         lines.Add("Pool tags: " + string.Join(", ", Tags.Select(t => t.ToDisplay())));

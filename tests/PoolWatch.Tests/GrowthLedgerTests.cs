@@ -518,7 +518,7 @@ public class GrowthLedgerTests
         Assert.Equal("unchanged", GrowthText.SimpleNet(Window(24, 0, 0, 0, 0, 24)));
         Assert.Equal("0", GrowthText.SimpleCleared(Window(24, MB, 0, 0, 0, 24)));
         Assert.Equal("Cleared (1 clear)", GrowthText.ClearedLabel(1));
-        Assert.Equal("The kernel pool's change with PoolWatch's own cache clears added back, for each hour PoolWatch measured.", GrowthText.PerHourTip);
+        Assert.Equal("The kernel pool's change per measured hour, with the app's own cache clears added back.", GrowthText.PerHourTip);
     }
 
     [Fact]

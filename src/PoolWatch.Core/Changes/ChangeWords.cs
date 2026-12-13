@@ -31,7 +31,7 @@ public static class ChangeWords
     /// </summary>
     public const string TokenGuardNote = "While it is on, other programs can bring their windows to the front by themselves and take your keystrokes, " +
                                          "even while you type; most people find that rare and easy to live with. " +
-                                         "PoolWatch turns it on again each time it starts. Turn off stops that and puts back the Windows setting it changed " +
+                                         "The app turns it on again each time it starts. Turn off stops that and puts back the Windows setting it changed " +
                                          "when Windows allows it; one it found already changed stays until you sign out.";
     /// <summary>What Turn off says when it turned the guard off and there was no Windows setting of the guard's to put back.</summary>
     public const string TokenGuardOff = "The token-leak guard is off.";
@@ -41,19 +41,19 @@ public static class ChangeWords
     /// What Turn off says when Windows would not let PoolWatch put the setting back now (it is still 0): the setting then has
     /// a row of its own in Active changes (<see cref="TokenGuardSettingStill"/>), whose Put back tries again.
     /// </summary>
-    public const string TokenGuardOffRefused = "The token-leak guard is off. Windows did not let PoolWatch put its setting back just now: " +
+    public const string TokenGuardOffRefused = "The token-leak guard is off. Windows did not let the app put its setting back just now: " +
                                                "Active changes lists the setting, and its Put back tries again. Signing out also puts it back.";
     /// <summary>
     /// What Turn off says when Windows did not report the setting, so PoolWatch did not put anything back over it: nothing is
     /// known to list in Active changes then (its row needs the setting reported as still changed).
     /// </summary>
-    public const string TokenGuardOffUnreported = "The token-leak guard is off. Windows did not report its setting just now, so PoolWatch did not put it back; " +
+    public const string TokenGuardOffUnreported = "The token-leak guard is off. Windows did not report its setting just now, so the app did not put it back; " +
                                                   "signing out puts it back.";
     /// <summary>
     /// What the uninstaller says when it turned the guard off but did not put its Windows setting back (Windows refused, or
     /// did not report it): no PoolWatch window lists the setting after an uninstall, so the step is not done, and says why.
     /// </summary>
-    public const string TokenGuardSettingNotPutBack = "The guard is off, but Windows did not let PoolWatch put back the Windows setting it changed, or did not report it: " +
+    public const string TokenGuardSettingNotPutBack = "The guard is off, but Windows did not let the app put back the Windows setting it changed, or did not report it: " +
                                                       "the setting stays as it is until you sign out.";
     /// <summary>Whether what Turn off or Put back said (<see cref="TokenGuardOffRefused"/>, <see cref="TokenGuardOffUnreported"/>) means the setting was not put back.</summary>
     public static bool SettingNotPutBack(string said) => said is TokenGuardOffRefused or TokenGuardOffUnreported;
@@ -63,7 +63,7 @@ public static class ChangeWords
     /// PoolWatch leaves it as it is.
     /// </summary>
     public const string TokenGuardOffNotOurs = "The token-leak guard is off. The guard found the Windows setting already changed and has no record of changing it itself, " +
-                                               "so PoolWatch leaves it as it is until you sign out.";
+                                               "so the app leaves it as it is until you sign out.";
     /// <summary>What the guard's Turn off button does (its tooltip, shown while the guard is still on).</summary>
     public const string TokenGuardTurnOffTip = "Turns the token-leak guard off and puts back the Windows setting it changed when Windows allows it " +
                                                "(one it found already changed stays until you sign out).";
@@ -82,7 +82,7 @@ public static class ChangeWords
     /// did not let PoolWatch put it back when the guard was turned off. Its Put back tries again.
     /// </summary>
     public const string TokenGuardSettingStill = "The token-leak guard's Windows setting is still changed";
-    public const string TokenGuardSettingStillNote = "The guard is off, but Windows did not let PoolWatch put this setting back when it was turned off. " +
+    public const string TokenGuardSettingStillNote = "The guard is off, but Windows did not let the app put this setting back when it was turned off. " +
                                                      "Put back tries again; signing out also puts it back.";
     public const string AutoClearKeepsTaskNote = "Your RAMMap task is not put back by this; it has its own row in this list.";
     public const string NotListed = "Not listed: cache clears that already ran (the cache refills by itself) and programs you ended (start them again).";
@@ -106,13 +106,13 @@ public static class ChangeWords
     /// <summary>The window's footer when a row says uninstalling does not put it back.</summary>
     public const string UninstallPutsBackTheOthers = "Uninstalling puts each of these back, except where marked, or says why it could not.";
     /// <summary>The line on a row PoolWatch cannot put back, before its note (which says why and what to do).</summary>
-    public const string CannotPutBack = "PoolWatch cannot put this back.";
+    public const string CannotPutBack = "The app cannot put this back.";
     /// <summary>
     /// What a put-back says of a change that is no longer as the Active changes window showed it (another record under its
     /// row's id, other words, or gone since), which it left as it is: a row's own button, each row Put all back showed and
     /// did not reach, and a recorded change whose record is not the one its row was drawn from.
     /// </summary>
-    public const string ChangedSinceShown = "This change is no longer as the window showed it, so PoolWatch left it as it is. Look at the list again.";
+    public const string ChangedSinceShown = "This change is no longer as the window showed it, so the app left it as it is. Look at the list again.";
 
     /// <summary>
     /// The caveat of a change PoolWatch cannot put back: <see cref="CannotPutBack"/> and why, or the why alone when it
@@ -129,8 +129,8 @@ public static class ChangeWords
     /// Why the uninstaller leaves a clear task of your own that needs your yes (it never gives one): in the window's row
     /// and in the uninstaller's own list.
     /// </summary>
-    public const string UninstallNeedsYourYes = "PoolWatch puts it back only after your yes in its Active changes window. If you uninstall first, " +
-                                                "its definition is saved in PoolWatch's data folder for you to import in Task Scheduler.";
+    public const string UninstallNeedsYourYes = "The app puts it back after you confirm in Active changes. If you uninstall first, " +
+                                                "its definition is saved in the app's data folder for import in Task Scheduler.";
 
     // ---------------------------------------------------------------- the timeline's line after a row's button
 
@@ -259,7 +259,7 @@ public static class ChangeWords
     /// <summary>The window's detail line of a recorded change: what it is, and how it was before PoolWatch changed it.</summary>
     public static string DetailOf(ChangeRecord r) => r.Kind switch
     {
-        RecordKind.RemovedClearTask => "scheduled task that ran RAMMap · PoolWatch's automatic clear took its place",
+        RecordKind.RemovedClearTask => "scheduled task that ran RAMMap · replaced by the app's automatic clear",
         RecordKind.ScheduledTask => $"scheduled task · was {OnOff(r.EnabledBefore == true)}",
         RecordKind.StartupEntry => $"startup app · was {OnOff(r.EnabledBefore == true)}",
         RecordKind.Shortcut => ShortcutDetail,
@@ -275,8 +275,8 @@ public static class ChangeWords
 
     // ---------------------------------------------------------------- the list's lines
 
-    /// <summary>The row in place of changes PoolWatch could not read: "PoolWatch could not read the services it changed".</summary>
-    public static string Unread(string what) => "PoolWatch could not read " + what;
+    /// <summary>The row in place of changes PoolWatch could not read: "The app could not read the services it changed".</summary>
+    public static string Unread(string what) => "The app could not read " + what;
 
     /// <summary>Its note: what that means, then what went wrong.</summary>
     public static string UnreadNote(string error) => "Put all back and uninstalling leave this as it is. " + error;
@@ -311,7 +311,7 @@ public static class ChangeWords
 
     /// <summary>The warning before putting back a service the profile applied at start lists: it would be turned off again, so putting it back takes it out.</summary>
     public static string KeptOffAtStart(string profile, string name) =>
-        $"{profile}, the profile PoolWatch applies when it starts, turns {name} off again then. Putting it back also takes it out of {profile}, so it stays on.";
+        $"{profile}, the profile applied when the app starts, turns {name} off again then. Putting it back also takes it out of {profile}, so it stays on.";
 
     public static string ScheduledTask(string taskPath, bool enabledNow) => $"Turned {OnOff(enabledNow)} the scheduled task {taskPath}";
 
@@ -336,7 +336,7 @@ public static class ChangeWords
         RecordKind.PathEntry => PathEntry(r.Location!, r.Before!, r.After!),
         RecordKind.EnvironmentVariable => EnvironmentVariable(r.Name!, r.After!),
         RecordKind.RemovedPathEntry => RemovedPathEntry(r.Location!, r.Before!, r.After),
-        _ => "A change this PoolWatch does not know",
+        _ => "A change this version does not recognise",
     };
 
     /// <summary>

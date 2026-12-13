@@ -18,7 +18,7 @@ safe.
 
 1. **Welcome.** What the app does, and a choice: **Simple** or **Advanced**. It picks the view the app opens in;
    you can switch it later in the app. Both run the same eight steps.
-2. **How your PC is impacted.** the app reads your PC (the Windows version, memory, drives, Microsoft Defender, AI
+2. **How your PC is impacted.** The app reads your PC (the Windows version, memory, drives, Microsoft Defender, AI
    tools and background services) and shows, for each known cause of a growing kernel pool, how much it affects this PC:
    **None**, **Low impact**, **Medium impact** or **High impact**, and where setup fixes it ("Fix in step 4"; for
    background services "Trim in the app"; a cause at None says "Still watching"). None means the app looked and found
@@ -66,7 +66,7 @@ safe.
 6. **Trim background services, when you're ready.** For later, in the app: setup changes no services. Windows services
    the app knows, and the services of other apps, which you decide about with your AI agent (see
    [Services](#services)).
-7. **What should the app keep on disk?** the app watches the kernel pool and tells you when it grows either way;
+7. **What should AI Dev Companion keep on disk?** The app watches the kernel pool and tells you when it grows either way;
    this decides what it writes down. **Reports only** (recommended, and chosen to begin with): a report each time the
    pool grows (what grew, the programs behind it, and a draft bug report), and no record of the day. **Detailed
    recording**: the reports, plus a record of everything the app watches, all day (the pool and its memory tags,
@@ -480,7 +480,7 @@ This tab lists startup apps, scheduled tasks and apps busy in the background, ra
 
 ### The tray icon
 
-The preview shows a key by the clock. Stable the app shows binoculars. In both versions the badge shows the app’s state.
+The preview shows a key by the clock. Stable PoolWatch shows binoculars. In both versions the badge shows the app’s state.
 
 - **Green**: all is well, also while something grows for a while (the app keeps an eye on it).
 - **Amber**: an incident is open (a growth the app is writing a report on), or something keeps memory after the
@@ -556,7 +556,7 @@ Windows 11).
 Every change the app made to your PC that is still in effect is in one window. Open it from the window's footer or
 the tray menu. It has up to three groups (a group with nothing in it is left out):
 
-- **Features you turned on**: starting at sign-in ("Start the app when you sign in"; when its task is there but
+- **Features you turned on**: starting at sign-in ("Start AI Dev Companion when you sign in"; when its task is there but
   does not start the app, the row says why, as Settings does), the automatic cache clear
   ("Empty the standby cache", with its rule), the token-leak guard and the Codex shortcut ("Codex shortcut on the
   desktop"). Each has **Turn off**; the shortcut has **Remove**, which deletes it only if it is still as the app
@@ -567,7 +567,7 @@ the tray menu. It has up to three groups (a group with nothing in it is left out
   task the app cannot put back by itself, for example one that ran with your saved password, is saved in
   `C:\ProgramData\PoolWatch\removed-tasks` for you to import in Task Scheduler. One whose RAMMap you could change
   without administrator rights, or whose RAMMap is no longer there, is put back only after a warning you accept.
-- **Other changes the app made**: a service you set to its Windows default with **Put back...** on the Services tab
+- **Other changes made by the app**: a service you set to its Windows default with **Put back...** on the Services tab
   ("service · set to its Windows default"), a scheduled task or startup app that was off until you turned it on in
   the app ("scheduled task · was off", "startup app · was off"), and a PATH entry or an environment variable the
   [Links under AppData](#links-under-appdata) window changed or removed. Each has **Put back**, which sets it back to how

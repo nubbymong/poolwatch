@@ -18,10 +18,10 @@ public static class LinkWords
     /// <summary>The account's local AppData folder as the window and the prompt write it, its variable: words only, never a path the code opens.</summary>
     public const string LocalVariable = "%LOCALAPPDATA%";
     public const string Lead = "Inside the Claude and Codex desktop apps, every open through a junction or link under AppData keeps a small " +
-                               "block of the kernel pool until Windows restarts. These are the links PoolWatch found that the apps' tools go through.";
-    public const string NothingFound = "PoolWatch found no link under AppData on your PATH, in uv, pnpm or the Codex command-line tool, in Claude Code's " +
+                               "block of the kernel pool until Windows restarts. The list shows which links the apps' tools go through.";
+    public const string NothingFound = "No links found under AppData on your PATH, in uv, pnpm or the Codex command-line tool, in Claude Code's " +
                                        "temp folder or in the apps' data folders.";
-    public const string NotInstalled = "Neither the Claude nor the Codex desktop app is installed for your account, so PoolWatch did not look: " +
+    public const string NotInstalled = "Neither the Claude nor the Codex desktop app is installed for your account, so AI Dev Companion did not scan for links: " +
                                        "programs outside those apps keep nothing.";
     public const string Looking = "Looking for links under AppData...";
     public const string Restart = "Quit the Claude and Codex apps fully (Quit in the tray too) and start them again: they see a new PATH or variable " +
@@ -114,7 +114,7 @@ public static class LinkWords
         LinkKind.Hook => $"{Count(f.Count, "hook")} in your Claude Code settings start Python ({string.Join("; ", f.Names)}), and Python here is likely " +
                          "reached through a link under AppData (uv's Pythons are).",
         _ => "a node_modules that is a junction, a venv whose home in pyvenv.cfg is one of uv's links, or a .python-version without an exact patch " +
-             "(3.12 rather than 3.12.13) go through a link under AppData the same way, wherever the project is. PoolWatch does not look inside your " +
+             "(3.12 rather than 3.12.13) go through a link under AppData the same way, wherever the project is. AI Dev Companion does not look inside your " +
              "projects. A link outside AppData, on another drive or under your profile (where Documents and OneDrive usually are), kept nothing " +
              "(0uternet); a link inside OneDrive, and OneDrive's cloud files inside the apps, were not measured.",
     };
@@ -155,22 +155,22 @@ public static class LinkWords
     {
         LinkKind.PathEntry when f is { CanFix: true, OnPathAlready: true, Target: { } already } =>
             $"the folder the link leads to, {already}, is on {Where(f)} already, so this entry adds nothing but the leak: remove it. Replacing such " +
-            "entries with their targets measured 0 (peterlau03, thyhellcat, DraftingDreamer), and PoolWatch does not write the folder a second time. " +
+            "entries with their targets measured 0 (peterlau03, thyhellcat, DraftingDreamer), and AI Dev Companion avoids adding the same folder twice. " +
             "It removes only this entry when you say so, keeps every other one, and the value's kind, as they are, and never deletes the link " +
             "itself; Put back in Active changes puts the entry back. " + Restart,
         LinkKind.PathEntry when f is { CanFix: true, Target: { } target } =>
             $"put the folder the link leads to, {target}, in the entry's place: replacing such entries with their targets measured 0 (peterlau03, " +
-            "thyhellcat, DraftingDreamer). PoolWatch changes only this entry and keeps every other one, and the value's kind, as they are. " +
+            "thyhellcat, DraftingDreamer). AI Dev Companion changes only this entry and keeps every other one, and the value's kind, as they are. " +
             "If the tool later changes where its link leads (to switch versions, say), your PATH keeps the folder it leads to now: " +
             "Put back in Active changes puts the entry back. " + Restart,
-        LinkKind.PathEntry => $"PoolWatch does not replace this entry: {f.WhyNot ?? (f.Scope == EnvScope.Machine ? MachinePath : "it could not tell where its link leads.")} " +
+        LinkKind.PathEntry => $"This entry stays as it is: {f.WhyNot ?? (f.Scope == EnvScope.Machine ? MachinePath : "it could not tell where its link leads.")} " +
                               "You can change it yourself in Windows' Environment Variables window, to a folder that is not reached through a link " +
                               (f.Scope == EnvScope.Machine ? "under AppData and that only administrators can change." : "under AppData."),
         LinkKind.PathEntryGone when f.Scope == EnvScope.User =>
-            "remove the entry from your PATH: removed, it kept about nothing (DraftingDreamer). PoolWatch removes only this entry when you say so, " +
+            "remove the entry from your PATH: removed, it kept about nothing (DraftingDreamer). AI Dev Companion removes only this entry when you confirm, " +
             "and keeps every other one, and the value's kind, as they are. Put back in Active changes puts it back: exactly as it was while your " +
-            "PATH is still as PoolWatch left it, or else at its old place among the entries there then. It never deletes the link itself. " + Restart,
-        LinkKind.PathEntryGone => "if the tool is gone, remove the entry from the machine's PATH in Windows' Environment Variables window. PoolWatch " +
+            "PATH is still as AI Dev Companion left it, or else at its old place among the entries there then. It never deletes the link itself. " + Restart,
+        LinkKind.PathEntryGone => "if the tool is gone, remove the entry from the machine's PATH in Windows' Environment Variables window. AI Dev Companion " +
                                   "removes entries only from your own PATH.",
         LinkKind.WinGetLinks => "no change that measured 0 is known for the folder itself. Leave the folder on your PATH: every portable app winget " +
                                 "installed needs it, and a lookup that misses there keeps nothing (thyhellcat). A tool your agents run often keeps " +
@@ -193,13 +193,13 @@ public static class LinkWords
             "app's data folder instead (Aviv5374). " + Guided,
         LinkKind.ClaudeTemp => "with the Claude app closed, make the folder a plain folder instead of a junction (samZoneN).",
         LinkKind.AppFolder => "make it an ordinary folder again, with the app fully closed: keep the junction under another name, copy the data, " +
-                              "check it, and keep the old copy until the app works, as zjr-cyber did. It needs room on drive C:. PoolWatch never " +
+                              "check it, and keep the old copy until the app works, as zjr-cyber did. It needs room on drive C:. AI Dev Companion never " +
                               "moves an app's data: the steps come with a prompt for your AI agent.",
         LinkKind.Venv => "rebuild the venv on a Python outside AppData, keeping its packages (uv venv --allow-existing with that Python): it then " +
                          "kept 0 (SynoSoftware, eugenetsaplin). Editing pyvenv.cfg alone is not enough, because the venv's launchers keep the old " +
-                         "path (0uternet, SynoSoftware). PoolWatch never changes another tool's venv: the steps come with a prompt for your AI agent.",
+                         "path (0uternet, SynoSoftware). AI Dev Companion never changes another tool's venv: the steps come with a prompt for your AI agent.",
         LinkKind.Hook => "once uv's Pythons are outside AppData, have each hook start Python by its full path in the new folder: then 3 MB in 75 " +
-                         "hours (estoll37). PoolWatch never changes your Claude Code settings: the steps come with a prompt for your AI agent. It " +
+                         "hours (estoll37). AI Dev Companion never changes your Claude Code settings: the steps come with a prompt for your AI agent. It " +
                          $"reads only {SettingsFile(f.Link)}, not the hooks of plugins.",
         _ => "pin an exact Python version (3.12.13, not 3.12) in .python-version and rebuild each venv once: new venvs then point at the real folder " +
              "and kept 0 (fsfxing2023-wq). Keep worktrees whose node_modules is a junction out of TEMP and AppData, or run big test suites from a " +
@@ -207,21 +207,21 @@ public static class LinkWords
              "too. What else measured 0: programs started from a normal terminal (peterlau03, konrad-rzonca), the Codex command-line tool " +
              "instead of the desktop app (S4kuzy0), and Python started from Claude Code's PowerShell tool (DraftingDreamer, one report). Docker " +
              "Desktop started from a session cost 144 MB an hour (estoll37, one report), while docker commands from a session kept nothing " +
-             "(morenogironadr). These are yours to change: PoolWatch only gives this advice.",
+             "(morenogironadr). These are yours to change: AI Dev Companion only gives this advice.",
     };
 
-    private const string Guided = "PoolWatch sets the variables for your account when you say so, then shows the rest of the steps, with a prompt " +
+    private const string Guided = "AI Dev Companion sets the variables for your account when you confirm, then shows the rest of the steps, with a prompt " +
                                   "for your AI agent. It never reinstalls, moves or deletes your tools or files.";
 
     /// <summary>What fixes a row in an app's own copy of AppData.</summary>
-    private const string InAppFix = "PoolWatch changes nothing in an app's own copy. A variable it sets for another row reaches the app's programs " +
+    private const string InAppFix = "AI Dev Companion leaves each app's own copy intact. A variable it sets for another row reaches the app's programs " +
                                     "too, but what they already made here stays: once the tool is set up outside AppData, rebuild or remove this " +
                                     "from a terminal in the app (konrad-rzonca, fsfxing2023-wq, zjr-cyber).";
 
     private static string Names(LinkFinding f) => string.Join(" and ", f.EnvSettings.Select(s => s.Name));
 
     /// <summary>Why an entry of the machine's PATH is advice only: every account and Windows' own services read that PATH.</summary>
-    public const string MachinePath = "it is on the machine's PATH, which every account and Windows' own services read, and PoolWatch changes " +
+    public const string MachinePath = "it is on the machine's PATH, which every account and Windows' own services read, and AI Dev Companion changes " +
                                       "only your own PATH.";
 
     /// <summary>The Claude Code settings file the hooks row was read from ("%USERPROFILE%\.claude\settings.json"), as the window shows it.</summary>
@@ -234,7 +234,7 @@ public static class LinkWords
     /// <summary>The question before the button of a PATH entry: replace it with its folder, or, when that folder is on the PATH already, remove it.</summary>
     public static string ReplaceQuestion(LinkFinding f) => f.OnPathAlready
         ? $"Remove this entry from {Where(f)}:\r\n\r\n    {f.Entry.Trim()}\r\n\r\nThe folder its link leads to is on {Where(f)} already:\r\n\r\n    {f.Target}\r\n\r\n" +
-          "so PoolWatch removes this entry rather than add that folder a second time. Every other entry stays as it is, and the link itself is " +
+          "so AI Dev Companion removes this duplicate entry. Every other entry stays as it is, and the link itself is " +
           "not deleted. Active changes can put the entry back. " + Restart
         : $"Replace this entry on {Where(f)}:\r\n\r\n    {f.Entry.Trim()}\r\n\r\nwith the folder its link leads to:\r\n\r\n    {f.Target}\r\n\r\n" +
           "Every other entry stays as it is. Active changes can put it back. " + Restart;
@@ -244,7 +244,7 @@ public static class LinkWords
     public static string RemoveQuestion(LinkFinding f) =>
         $"Remove this entry from {Where(f)}:\r\n\r\n    {f.Entry.Trim()}\r\n\r\n" +
         (f.Target is { } gone ? $"Its link under AppData leads to {gone}, which is not there: " : "Its link under AppData leads to a folder that is not there: ") +
-        "PoolWatch, as administrator, sees that drive but not the folder. If the folder is on a drive you connect only some of the time, or one " +
+        "AI Dev Companion can see that drive as administrator, but cannot see the folder. If the folder is on a drive you connect only some of the time, or one " +
         "that only your own sign-in maps, choose No. Every other entry stays as it is, and the link itself is not deleted. Active changes can " +
         "put the entry back. " + Restart;
 
@@ -252,7 +252,7 @@ public static class LinkWords
 
     public static string SetQuestion(LinkFinding f) =>
         "Set these for your account:\r\n\r\n" + string.Join("\r\n", f.EnvSettings.Select(s => $"    {s.Name} = {s.Value}" + (s.Seen is { } seen ? $"  (now {seen})" : ""))) +
-        "\r\n\r\nPoolWatch sets only these and does not reinstall, move or delete anything: the steps for that come next. Active changes can put " +
+        "\r\n\r\nAI Dev Companion sets only these variables. Instructions for the remaining steps follow. Active changes can put " +
         "them back.";
 
     // ---------------------------------------------------------------- the steps left to the user, and the prompt
@@ -330,9 +330,9 @@ public static class LinkWords
     /// <summary>The steps window's text after the guided fix: what PoolWatch set, then the numbered steps, for the row's tool.</summary>
     public static string StepsText(LinkFinding f, IReadOnlyList<EnvSetting> set)
     {
-        var sb = new StringBuilder("PoolWatch set these for your account:\r\n\r\n");
+        var sb = new StringBuilder("AI Dev Companion set these for your account:\r\n\r\n");
         foreach (var s in set) sb.Append("    ").Append(s.Name).Append(" = ").Append(s.Value).Append("\r\n");
-        sb.Append("\r\nThe rest is yours to do (PoolWatch never reinstalls, moves or deletes your tools or files). Your AI agent can do it with you: ")
+        sb.Append("\r\nThe rest is yours to do (AI Dev Companion never reinstalls, moves or deletes your tools or files). Your AI agent can do it with you: ")
           .Append("the button below copies a prompt for it.\r\n\r\n");
         AppendSteps(sb, f.Kind, "\r\n");
         sb.Append("\r\nPut back in Active changes sets the variables back as they were. What you reinstalled stays where it is.");
@@ -343,7 +343,7 @@ public static class LinkWords
     public static string GuideText(LinkFinding f)
     {
         var sb = new StringBuilder(What(f)).Append(" (").Append(Where(f)).Append(")\r\n\r\n");
-        sb.Append("PoolWatch changes nothing here: these steps are yours to follow, and your AI agent can follow them with you (the button below ")
+        sb.Append("AI Dev Companion leaves these changes to you, and your AI agent can follow them with you (the button below ")
           .Append("copies a prompt for it).\r\n\r\n");
         AppendSteps(sb, f.Kind, "\r\n");
         return sb.ToString();
@@ -455,7 +455,7 @@ public static class LinkWords
 
     /// <summary>
     /// The apps' programs that started before PoolWatch's change and still run, so do not see it yet: by app, with their
-    /// program names (at most 4 each). PoolWatch never ends them. Null when there are none.
+    /// program names (at most 4 each). AI Dev Companion leaves them running. Null when there are none.
     /// </summary>
     public static string? StillRunning(IReadOnlyList<AppProcess> old)
     {
@@ -465,8 +465,8 @@ public static class LinkWords
             var names = g.Select(p => p.Program).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
             return $"{Count(g.Count(), "program")} of the {g.Key} app ({string.Join(", ", names.Take(4))}{(names.Count > 4 ? " and more" : "")})";
         });
-        return string.Join(" and ", apps) + " started before PoolWatch's change and do not see it yet: quit the app fully (Quit in its tray menu) " +
-               "and check in Task Manager that they are gone. PoolWatch never ends them.";
+        return string.Join(" and ", apps) + " started before AI Dev Companion's change and do not see it yet: quit the app fully (Quit in its tray menu) " +
+               "and check in Task Manager that they are gone. AI Dev Companion leaves them running.";
     }
 
     /// <summary>The tray's notice when a change PoolWatch made for links under AppData came back, naming what came back.</summary>

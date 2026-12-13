@@ -1203,7 +1203,7 @@ of the non-paged pool over its limit) opens, a notice says so in the status sent
 title (Windows 11 shows a notice as a toast with PoolWatch's name and icon above it, so no notice's title is
 "PoolWatch"): "Kernel pool: Open files (File) is growing" ("Non-paged pool over the limit" for the second, whose text
 starts with that sentence; "Kernel pool growing" when a tag's words are too long for a title, which shows 63
-characters), then "PoolWatch is keeping an eye on X." only at strong evidence or a trace, else "Click here to open
+characters), then "AI Dev Companion is keeping an eye on X." only at strong evidence or a trace, else "Click here to open
 PoolWatch for details." (`PoolCauses.IncidentNotice`). A release or a capture gives no notice. Which of these notices
 show is Settings' Notifications choice (`Settings.PoolNotices`, read at each notice and at each refresh of the tray
 icon, so a change applies at once): every one, as the incident opens (the default, also for a `settings.json` without
@@ -1335,7 +1335,7 @@ Both views share the header and the graph:
   rule); and the last clear's result ("Last at 08:59: freed 914 MB", "Last yesterday at 23:00: freed nothing", "Last at
   08:59: did not run", "No clear yet"). Every amount is rounded one way (`PlainWords.Amount`: whole megabytes below a
   gigabyte, then one decimal), as the tiles, the clear's result and Pool causes round it. A note shows only when there
-  is something to watch (`MainForm.HeaderNote`): a likely cause PoolWatch is sure of ("PoolWatch is keeping an eye on
+  is something to watch (`MainForm.HeaderNote`): a likely cause PoolWatch is sure of ("AI Dev Companion is keeping an eye on
   X."), a tag that grew while the total held, a saturated PC ("Your PC is saturated; busiest: X."), or, while the
   pool's state (`UiData.State`) is amber or red and nothing else says why, where to look; it takes that state's colour,
   red only for a real risk. The header follows the pool's state alone: the token-leak guard's amber is said by the tray
@@ -1348,7 +1348,7 @@ Both views share the header and the graph:
   MB in 10 minutes), shrinking (from the same amounts; a fall in the last 10 minutes is said first), a tag growing while
   the total holds ("Kernel pool is steady at 9.6 GB, but File system metadata (Reff, refs.sys) grew 400 MB in the last
   hour."), or too early to tell (under 3 minutes of samples). It names a cause only with strong evidence or a trace
-  behind it, in soft words ("PoolWatch is keeping an eye on X."); Pool causes keeps every suspect with its evidence. X
+  behind it, in soft words ("AI Dev Companion is keeping an eye on X."); Pool causes keeps every suspect with its evidence. X
   is the name people know the cause by (`PoolCauses.FriendlyName`): an app's own name, a service's display name
   ("Example Device Service", or "Task Scheduler and 2 other services" when one process runs several), a Claude Code
   session with its folder, else the program without ".exe"; never a PID, a service's short name only once Windows no

@@ -241,7 +241,7 @@ public sealed class ActiveChangesTests : IDisposable
             Detail = "scheduled task that ran RAMMap", Note = "It ran with your saved password, which PoolWatch never has.",
         };
         var lines = ActiveChangesView.Lines(cannot, CultureInfo.InvariantCulture);
-        Assert.Equal([("scheduled task that ran RAMMap", LineKind.Detail), ("PoolWatch cannot put this back. It ran with your saved password, which PoolWatch never has.", LineKind.Caveat)], lines);
+        Assert.Equal([("scheduled task that ran RAMMap", LineKind.Detail), ("The app cannot put this back. It ran with your saved password, which PoolWatch never has.", LineKind.Caveat)], lines);
         Assert.Equal(ChangeWords.CannotPutBack, ActiveChangesView.ButtonTip(cannot));
         // Uninstalling cannot put it back either, so the footer says it puts back each of them except where marked.
         Assert.Equal(cannot.Note, cannot.UninstallLeaves);
@@ -253,7 +253,7 @@ public sealed class ActiveChangesTests : IDisposable
         Assert.Empty(calls);
         Assert.False(done);
         Assert.Contains("Not done: the RemovedClearTask\nIt ran with your saved password", text);
-        Assert.Contains("PoolWatch cannot put this back. It ran with your saved password", ActiveChangesView.PutAllBackQuestion([cannot]));
+        Assert.Contains("The app cannot put this back. It ran with your saved password", ActiveChangesView.PutAllBackQuestion([cannot]));
     }
 
     [Fact]
