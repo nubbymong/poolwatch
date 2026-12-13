@@ -38,7 +38,7 @@ internal sealed class UiActions
         {
             _engine.Log.Info($"{what} failed: {ex}");
             string message = $"{what} failed: {ex.Message}";
-            if (FailureTold is { } told) told(message); else MessageBox.Show(owner, message, "PoolWatch");
+            if (FailureTold is { } told) told(message); else MessageBox.Show(owner, message, "AI Dev Companion");
         }
     }
 
@@ -59,12 +59,12 @@ internal sealed class UiActions
         // The purge is in-process; PoolWatch runs as administrator, so there is nothing to set up.
         if (!CacheHelper.IsElevated)
         {
-            MessageBox.Show(owner, NotElevated, "PoolWatch");
+            MessageBox.Show(owner, NotElevated, "AI Dev Companion");
             return;
         }
         MessageBox.Show(owner, c.Request(Core.Cache.ClearMode.Standby, Core.Cache.ClearTrigger.Manual)
             ? "Clearing the cache now. The main window shows what it freed in about 2 minutes."
-            : "A clear is already running (or no sample yet).", "PoolWatch");
+            : "A clear is already running (or no sample yet).", "AI Dev Companion");
     }
 
     /// <summary>The Clear cache button's tooltip: what it does, then the last clear's result and anything blocking the automatic clear.</summary>
@@ -86,7 +86,7 @@ internal sealed class UiActions
 
     public void RemoveLegacyTask(IWin32Window? owner)
     {
-        if (!CacheHelper.IsElevated) { MessageBox.Show(owner, NotElevated, "PoolWatch"); return; }
+        if (!CacheHelper.IsElevated) { MessageBox.Show(owner, NotElevated, "AI Dev Companion"); return; }
         var outcome = LegacyInProcess(owner, "the tray menu", out string? note);
         _analysis.Diagnostics.Cache.RefreshStatus();
         string? said = outcome switch
@@ -95,7 +95,7 @@ internal sealed class UiActions
             CacheHelper.LegacyOutcome.None => "No clear task of your own was found, so nothing was removed.",
             _ => note, // your No needs no answer
         };
-        if (said is not null) MessageBox.Show(owner, said, "PoolWatch");
+        if (said is not null) MessageBox.Show(owner, said, "AI Dev Companion");
     }
 
     /// <summary>
@@ -108,7 +108,7 @@ internal sealed class UiActions
     public CacheHelper.LegacyOutcome LegacyInProcess(IWin32Window? owner, string via, out string? note)
     {
         (var outcome, _, note) = CacheHelper.ResolveLegacy(t =>
-            MessageBox.Show(owner, CacheHelper.LegacyQuestion(t), "PoolWatch: your own clear task", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
+            MessageBox.Show(owner, CacheHelper.LegacyQuestion(t), "AI Dev Companion: your own clear task", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
             ChangeRecords.Open(_engine.Paths, _engine.Log), via);
         return outcome;
     }
@@ -119,16 +119,16 @@ internal sealed class UiActions
     /// </summary>
     public void RemoveOldClearTasks(IWin32Window? owner)
     {
-        if (!CacheHelper.IsElevated) { MessageBox.Show(owner, NotElevated, "PoolWatch"); return; }
+        if (!CacheHelper.IsElevated) { MessageBox.Show(owner, NotElevated, "AI Dev Companion"); return; }
         var old = _analysis.Diagnostics.Cache.HelperStatus?.OldTasks ?? [];
         string list = old.Count > 0 ? string.Join("\n", old.Select(n => $@"{CacheHelper.Folder}\{n}")) : "(none found just now)";
         if (MessageBox.Show(owner, "An older PoolWatch installed these SYSTEM tasks for Clear cache. PoolWatch clears the cache itself now and no longer " +
                 $"uses them:\n\n{list}\n\nRemove them, and the helper files in {CacheHelper.OldHelperDir}? (Your own clear task, if any, is not touched.)",
-                "PoolWatch: old clear-cache tasks", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                "AI Dev Companion: old clear-cache tasks", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         var removed = CacheHelper.RemoveOldTasks();
         _analysis.Diagnostics.Cache.RefreshStatus();
         if (removed.Count > 0) _analysis.Diagnostics.RecordOwnerChange("Removed the old Clear cache tasks and helper: " + string.Join("; ", removed), null);
-        MessageBox.Show(owner, removed.Count == 0 ? "Nothing was found to remove." : "Removed:\n" + string.Join("\n", removed), "PoolWatch");
+        MessageBox.Show(owner, removed.Count == 0 ? "Nothing was found to remove." : "Removed:\n" + string.Join("\n", removed), "AI Dev Companion");
     }
 
     // ---------------------------------------------------------------- reports and exports
@@ -147,8 +147,8 @@ internal sealed class UiActions
     public void ExportReport(IWin32Window? owner, string? dir)
     {
         dir ??= LatestIncidentDir();
-        if (dir is null || !Directory.Exists(dir)) { MessageBox.Show(owner, "No incident to export yet.", "PoolWatch"); return; }
-        if (_analysis.Captures.Busy) { MessageBox.Show(owner, "A confirmation trace is being recorded. Export when it has finished.", "PoolWatch"); return; }
+        if (dir is null || !Directory.Exists(dir)) { MessageBox.Show(owner, "No incident to export yet.", "AI Dev Companion"); return; }
+        if (_analysis.Captures.Busy) { MessageBox.Show(owner, "A confirmation trace is being recorded. Export when it has finished.", "AI Dev Companion"); return; }
         // Redaction is the default (Yes, or Enter); the incident folder itself is never redacted.
         var answer = MessageBox.Show(owner, $"Export {Path.GetFileName(dir)}.\n\nRedact the user name, home and TEMP paths, machine name, SID and values that look like secrets " +
             "(passwords, tokens, API keys on a command line)? Recommended before you share it.\n(The .etl trace is left out of a redacted export. " +
@@ -189,7 +189,7 @@ internal sealed class UiActions
         Task.Run(() => _analysis.WriteSinceBoot(dir)).ContinueWith(t => _ui.Post(_ =>
         {
             if (owner is Control { IsDisposed: true }) owner = null;
-            if (t.IsFaulted) MessageBox.Show(owner, "Since-boot report failed: " + t.Exception!.GetBaseException().Message, "PoolWatch");
+            if (t.IsFaulted) MessageBox.Show(owner, "Since-boot report failed: " + t.Exception!.GetBaseException().Message, "AI Dev Companion");
             else ShowFile(t.Result); // t.Result is the report file; show it in its folder, never open it through an association
         }, null));
     }
@@ -227,13 +227,13 @@ internal sealed class UiActions
     public void CopyLatestIncidentSummary(IWin32Window? owner)
     {
         if (LatestIncidentDir() is { } dir && (UiData.Live(_analysis, dir) is not null || File.Exists(Path.Combine(dir, "report.json")))) { Copy(IncidentSummaryNow(dir)); return; }
-        MessageBox.Show(owner, "There is no incident yet.", "PoolWatch");
+        MessageBox.Show(owner, "There is no incident yet.", "AI Dev Companion");
     }
 
     // ---------------------------------------------------------------- Report an issue and About
 
-    /// <summary>The version people see and report: "1.0.0".</summary>
-    public static string AppVersion => typeof(UiActions).Assembly.GetName().Version?.ToString(3) ?? "?";
+    /// <summary>Keep the release channel in About and reports, without the build commit.</summary>
+    public static string AppVersion => UpdateCheck.RunningVersion().ToString();
 
     /// <summary>Opens Report an issue, with an incident's summary offered when <paramref name="incidentDir"/> is given.</summary>
     public void ReportIssue(IWin32Window? owner, string? incidentDir = null) => ShowWindow(new ReportIssueDialog(_engine, _analysis, this, incidentDir), owner);

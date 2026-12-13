@@ -45,6 +45,16 @@ internal static class Program
         var tell = TellingFor(opt, consoleMode);
         try
         {
+            // Match Setup's Windows 11 floor for a portable launch too. Keep uninstall and recovery available.
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) &&
+                !opt.StopRunning && !opt.UninstallCleanup && opt.ChangesDump is null)
+            {
+                const string requirement = "AI Dev Companion requires Windows 11 or later.";
+                if (!consoleMode && !opt.Tray)
+                    MessageBox.Show(requirement, "AI Dev Companion", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Console.Error.WriteLine(requirement);
+                return Engine.ExitCodes.Failed;
+            }
             // An elevated PoolWatch runs only from an administrator-only folder, in every mode that does
             // work: the tray app, headless, the self-test and the services / tasks / mark / clear-cache steps (an unelevated
             // user could swap an exe in a folder they can write to). Exempt: the CI UI smoke (--ui-smoke), the token guard's

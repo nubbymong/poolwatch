@@ -411,7 +411,7 @@ internal sealed class AgentReviewForm : AgentWindow
     private void Apply()
     {
         if (Busy || Review is not { CanApply: true, Plan: { } plan } review) return;
-        bool withUnknown = review.Unknown.Count == 0 || _files.AskYesNo(this, review.UnknownQuestion, "PoolWatch: services of other apps");
+        bool withUnknown = review.Unknown.Count == 0 || _files.AskYesNo(this, review.UnknownQuestion, "AI Dev Companion: services of other apps");
         var services = review.ServicesToApply(withUnknown);
         if (services.Count + plan.Startup.Count + plan.Tasks.Count == 0)
         {
@@ -431,7 +431,7 @@ internal sealed class AgentReviewForm : AgentWindow
         Result = result;
         ShowStatus(null);
         ShowButtons();
-        _files.Tell(this, result, "PoolWatch: AI agent answer");
+        _files.Tell(this, result, "AI Dev Companion: AI agent answer");
         DialogResult = DialogResult.OK;
         Close();
     }

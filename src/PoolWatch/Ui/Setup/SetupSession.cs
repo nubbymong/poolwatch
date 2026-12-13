@@ -147,7 +147,7 @@ internal sealed class StandbyCacheSetup(ISetupSystem system, LiveSettings live, 
                 if (!live.Running.AutoClearEnabled) return (true, "");
                 await Task.Run(() => live.Apply($"automatic cache clearing off ({SetupSession.Via})", s => s.AutoClearEnabled = false));
                 system.Timeline($"Automatic cache clearing turned off (from {SetupSession.Via}).");
-                return (true, "Automatic cache clearing is off. PoolWatch suggests it when it helps.");
+                return (true, "Automatic cache clearing is off. AI Dev Companion suggests it when it helps.");
             }
             if (!replaceOwnTask && CacheChoices.InEffect(live.Running, choice, hours, gb, urgent))
             {
@@ -158,7 +158,7 @@ internal sealed class StandbyCacheSetup(ISetupSystem system, LiveSettings live, 
                         s => { s.AutoClearUrgent = left; s.AutoClearUrgentAsk = false; }));
                 return (true, "");
             }
-            if (!system.Elevated) return (false, "Clearing the cache needs PoolWatch to run as administrator.");
+            if (!system.Elevated) return (false, "Clearing the cache needs AI Dev Companion to run as administrator.");
             var (_, every, size) = CacheChoices.Writes(choice, hours, gb);
             string words = CacheChoices.Words(choice, hours, gb);
             string urgentWords = urgent is { } u ? CacheChoices.UrgentWords(u) : "";
@@ -171,7 +171,7 @@ internal sealed class StandbyCacheSetup(ISetupSystem system, LiveSettings live, 
             if (!replaceOwnTask) await Task.Run(() => live.Apply(rule.What, rule.Write));
             else if (await ReplaceOwnTask(rule) is { } why) return (false, why);
             system.Timeline($"Automatic cache clearing turned on, {words}{urgentWords} (from {SetupSession.Via}).");
-            return (true, $"PoolWatch empties the standby cache {words}.");
+            return (true, $"AI Dev Companion empties the standby cache {words}.");
         }
         catch (Exception ex) { return (false, "That did not work: " + ex.Message); }
     }
@@ -731,7 +731,7 @@ internal sealed class SetupSession
         catch (Exception ex)
         {
             _host.Log("setup: update notices not changed: " + ex.Message);
-            UpdatesError = "PoolWatch could not change this: " + ex.Message;
+            UpdatesError = "AI Dev Companion could not change this: " + ex.Message;
         }
         Tell(SetupPart.Updates);
     }

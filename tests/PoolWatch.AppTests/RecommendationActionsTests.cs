@@ -410,7 +410,7 @@ public sealed class RecommendationActionsTests : IDisposable
         var noneRead = Facts() with { VolumesNotRead = true };
         var oneUnread = Facts(Ntfs) with { UnreadVolumes = [@"D:\"] };
         var signIn = new Recommendation(RecommendationId.StartAtSignIn, "Start PoolWatch when you sign in", "So it watches.", "Turn on", RecommendationAction.Apply, 40);
-        foreach (var (facts, said) in new[] { (noneRead, "PoolWatch could not read this PC's drives."), (oneUnread, "PoolWatch could not read D:.") })
+        foreach (var (facts, said) in new[] { (noneRead, "AI Dev Companion could not read this PC's drives."), (oneUnread, "AI Dev Companion could not read D:.") })
         {
             Assert.True(facts.VolumesNotAllRead);
             Assert.False(ClearAdvice.HasReFs(facts));
@@ -532,7 +532,7 @@ public sealed class RecommendationActionsTests : IDisposable
                 Assert.Equal(urgent ? SimpleSettings.UrgentToo + " " + SimpleSettings.ClearStutter : SimpleSettings.ClearStutter, card.Details);
             }
         }
-        Assert.Equal("PoolWatch then also clears at once while the non-paged pool is over its limit and rising; Settings can turn that off.",
+        Assert.Equal("AI Dev Companion then also clears at once while the non-paged pool is over its limit and rising; Settings can turn that off.",
             SimpleSettings.UrgentToo);
         Assert.Contains(Core.Changes.ChangeWords.AutoClearUrgent[", and ".Length..], SimpleSettings.UrgentToo); // as said after the click
         // Given as a click that turns clearing on offers it: as set, and while it is still to be chosen after an upgrade

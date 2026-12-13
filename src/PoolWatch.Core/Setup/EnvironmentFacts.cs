@@ -43,9 +43,9 @@ public enum SignInState
 public static class SignInStates
 {
     /// <summary>Settings' box for the logon task, by the name every text that says to tick it uses.</summary>
-    public const string SettingsBox = "Start PoolWatch when I sign in";
+    public const string SettingsBox = "Start AI Dev Companion when I sign in";
 
-    /// <summary>What a text says to do to have the task set up again: "tick Start PoolWatch when I sign in, in Settings".</summary>
+    /// <summary>What a text says to do to have the task set up again: "tick Start AI Dev Companion when I sign in, in Settings".</summary>
     public const string TickInSettings = "tick " + SettingsBox + ", in Settings";
 
     /// <summary>

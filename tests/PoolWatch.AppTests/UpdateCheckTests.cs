@@ -81,7 +81,7 @@ public sealed class UpdateCheckTests : IDisposable
 
         Assert.Equal(new UpdateResult(_now, UpdateOutcome.Newer), result);
         Assert.Equal(new UpdateRelease("1.2.0", "https://github.com/nubbymong/poolwatch/releases/tag/v1.2.0"), check.Available);
-        Assert.Equal("PoolWatch 1.2.0 is available", check.Available!.Text);
+        Assert.Equal("AI Dev Companion 1.2.0 is available", check.Available!.Text);
         Assert.Equal(check.Available, Assert.Single(found));
 
         // One plain GET of the latest stable release: a User-Agent, GitHub's media type, no credentials, no cookies. The
@@ -711,5 +711,6 @@ public sealed class UpdateCheckTests : IDisposable
         // What the build stamps ("1.0.0+<commit>", or "1.1.0-rc.1+<commit>" for a pre-release), without the build metadata.
         string stamped = typeof(UpdateCheck).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         Assert.Equal(stamped.Split('+')[0], UpdateCheck.RunningVersion().ToString());
+        Assert.Equal(stamped.Split('+')[0], PoolWatch.Ui.UiActions.AppVersion);
     }
 }

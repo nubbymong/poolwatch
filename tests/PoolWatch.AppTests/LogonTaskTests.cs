@@ -554,7 +554,7 @@ public class LogonTaskTests
         Assert.Equal("; it stays off, as it was; its sign-in trigger is turned on, as whether it was on could not be read", LogonTaskCheck.RePointKept(false, null));
         Assert.Equal("", LogonTaskCheck.RePointKept(true, Trigger.On));
         // What the question adds.
-        const string tick = " so PoolWatch does not start when you sign in (tick Start PoolWatch when I sign in, in Settings, when you want it to)";
+        const string tick = " so PoolWatch does not start when you sign in (tick Start AI Dev Companion when I sign in, in Settings, when you want it to)";
         Assert.Equal("; the task stays off, as it is now," + tick, LogonTaskCheck.RePointKeeps(false, Trigger.On));
         Assert.Equal("; its sign-in trigger stays off, as it is now," + tick, LogonTaskCheck.RePointKeeps(true, Trigger.Off));
         Assert.Equal("; the task and its sign-in trigger stay off, as they are now," + tick, LogonTaskCheck.RePointKeeps(false, Trigger.Off));
@@ -722,31 +722,31 @@ public class LogonTaskTests
     public void SettingsTicksStartAtSignInOnlyWhenPoolWatchStartsThen()
     {
         var keptOff = Check(new ExistingTask(Desktop, "--tray", true, Enabled: false), LogonTaskCheck.Answer.RePoint);
-        Assert.Contains("tick Start PoolWatch when I sign in, in Settings", LogonTaskCheck.RePointKeeps(keptOff.verdict.On, keptOff.verdict.SignInTrigger));
+        Assert.Contains("tick Start AI Dev Companion when I sign in, in Settings", LogonTaskCheck.RePointKeeps(keptOff.verdict.On, keptOff.verdict.SignInTrigger));
         // The task it registered: on Settings' next read it is off, and the box is not ticked, with why.
         var registered = new ExistingTask(Launcher, "--tray", true, Enabled: false);
         var shown = Ui.SettingsDialog.LogonTick(AtSignIn(registered, ForSettings(registered), highestNeeded: true), null);
         Assert.False(shown.Ticked);
-        Assert.Equal("Its task is turned off, so PoolWatch does not start at sign-in. Tick to turn it on.", shown.Note);
+        Assert.Equal("Its task is turned off, so AI Dev Companion does not start at sign-in. Tick to turn it on.", shown.Note);
         Assert.Equal((true, (string?)null), Ui.SettingsDialog.LogonTick(SignInState.Starts, null));
         Assert.Equal((false, (string?)null), Ui.SettingsDialog.LogonTick(SignInState.NoTask, null));
         Assert.Equal("Its task's sign-in trigger is turned off. Tick to turn it on.", Ui.SettingsDialog.LogonTick(SignInState.TriggerOff, null).Note);
         Assert.Equal("Its task has no sign-in trigger. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NoTrigger, null).Note);
-        Assert.Equal("Its task runs without highest privileges, which PoolWatch needs. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NotHighest, null).Note);
-        Assert.Equal("PoolWatch could not read all of its task's settings. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NotKnown, null).Note);
-        Assert.Equal("PoolWatch asks about its task at each start. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NotSafe, null).Note);
+        Assert.Equal("Its task runs without highest privileges, which AI Dev Companion needs. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NotHighest, null).Note);
+        Assert.Equal("AI Dev Companion could not read all of its task's settings. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NotKnown, null).Note);
+        Assert.Equal("AI Dev Companion asks about its task at each start. Tick to set it up again.", Ui.SettingsDialog.LogonTick(SignInState.NotSafe, null).Note);
         // A task that could not be read: said in the line, Windows' message in the line's tooltip (whatever its length).
         var unread = Ui.SettingsDialog.LogonTick(SignInState.NotKnown, "Access is denied.");
-        Assert.Equal((false, "PoolWatch could not read its task. Tick to set it up again."), unread);
+        Assert.Equal((false, "AI Dev Companion could not read its task. Tick to set it up again."), unread);
         foreach (var state in Enum.GetValues<SignInState>().Where(s => s != SignInState.Starts))
             Assert.False(Ui.SettingsDialog.LogonTick(state, null).Ticked);
         // One name for the box: its own label, the question's two answers, and the guide's and the suggestions' advice.
-        Assert.Equal("Start PoolWatch when I sign in", Core.Setup.SignInStates.SettingsBox);
+        Assert.Equal("Start AI Dev Companion when I sign in", Core.Setup.SignInStates.SettingsBox);
         string src = Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch");
         string runner = File.ReadAllText(Path.Combine(src, "Ui", "UiRunner.cs"));
         Assert.Equal(2, Regex.Matches(runner, Regex.Escape("{Core.Setup.SignInStates.TickInSettings}")).Count);
         Assert.DoesNotContain("tick Start at logon", runner);
-        Assert.DoesNotMatch(@"tick Start PoolWatch when I sign in", runner + File.ReadAllText(Path.Combine(src, "Engine", "LogonTaskPolicy.cs"))); // written once, in Core
+        Assert.DoesNotMatch(@"tick Start AI Dev Companion when I sign in", runner + File.ReadAllText(Path.Combine(src, "Engine", "LogonTaskPolicy.cs"))); // written once, in Core
         // The dialog reads the task's state and shows it before it listens to the box; nothing asks only whether a task is there.
         string settings = File.ReadAllText(Path.Combine(src, "Ui", "SettingsDialog.cs")).Replace("\r\n", "\n");
         Assert.Contains("private readonly CheckBox _logon = new WrapCheckBox { Text = Core.Setup.SignInStates.SettingsBox, AutoSize = true };", settings);
@@ -783,7 +783,7 @@ public class LogonTaskTests
         using (var notRead = Shown(failed, (true, "")))
         {
             Assert.False(notRead.LogonBox.Checked);
-            Assert.Equal(("PoolWatch could not read its task. Tick to set it up again.", true, "Access is denied."),
+            Assert.Equal(("AI Dev Companion could not read its task. Tick to set it up again.", true, "Access is denied."),
                 (notRead.LogonNote.Text, WindowFitTests.OwnVisible(notRead.LogonNote), notRead.LogonNoteTip));
             notRead.LogonBox.Checked = true; // registered: the line and its tooltip go
             Assert.Equal([true], calls);
@@ -793,7 +793,7 @@ public class LogonTaskTests
         calls.Clear();
         using (var off = Shown((SignInState.TaskOff, null), (false, "its launcher is not there")))
         {
-            Assert.Equal(("Its task is turned off, so PoolWatch does not start at sign-in. Tick to turn it on.", true, ""),
+            Assert.Equal(("Its task is turned off, so AI Dev Companion does not start at sign-in. Tick to turn it on.", true, ""),
                 (off.LogonNote.Text, WindowFitTests.OwnVisible(off.LogonNote), off.LogonNoteTip));
             off.LogonBox.Checked = true; // not registered: the box goes back, the line stays, and why is told once
             Assert.Equal([true], calls);

@@ -97,7 +97,7 @@ internal sealed class SettingsDialog : Form
     {
         _editor = editor;
         _shortcut = shortcut;
-        Text = "PoolWatch settings";
+        Text = "AI Dev Companion settings";
         Icon = TrayIcons.App;
         Font = new Font("Segoe UI", 9f);
         StartPosition = FormStartPosition.CenterParent;
@@ -345,7 +345,7 @@ internal sealed class SettingsDialog : Form
         // sign-in trigger on and highest privileges; unticking deletes it.
         _logon.CheckedChanged += (_, _) => actions.Guarded(this, "Start at logon", () => LogonBoxChanged(
             ticked => LogonTask.Set(ticked, Path.Combine(_engine!.Paths.DataRoot, "logon-task.xml"), _engine.Paths.Guard.CheckReal),
-            output => MessageBox.Show(this, "Could not change the logon task:\n" + output, "PoolWatch")));
+            output => MessageBox.Show(this, "Could not change the logon task:\n" + output, "AI Dev Companion")));
     }
 
     /// <summary>
@@ -416,17 +416,17 @@ internal sealed class SettingsDialog : Form
     /// fit test lays out each).
     /// </summary>
     internal static (bool Ticked, string? Note) LogonTick(SignInState state, string? error) => error is not null
-        ? (false, "PoolWatch could not read its task. Tick to set it up again.")
+        ? (false, "AI Dev Companion could not read its task. Tick to set it up again.")
         : state switch
         {
             SignInState.Starts => (true, null),
             SignInState.NoTask => (false, null),
-            SignInState.TaskOff => (false, "Its task is turned off, so PoolWatch does not start at sign-in. Tick to turn it on."),
+            SignInState.TaskOff => (false, "Its task is turned off, so AI Dev Companion does not start at sign-in. Tick to turn it on."),
             SignInState.TriggerOff => (false, "Its task's sign-in trigger is turned off. Tick to turn it on."),
             SignInState.NoTrigger => (false, "Its task has no sign-in trigger. Tick to set it up again."),
-            SignInState.NotHighest => (false, "Its task runs without highest privileges, which PoolWatch needs. Tick to set it up again."),
-            SignInState.NotKnown => (false, "PoolWatch could not read all of its task's settings. Tick to set it up again."),
-            _ => (false, "PoolWatch asks about its task at each start. Tick to set it up again."),
+            SignInState.NotHighest => (false, "Its task runs without highest privileges, which AI Dev Companion needs. Tick to set it up again."),
+            SignInState.NotKnown => (false, "AI Dev Companion could not read all of its task's settings. Tick to set it up again."),
+            _ => (false, "AI Dev Companion asks about its task at each start. Tick to set it up again."),
         };
 
     /// <summary>
@@ -464,7 +464,7 @@ internal sealed class SettingsDialog : Form
 internal sealed record ShortcutOffer(Func<Task<(bool Ok, string Message)>> Create)
 {
     public const string Heading = "Codex shortcut";
-    public const string Text = "The shortcut that starts Codex without its shader cache is not on your desktop. PoolWatch doesn't change the Codex app; " +
+    public const string Text = "The shortcut that starts Codex without its shader cache is not on your desktop. AI Dev Companion doesn't change the Codex app; " +
                                "the shortcut just starts it without that cache.";
     public const string Button = "Create shortcut";
 

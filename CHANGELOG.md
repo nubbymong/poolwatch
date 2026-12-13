@@ -4,6 +4,13 @@ What changed in each PoolWatch release, newest first, in plain words.
 
 ## Unreleased
 
+- PoolWatch becomes AI Dev Companion in the 1.2 beta for Windows 11. Setup recognises an existing installation
+  and distinguishes updates from a first install. Settings and reports stay in their existing locations.
+- A small window says “Opening AI Dev Companion…” while the app opens from the tray or a shortcut.
+  Starting in the background at sign-in stays quiet.
+- The app has a violet key icon. Simple view now offers Settings alongside Clear now. The token-leak
+  and active issue notices have standard Windows title bars and clearer buttons.
+
 ## 1.1.2 - 2026-12-13
 
 - **Update notices will keep working when the GitHub repository changes its name.** PoolWatch recognises release

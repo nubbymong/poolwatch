@@ -196,11 +196,11 @@ public class RecommendationRulesTests
     /// </summary>
     [Theory]
     [InlineData(SignInState.TaskOff, "Your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. To turn it on, " +
-                                     "tick Start PoolWatch when I sign in, in Settings.")]
+                                     "tick Start AI Dev Companion when I sign in, in Settings.")]
     [InlineData(SignInState.TriggerOff, "The sign-in trigger of your PoolWatch logon task is turned off, so PoolWatch does not start when you sign in. " +
-                                        "To turn it on, tick Start PoolWatch when I sign in, in Settings.")]
+                                        "To turn it on, tick Start AI Dev Companion when I sign in, in Settings.")]
     [InlineData(SignInState.NoTrigger, "Your PoolWatch logon task has no sign-in trigger, so PoolWatch does not start when you sign in. To have it " +
-                                       "start then, tick Start PoolWatch when I sign in, in Settings.")]
+                                       "start then, tick Start AI Dev Companion when I sign in, in Settings.")]
     public void ALogonTaskKeptOffIsSaidAsSuchAndNotOfferedAgain(SignInState state, string said)
     {
         var off = Quiet(Facts() with { SignIn = state });

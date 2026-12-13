@@ -2,7 +2,7 @@
 # ui-screenshots artifact) and checked: About and Report an issue first, then the main window's Simple view (the header
 # with the next clear, Clear now, the graph, up to three suggestions) and Advanced view (Clear now and Settings; the Pool
 # causes, Services and Tasks and startup apps tabs), the plain Settings form and its Advanced grid, each step of setup
-# and How PoolWatch works, Active changes and the update notice.
+# and How AI Dev Companion works, Active changes and the update notice.
 # Nothing in them is clipped or overlaps, no internal name shows, everything taken off the window is in the tray menu,
 # every window made for the test is closed again, and the app exits cleanly. Runs a small File-handle leak meanwhile so
 # Pool causes has content, and beside it a short burst of short commands, a spawn storm, which with Reports only (the
@@ -93,7 +93,7 @@ if (Test-Path $smokeFile) {
 
     # The Simple view, as the window opens: one button, the footer, no tabs, the next clear in the header, at most three cards.
     $simple = $f.simple
-    Assert-True ((@($simple.buttons) -join '|') -eq 'Clear now') "the Simple view has one button: $(@($simple.buttons) -join ', ')"
+    Assert-True ((@($simple.buttons) -join '|') -eq 'Clear now|Settings') "the Simple view has two buttons: $(@($simple.buttons) -join ', ')"
     Assert-True ((@($simple.footer) -join '|') -eq 'Active changes|Advanced view') "the footer has Active changes and Advanced view: $(@($simple.footer) -join ', ')"
     Assert-True ($simple.tabsShown -eq $false) "the Simple view shows no tabs"
     Assert-True ($simple.view.nextClear -match '^Next clear (in (under a minute|\d+ (min|h))|at )') "the header's next clear shows the schedule: $($simple.view.nextClear)"
@@ -137,7 +137,7 @@ if (Test-Path $smokeFile) {
     # Notifications, and Advanced for the full grid. (The layout check above covers the whole form at its own size: it
     # sizes itself.)
     $form = @($f.settingsForm)
-    foreach ($item in 'Start at logon', 'Start PoolWatch when I sign in', 'Automatic cache clearing', 'Clear the standby cache automatically',
+    foreach ($item in 'Start at logon', 'Start AI Dev Companion when I sign in', 'Automatic cache clearing', 'Clear the standby cache automatically',
                       'Deeper capture', 'Deeper automatic captures', 'Token-leak guard', 'Guard against a kernel pool leak in Windows 11 24H2 and 25H2',
                       'Update notices', 'Tell me when a new version is out.', 'Checks GitHub once a day; information only, nothing is downloaded or installed.',
                       'Notifications', 'Advanced...', 'Save', 'Close') {
@@ -205,7 +205,7 @@ if (Test-Path $smokeFile) {
     Assert-True ((@($records.buttons) -join '|') -eq 'Back|Next') "the Records step has Back and Next: $(@($records.buttons) -join ', ')"
     $ready = $steps[7]
     Assert-True ($null -ne $ready.updates) "the Ready step has the update notices tick"
-    Assert-True ((@($ready.buttons) -join '|') -eq 'Open PoolWatch') "the Ready step ends with Open PoolWatch: $(@($ready.buttons) -join ', ')"
+    Assert-True ((@($ready.buttons) -join '|') -eq 'Open AI Dev Companion') "the Ready step ends with Open AI Dev Companion: $(@($ready.buttons) -join ', ')"
     Assert-True (@($ready.summary | Where-Object { $_.key -eq 'Records' -and $_.value -eq 'Reports only, cleaned up after 7 days' }).Count -eq 1) "the Ready step says Records: Reports only, cleaned up after 7 days: $(@($ready.summary | ForEach-Object { "$($_.key): $($_.value)" }) -join ' | ')"
     # The Records step alone, as after an upgrade: the rail lists only it, no Back, and Done.
     $alone = $s.recordsAlone
@@ -216,10 +216,10 @@ if (Test-Path $smokeFile) {
     Assert-Plain 'the Records step alone' (@($alone.stats.texts) + @($alone.stats.buttons))
     Assert-True (@($steps | ForEach-Object { $_.texts } | Where-Object { "$_" -match 'Show me around|restore point' }).Count -eq 0) "setup offers no tour and no restore point"
     $how = $g.howItWorks.stats
-    Assert-True ($how.fits -eq $true) "How PoolWatch works fits the working area"
-    Assert-True (@($how.layoutProblems).Count -eq 0) "How PoolWatch works: nothing clipped or overlapping: $(@($how.layoutProblems) -join '; ')"
-    Assert-True ('Emptying it is safe' -in @($how.texts)) "How PoolWatch works says why emptying the cache is safe"
-    Assert-Plain 'How PoolWatch works' @($how.texts)
+    Assert-True ($how.fits -eq $true) "How AI Dev Companion works fits the working area"
+    Assert-True (@($how.layoutProblems).Count -eq 0) "How AI Dev Companion works: nothing clipped or overlapping: $(@($how.layoutProblems) -join '; ')"
+    Assert-True ('Emptying it is safe' -in @($how.texts)) "How AI Dev Companion works says why emptying the cache is safe"
+    Assert-Plain 'How AI Dev Companion works' @($how.texts)
 
     # Active changes: each row with its own button (Turn off, Remove or Put back), Put all back and Close (no restore
     # point), the "Not listed" line and the uninstall note.
@@ -251,28 +251,28 @@ if (Test-Path $smokeFile) {
     Assert-True (@($s.about.layoutProblems).Count -eq 0) "About: nothing clipped or overlapping: $(@($s.about.layoutProblems) -join '; ')"
     # About is drawn first, about 80 s after start, in PoolWatch's start-up: it judges no figure against the budget before
     # steady state, which starts 15 minutes after start (DESIGN.md section 3); it says when it will.
-    Assert-True ("$($s.about.overhead)" -like 'Overhead: judged over its steady state, from 15 minutes after PoolWatch starts, once that has lasted 5 minutes *') "About judges nothing in the start-up: $($s.about.overhead)"
+    Assert-True ("$($s.about.overhead)" -like 'Overhead: judged over its steady state, from 15 minutes after AI Dev Companion starts, once that has lasted 5 minutes *') "About judges nothing in the start-up: $($s.about.overhead)"
 
     # The update notice for a sample release, at the bottom of the main window.
-    Assert-True ($s.updateNotice.text -eq "PoolWatch 1.0.1 is available. See what's new") "the update notice reads: $($s.updateNotice.text)"
+    Assert-True ($s.updateNotice.text -eq "AI Dev Companion 1.0.1 is available. See what's new") "the update notice reads: $($s.updateNotice.text)"
     Assert-True (@($s.updateNotice.layoutProblems).Count -eq 0) "the update notice: nothing clipped or overlapping: $(@($s.updateNotice.layoutProblems) -join '; ')"
 
     # Everything taken off the window is in the tray menu (the clear-task removals show only when there is one to remove).
     $tray = @($s.trayMenu)
-    foreach ($item in 'Open PoolWatch', 'Settings...', 'Run setup again...', 'Active changes...', 'Capture now', 'Since boot report', 'Open incident folder',
+    foreach ($item in 'Open AI Dev Companion', 'Settings...', 'Run setup again...', 'Active changes...', 'Capture now', 'Since boot report', 'Open incident folder',
                       'Export vendor bundle...', 'Copy latest incident summary', 'Remove my clear task...', 'Remove old clear-cache tasks...',
-                      'Report an issue...', 'About PoolWatch', 'Exit') {
+                      'Report an issue...', 'About AI Dev Companion', 'Exit') {
         Assert-True ($item -in $tray) "tray menu has '$item'"
         Write-Host 'CHECK-RAN: ui-tray-menu-items'
     }
-    # Settings is reachable from the tray in both views (the Simple view's header has no Settings button): right under Open PoolWatch.
-    Assert-True ([array]::IndexOf($tray, 'Settings...') -eq [array]::IndexOf($tray, 'Open PoolWatch') + 1) "the tray menu's Settings... is right under Open PoolWatch: $($tray -join ', ')"
+    # Settings is reachable from the tray in both views: right under Open AI Dev Companion.
+    Assert-True ([array]::IndexOf($tray, 'Settings...') -eq [array]::IndexOf($tray, 'Open AI Dev Companion') + 1) "the tray menu's Settings... is right under Open AI Dev Companion: $($tray -join ', ')"
     # Clicked with the main window hidden in the Simple view, it opened Settings on its own: centred on the screen, with a
     # taskbar button, the main window still hidden (UiRunner closed it again).
     $ts = $s.traySettings
-    Assert-True ($ts.opened -and $ts.title -eq 'PoolWatch settings' -and $ts.showInTaskbar -and $ts.centredOnScreen -and $ts.simpleView -and -not $ts.mainWindowShown) "the tray menu's Settings... opened Settings on its own: $($ts | ConvertTo-Json -Compress)"
+    Assert-True ($ts.opened -and $ts.title -eq 'AI Dev Companion settings' -and $ts.showInTaskbar -and $ts.centredOnScreen -and $ts.simpleView -and -not $ts.mainWindowShown) "the tray menu's Settings... opened Settings on its own: $($ts | ConvertTo-Json -Compress)"
     # Every window made for the test was closed again.
-    Assert-True ((@($s.openForms) -join '|') -eq 'PoolWatch') "only the main window is left open ($(@($s.openForms) -join ', '))"
+    Assert-True ((@($s.openForms) -join '|') -eq 'AI Dev Companion') "only the main window is left open ($(@($s.openForms) -join ', '))"
 
     # The tray colour follows what decides it, read together: amber or red while an incident is open or a tag holds memory.
     $watched = [int]$s.openIncidents -gt 0 -or [int]$s.retainedTags -gt 0

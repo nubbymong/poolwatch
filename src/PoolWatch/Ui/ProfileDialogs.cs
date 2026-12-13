@@ -42,7 +42,7 @@ internal sealed class ProfileDialogs(IWin32Window owner) : IProfileDialogs
     public bool AskYesNo(string question, string title) =>
         MessageBox.Show(owner, question, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
-    public void Tell(string message) => MessageBox.Show(owner, message, "PoolWatch");
+    public void Tell(string message) => MessageBox.Show(owner, message, "AI Dev Companion");
 }
 
 /// <summary>A small fixed dialog that sizes itself to its text at any display scaling.</summary>
@@ -130,7 +130,7 @@ internal sealed class SaveProfileDialog : ProfileDialog
         NotKeptNote = Line("", top: 3, note: true);
         Body.Controls.AddRange([What, NotKeptNote]);
         var start = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Px(0, 12, 0, 0) };
-        AtStart = new CheckBox { Text = "Apply this profile when PoolWatch starts", AutoSize = true, Checked = request.AtStart, Margin = Px(0, 3, 0, 0), UseMnemonic = false };
+        AtStart = new CheckBox { Text = "Apply this profile when AI Dev Companion starts", AutoSize = true, Checked = request.AtStart, Margin = Px(0, 3, 0, 0), UseMnemonic = false };
         var after = new Label { Text = ", after", AutoSize = true, Margin = Px(0, 4, 6, 0) };
         Delay = new NumericUpDown
         {

@@ -1388,8 +1388,8 @@ public sealed class ChangeLedgerTests : IDisposable
         var shown = Assert.Single(new LogonTaskSource(new FakeLogonTasks(), Fine).List());
         Assert.Equal((ChangeWords.LogonTask, ChangeWords.LogonTaskDetail, (string?)null), (shown.What, shown.Detail, shown.Note));
         Assert.Equal(ChangeWords.TurnOff, ActiveChange.ButtonOf(shown));
-        Assert.Equal("Removes PoolWatch's sign-in task: PoolWatch no longer starts by itself when you sign in.", Ui.ActiveChangesView.ButtonTip(shown));
-        Assert.Equal("Deletes PoolWatch's sign-in task.", Ui.ActiveChangesView.ButtonTip(unknown));
+        Assert.Equal("Removes AI Dev Companion's sign-in task: AI Dev Companion no longer starts by itself when you sign in.", Ui.ActiveChangesView.ButtonTip(shown));
+        Assert.Equal("Deletes AI Dev Companion's sign-in task.", Ui.ActiveChangesView.ButtonTip(unknown));
         // On this PC: the state Settings reads, in both places the list is made.
         string ledger = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Engine", "Changes", "ChangeLedger.cs"));
         Assert.Equal(2, Regex.Matches(ledger, Regex.Escape("new LogonTaskSource(new Ui.WindowsLogonTasks(") + @"[a-zA-Z.]+\), Ui\.LogonTask\.AtSignIn\)").Count);

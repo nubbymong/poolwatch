@@ -217,11 +217,12 @@ public class HeaderTests
         // So has Pool causes on a window too narrow for the full facts in a row; the Simple view takes two rows instead.
         Assert.True(MainForm.CompactHeader(advanced: true, tab: 0, fullFitsOneRow: false));
         Assert.False(MainForm.CompactHeader(advanced: false, tab: 0, fullFitsOneRow: false));
-        // Settings is on the header on Pool causes only: the smaller header has Clear now alone, as the Simple view.
+        // Both main views offer Settings. Only the compact service tabs hide it.
         Assert.True(MainForm.SettingsShown(advanced: true, tab: 0));
         Assert.False(MainForm.SettingsShown(advanced: true, tab: 1));
         Assert.False(MainForm.SettingsShown(advanced: true, tab: 2));
-        Assert.False(MainForm.SettingsShown(advanced: false, tab: 0));
+        Assert.True(MainForm.SettingsShown(advanced: false, tab: 0));
+        Assert.True(MainForm.SettingsShown(advanced: false, tab: 2)); // last Advanced tab when switching back
         // The smaller header's trend words, as the design has them there.
         Assert.Equal("up in 10 min", HeaderText.Short("up in the last 10 min"));
         Assert.Equal("down in 6 min", HeaderText.Short("down in the last 6 min"));

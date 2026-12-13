@@ -79,7 +79,7 @@
 [Setup]
 ; Never change AppId: Windows and Inno Setup find an installed PoolWatch by it, to upgrade or uninstall it.
 AppId={{0FAA15F3-94EF-4192-B6DF-5CECFACD2E1C}
-AppName=PoolWatch
+AppName=AI Dev Companion
 AppVersion={#AppVersion}
 AppPublisher=Nicholas Moger
 AppPublisherURL=https://github.com/nubbymong/poolwatch
@@ -88,7 +88,7 @@ AppSupportURL=https://github.com/nubbymong/poolwatch/issues
 ; (numbers and text) and the copyright after the build.
 VersionInfoVersion={#NumericVersion}
 VersionInfoCopyright=Copyright (c) 2026 Nicholas Moger
-UninstallDisplayName=PoolWatch
+UninstallDisplayName=AI Dev Companion
 UninstallDisplayIcon={app}\PoolWatch.exe
 ; Program Files only: PoolWatch runs as administrator and refuses to run from a folder you can change without that.
 DefaultDirName={autopf}\PoolWatch
@@ -98,7 +98,7 @@ PrivilegesRequired=admin
 ; One x64 build: x64 Windows, and Windows 11 on Arm, which runs it through its x64 emulation (not tested there yet).
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19045
+MinVersion=10.0.22000
 WizardStyle=modern
 ; The pages: Welcome, Ready and Finished, in PoolWatch's words (the Messages and CustomMessages sections below, laid out
 ; by the Pascal code further down, before the uninstaller's). The Ready page shows three steps and the "You stay in
@@ -106,9 +106,9 @@ WizardStyle=modern
 DisableWelcomePage=no
 DisableReadyMemo=yes
 ; PoolWatch's own artwork (docs/brand), in the sizes of the wizard's image areas: Setup picks the closest for the display
-; scale. The title-bar icon is the program's icon: the binoculars at every size.
+; scale. The title-bar icon is the program's icon: the keycap at every size.
 SetupIconFile=..\src\PoolWatch\Assets\poolwatch.ico
-WizardImageFile=poolwatch-sidebar-202x386.png,poolwatch-sidebar-269x515.png,poolwatch-sidebar-328x628.png
+WizardImageFile=poolwatch-sidebar-202x386.png,poolwatch-sidebar-269x515.png,poolwatch-sidebar-328x628.png,poolwatch-sidebar-404x772.png,poolwatch-sidebar-431x823.png,poolwatch-sidebar-539x1029.png
 WizardSmallImageFile=poolwatch-small-58x58.png,poolwatch-small-77x77.png,poolwatch-small-97x97.png,poolwatch-small-124x124.png
 OutputBaseFilename=PoolWatch-v{#AppVersion}-setup-win-x64
 Compression=lzma2/max
@@ -142,32 +142,39 @@ SignedUninstaller=yes
 #endif
 
 [Messages]
-WelcomeLabel1=Welcome to PoolWatch
-WelcomeLabel2=PoolWatch watches the kernel pool, clears the standby cache before it slows you down, fixes known Windows issues and, if you want, trims background work.
+WelcomeLabel1=Welcome to AI Dev Companion
+WelcomeLabel2=Keep an eye on Windows memory, spot unusual growth and clear standby memory when you need to.
 ClickNext=Click Next to continue.
 WizardReady=Ready to install
-ReadyLabel1=PoolWatch is ready to install on this PC.
+ReadyLabel1=AI Dev Companion is ready to install on this PC.
 ReadyLabel2a=Click Install to continue.
 ReadyLabel2b=Click Install to continue.
-FinishedHeadingLabel=PoolWatch is installed
-FinishedLabel=PoolWatch lives in the tray, next to the clock. Its setup guide opens first and takes about 3 minutes.
-FinishedLabelNoIcons=PoolWatch lives in the tray, next to the clock. Its setup guide opens first and takes about 3 minutes.
+FinishedHeadingLabel=AI Dev Companion is installed
+FinishedLabel=Open the setup guide to choose your settings. You can find AI Dev Companion next to the clock.
+FinishedLabelNoIcons=Open the setup guide to choose your settings. You can find AI Dev Companion next to the clock.
 ; Inno Setup's own last words after an uninstall started by hand, when its own removal of what the setup installed left
 ; something (a file it could not delete). RemoveRest, before it, gave Windows what was still in use to delete at the next
 ; restart, and said so in a notice of its own, which also covers a file only RemoveRest found in use.
-UninstalledMost=PoolWatch was removed from your computer.%n%nWhat was still in use is deleted when Windows next restarts, unless the uninstaller said it could not arrange that.
+UninstalledMost=AI Dev Companion was removed from your computer.%n%nWhat was still in use is deleted when Windows next restarts, unless the uninstaller said it could not arrange that.
 
 [CustomMessages]
 ; The Welcome page's second paragraph, and the Ready page's steps and panel (%1: the folder Setup installs into).
-WelcomeSetup=Setup installs PoolWatch {#AppVersion} and starts it. A short setup guide then asks how you want it to look after this PC.
+WelcomeSetup=Setup installs AI Dev Companion {#AppVersion}. A short guide helps you choose what to monitor on this PC.
+UpgradeHeading=Update AI Dev Companion
+UpgradeMission=AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.
+UpgradeSetup=Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.
+UpgradeStep=Keep your settings
+UpgradeDetails=Review your choices in Settings at any time.
+UpgradeFinished=AI Dev Companion is updated
+UpgradeSummary=Your settings and reports are still in the same place. Open AI Dev Companion next to the clock to continue.
 ReadyInstallTitle=Install
 ReadyInstallText=Into %1.
 ReadyTrayTitle=Start in the tray
 ReadyTrayText=Next to the clock, as administrator, so it can read the kernel pool.
 ReadySetupTitle=Set up in about 3 minutes
-ReadySetupText=Choose what PoolWatch looks after on this PC.
+ReadySetupText=Choose what to monitor on this PC.
 ReadySafeTitle=You stay in control
-ReadySafeText=Nothing changes without your OK. Anything PoolWatch changes can be put back, and uninstalling puts each change back or says why it could not.
+ReadySafeText=You choose which fixes to apply. Uninstalling restores recorded changes or explains what could not be restored.
 
 [Files]
 ; The Ready page's icons, unpacked for the wizard and never installed. First in this section: with solid compression,
@@ -208,14 +215,14 @@ Name: "{autoprograms}\PoolWatch"; Filename: "{app}\PoolWatch.exe"; AppUserModelI
 ; notices, as Microsoft documents it for an unpackaged app that shows notifications. The owner's PC had no such entry
 ; while the "..." menu on a notice did nothing; whether this entry is what that menu needs is to be seen on a real PC.
 ; The uninstaller removes it.
-Root: HKLM; Subkey: "Software\Classes\AppUserModelId\PoolWatch.Monitor"; ValueType: string; ValueName: "DisplayName"; ValueData: "PoolWatch"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\AppUserModelId\PoolWatch.Monitor"; ValueType: string; ValueName: "DisplayName"; ValueData: "AI Dev Companion"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\AppUserModelId\PoolWatch.Monitor"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\poolwatch.png"; Flags: uninsdeletekey
 
 [Run]
 ; The setup guide opens at this first start. The launcher requires administrator rights, so it starts with Setup's:
 ; started as the original user (the default for postinstall) Windows would refuse it with error 740. Not offered when
 ; the setup finishes at the next restart: the new version is not in place until then (StartsNow).
-Filename: "{app}\PoolWatch.exe"; Description: "Start PoolWatch now"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StartsNow
+Filename: "{app}\PoolWatch.exe"; Description: "Start AI Dev Companion now"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StartsNow
 
 [Code]
 const
@@ -2421,7 +2428,7 @@ begin
   if (WaitPage = nil) or WizardSilent then
     Exit;
   try
-    WaitPage.SetText('Waiting for PoolWatch to close...', '');
+    WaitPage.SetText('Waiting for AI Dev Companion to close...', '');
     WaitPage.SetProgress(0, RunningWait);
     WaitPage.Show;
   except
@@ -3164,12 +3171,12 @@ end;
   goes through ScaleX or ScaleY, and each text is measured (AdjustHeight) before what comes below it is placed, so the
   pages fit at every display scale. }
 const
-  { Colours as TColor ($BBGGRR): grey #59636E for the quieter lines; green #1A7F37 on #EEF7F0 for the panel, with its
+  { Colours as TColor ($BBGGRR): grey #59636E for the quieter lines; violet #5933AD on #F3F3FF for the panel, with its
     sentence in ink #1F2328 (a fixed colour on the panel's fixed background, so it stays readable in a high-contrast
     theme, where the page's own text colour can be white). }
   MutedColor = $6E6359;
-  SafeColor = $377F1A;
-  SafeBackColor = $F0F7EE;
+  SafeColor = $AD3359;
+  SafeBackColor = $FFF3F3;
   InkColor = $28231F;
   { The Ready page's icons, in pixels at 100% display scale. installer\ready holds each at the size Setup draws it at
     100, 125, 150, 175 and 200% display scale (StoredIconSize), named ready-<name>-<pixels>.png. }
@@ -3182,6 +3189,8 @@ const
   FontHeightAt100 = 15;
 
 var
+  { Capture the registration before Setup writes it. This affects page copy only, never recovery or file handling. }
+  ExistingInstall: Boolean;
   StepIcons: array[0..2] of TBitmapImage;
   StepTitles: array[0..2] of TNewStaticText;
   StepTexts: array[0..2] of TNewStaticText;
@@ -3276,10 +3285,21 @@ var
 begin
   Mission := WizardForm.WelcomeLabel2;
   Mission.Font.Size := Mission.Font.Size + 1;
-  Mission.Caption := SetupMessage(msgWelcomeLabel2);
+  if ExistingInstall then
+  begin
+    WizardForm.WelcomeLabel1.Caption := CustomMessage('UpgradeHeading');
+    Mission.Caption := CustomMessage('UpgradeMission');
+  end
+  else
+    Mission.Caption := SetupMessage(msgWelcomeLabel2);
   Mission.AdjustHeight;
   SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
     CustomMessage('WelcomeSetup'), False, clNone);
+  if ExistingInstall then
+  begin
+    SetupText.Caption := CustomMessage('UpgradeSetup');
+    SetupText.AdjustHeight;
+  end;
   ClickNextText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(12), Mission.Width,
     SetupMessage(msgClickNext), False, MutedColor);
   Log(Format('Welcome page, %d x %d: the text ends at %d.', [
@@ -3302,7 +3322,7 @@ begin
 end;
 
 { The Ready page's parts, made once: the three steps across the page (an arrow and some room between each two), and the
-  green panel below them, a bar down its left side, its shield, its name in green and its sentence. }
+  violet panel below them, a bar down its left side, its shield, its name in violet and its sentence. }
 procedure CreateReadyPage;
 var
   PageWidth, StepWidth, TextLeft: Integer;
@@ -3311,7 +3331,13 @@ begin
   StepWidth := (PageWidth - 2 * ScaleX(28)) div 3;
   NewStep(0, StepWidth, 'install', CustomMessage('ReadyInstallTitle'), '');
   NewStep(1, StepWidth, 'tray', CustomMessage('ReadyTrayTitle'), CustomMessage('ReadyTrayText'));
-  NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
+  if ExistingInstall then
+  begin
+    StepTitles[0].Caption := 'Update';
+    NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));
+  end
+  else
+    NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
 
   SafePanel := TPanel.Create(WizardForm);
   SafePanel.Parent := WizardForm.ReadyPage;
@@ -3397,6 +3423,11 @@ begin
     WizardForm.FinishedHeadingLabel.Caption := FinishHeading;
     WizardForm.FinishedLabel.Caption := FinishText + #13#10;
   end
+  else if ExistingInstall then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpgradeFinished');
+    WizardForm.FinishedLabel.Caption := CustomMessage('UpgradeSummary') + #13#10;
+  end
   else
     WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;
   WizardForm.FinishedLabel.AdjustHeight;
@@ -3423,10 +3454,11 @@ end;
 
 procedure InitializeWizard;
 begin
+  ExistingInstall := RegKeyExists(HKLM, UninstallEntryKey);
   LayOutWelcomePage;
   CreateReadyPage;
   { Shown only while the setup waits for PoolWatch to close (ShowWaitPage, in PrepareToInstall). }
-  WaitPage := CreateOutputProgressPage('Closing PoolWatch', 'Setup waits until no part of PoolWatch runs, so that its files can be replaced.');
+  WaitPage := CreateOutputProgressPage('Closing the app', 'Setup waits for the app to close before replacing its files.');
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

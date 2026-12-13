@@ -1194,10 +1194,10 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
         [
             "if (_buttons.Controls.Count == 0) return;",
             "bool settings = SettingsShown(IsAdvanced, _tabs.SelectedIndex);",
-            "foreach (var b in _advancedButtons) if (b.Visible != settings) b.Visible = settings;",
+            "foreach (var b in _hideOnServiceTabs) if (b.Visible != settings) b.Visible = settings;",
             "LayoutHeader(_header, _headerView, _buttons, ShownButtons.ToList(), ClientSize.Width, IsAdvanced, _tabs.SelectedIndex);",
         ], Lines(Block(source, "private void HeaderHeight()")));
-        Assert.Contains("private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_advancedButtons.Contains(b) || SettingsShown(IsAdvanced, _tabs.SelectedIndex));", lines);
+        Assert.Contains("private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_hideOnServiceTabs.Contains(b) || SettingsShown(IsAdvanced, _tabs.SelectedIndex));", lines);
         Assert.Contains("private int S(int logical) => LogicalToDeviceUnits(logical);", lines);
         Assert.Contains("private Padding Px(int l, int t, int r, int b) => new(S(l), S(t), S(r), S(b));", lines);
         // Set to the view the switch shows, the Advanced view switch returns at once (no second switch, no read).
@@ -1278,7 +1278,7 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
         var show = block.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         Assert.Equal("var row = SelectedRow();", show[0]);
         Assert.StartsWith("_details?.ShowRow(DetailsPane.KeyOf(row?.Key, _causeRows.Count));", show[1], StringComparison.Ordinal);
-        Assert.Contains("how sure PoolWatch is.\", DetailsPane.NothingListed);", block, StringComparison.Ordinal);
+        Assert.Contains("how sure AI Dev Companion is.\", DetailsPane.NothingListed);", block, StringComparison.Ordinal);
         Assert.Contains("SetText(_detailText, \"\", DetailsPane.NoneSelected);", block, StringComparison.Ordinal);
     }
 

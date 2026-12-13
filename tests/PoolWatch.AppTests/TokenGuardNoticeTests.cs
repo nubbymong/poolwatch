@@ -35,7 +35,7 @@ public sealed class TokenGuardNoticeTests : IDisposable
     private const string OnByClick = "Token-leak guard: workaround ON, safe to start work. With it on, any app may take the focus.";
     private const string StillNot = "Token-leak guard: still NOT protected: click to turn on.";
     private const string StillNotFromTray =
-        "Token-leak guard: still NOT protected (Windows refused the change): click the PoolWatch icon by the clock to try again.";
+        "Token-leak guard: still NOT protected (Windows refused the change): click the AI Dev Companion icon by the clock to try again.";
     /// <summary>The program in front, as the fake says it (the guard's own look: no message came first).</summary>
     private const string Front = "Front.exe";
     private const string AtCheck =

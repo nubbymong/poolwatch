@@ -3,8 +3,8 @@ using System.Diagnostics;
 namespace PoolWatch.Ui;
 
 /// <summary>
-/// The tray and window icons: PoolWatch's binoculars, in the tray with a dot in the state's colour (green, amber, red;
-/// grey binoculars while PoolWatch has no reading yet), on its windows and the taskbar as they are. They are the .ico
+/// The tray and window icons: the AI Dev Companion keycap with a state badge (green, amber, red;
+/// a grey key while AI Dev Companion has no reading yet), on its windows and the taskbar as they are. They are the .ico
 /// files in Assets, embedded in PoolWatch.exe, loaded once on first use and kept for the life of the app.
 /// </summary>
 internal static class TrayIcons
@@ -13,10 +13,10 @@ internal static class TrayIcons
 
     public static Icon For(TrayState state) => Embedded.Value.For(state);
 
-    /// <summary>The grey binoculars, for while PoolWatch has no reading yet ("PoolWatch: starting").</summary>
+    /// <summary>The grey key before the first reading ("AI Dev Companion: starting").</summary>
     public static Icon Starting => Embedded.Value.Starting;
 
-    /// <summary>The binoculars without a state: every window's title bar and taskbar button (the app's own icon, poolwatch.ico).</summary>
+    /// <summary>The key without a state: every window's title bar and taskbar button (the app's own icon, poolwatch.ico).</summary>
     public static Icon App => Embedded.Value.App;
 }
 

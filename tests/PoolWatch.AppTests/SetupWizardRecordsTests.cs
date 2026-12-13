@@ -37,14 +37,14 @@ public sealed partial class SetupWizardTests
             Assert.True(page.Cards[RecordMode.ReportsOnly].Selected);
             Assert.Equal(
                 [
-                    "What should PoolWatch keep on disk?",
-                    "PoolWatch watches the kernel pool live and tells you when it grows, whichever you choose. This decides what it writes down.",
+                    "What should AI Dev Companion keep on disk?",
+                    "AI Dev Companion watches the kernel pool live and tells you when it grows, whichever you choose. This decides what it writes down.",
                     "Reports only", "Recommended",
                     "A report each time the pool grows: what grew, the programs behind it, and a draft bug report for whoever makes the cause.",
                     "Enough to find a leak and report it. Most people need nothing more.",
                     "No all-day record is kept.", // the owner's truth fix of the approved "Nothing is written until the pool grows."
                     "Detailed recording",
-                    "The reports, plus a record of everything PoolWatch watches, all day: the pool and its memory tags, programs and their handles, services, and every program started.",
+                    "The reports, plus a record of everything AI Dev Companion watches, all day: the pool and its memory tags, programs and their handles, services, and every program started.",
                     "Useful when a leak builds up slowly over days, to compare a good day with a bad one, or when a developer asks for more than a report.",
                     "Up to about 60 MB a day on a PC doing heavy agentic coding.",
                     "Clean up reports and records after", "You can change both later in Settings.",

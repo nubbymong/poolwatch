@@ -157,7 +157,7 @@ public sealed class UrgentQuestionTests : IDisposable
         void Answered(UrgentAnswer? a) { got = a; answers++; }
         long now = 0;
         using var window = new UrgentQuestionWindow(5L << 30, Answered, () => now);
-        Assert.Equal("PoolWatch: " + SetupText.UrgentTitle, window.Text);
+        Assert.Equal("AI Dev Companion: " + SetupText.UrgentTitle, window.Text);
         Assert.Equal("Clear at once if the non-paged pool is over its limit and still rising", SetupText.UrgentTitle);
         Assert.Equal(SetupText.UrgentRow(5L << 30) + "." + Environment.NewLine + SetupText.Stutter, window.Words);
         Assert.Equal(["Turn on", "Leave off", "Decide later"], window.Buttons);

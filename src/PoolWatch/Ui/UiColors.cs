@@ -1,16 +1,16 @@
 namespace PoolWatch.Ui;
 
 /// <summary>
-/// The app's one palette, as the approved designs have it (accent blue, the green of "safe", amber for a watch, the
+/// The app's one palette, as the approved designs have it (violet accents, the green of "safe", amber for a watch, the
 /// impact scale's yellow, orange and red, and the greys of text, lines and panels): the main window, setup, Active
 /// changes and the Services and Tasks and startup apps tabs all take their colours from here, and each uses the system's
 /// own colours under high contrast.
 /// </summary>
 internal static class UiColors
 {
-    public static readonly Color Accent = Color.FromArgb(15, 108, 189), AccentSoft = Color.FromArgb(238, 245, 252);
+    public static readonly Color Accent = Color.FromArgb(106, 63, 214), AccentSoft = Color.FromArgb(238, 232, 241);
     /// <summary>A filled accent button under the mouse, and pressed.</summary>
-    public static readonly Color AccentHover = Color.FromArgb(17, 94, 163), AccentDown = Color.FromArgb(12, 74, 128);
+    public static readonly Color AccentHover = Color.FromArgb(89, 48, 187), AccentDown = Color.FromArgb(74, 40, 156);
     public static readonly Color Good = Color.FromArgb(26, 127, 55), GoodSoft = Color.FromArgb(240, 248, 242);
     public static readonly Color Watch = Color.FromArgb(181, 71, 8), WatchSoft = Color.FromArgb(255, 244, 229);
     public static readonly Color Risk = Color.FromArgb(178, 34, 34), RiskSoft = Color.FromArgb(253, 236, 236);

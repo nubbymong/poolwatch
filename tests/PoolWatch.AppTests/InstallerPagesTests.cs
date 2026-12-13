@@ -76,14 +76,16 @@ public sealed class InstallerPagesTests
     {
         Assert.Equal("no", Entry("Setup", "DisableWelcomePage"));
         Assert.Equal("yes", Entry("Setup", "DisableReadyMemo"));
-        Assert.Equal("Welcome to PoolWatch", Entry("Messages", "WelcomeLabel1"));
-        Assert.Equal("PoolWatch watches the kernel pool, clears the standby cache before it slows you down, fixes known Windows " +
-            "issues and, if you want, trims background work.", Entry("Messages", "WelcomeLabel2"));
-        Assert.Equal("Setup installs PoolWatch {#AppVersion} and starts it. A short setup guide then asks how you want it to " +
-            "look after this PC.", Entry("CustomMessages", "WelcomeSetup"));
+        Assert.Equal("AI Dev Companion", Entry("Setup", "AppName"));
+        Assert.Equal("AI Dev Companion", Entry("Setup", "UninstallDisplayName"));
+        Assert.Equal("{{0FAA15F3-94EF-4192-B6DF-5CECFACD2E1C}", Entry("Setup", "AppId"));
+        Assert.Equal("10.0.22000", Entry("Setup", "MinVersion"));
+        Assert.Equal("Welcome to AI Dev Companion", Entry("Messages", "WelcomeLabel1"));
+        Assert.Equal("Keep an eye on Windows memory, spot unusual growth and clear standby memory when you need to.", Entry("Messages", "WelcomeLabel2"));
+        Assert.Equal("Setup installs AI Dev Companion {#AppVersion}. A short guide helps you choose what to monitor on this PC.", Entry("CustomMessages", "WelcomeSetup"));
         Assert.Equal("Click Next to continue.", Entry("Messages", "ClickNext"));
         Assert.Equal("Ready to install", Entry("Messages", "WizardReady"));
-        Assert.Equal("PoolWatch is ready to install on this PC.", Entry("Messages", "ReadyLabel1"));
+        Assert.Equal("AI Dev Companion is ready to install on this PC.", Entry("Messages", "ReadyLabel1"));
         Assert.Equal("Click Install to continue.", Entry("Messages", "ReadyLabel2a"));
         Assert.Equal("Click Install to continue.", Entry("Messages", "ReadyLabel2b"));
         Assert.Equal("Install", Entry("CustomMessages", "ReadyInstallTitle"));
@@ -91,38 +93,54 @@ public sealed class InstallerPagesTests
         Assert.Equal("Start in the tray", Entry("CustomMessages", "ReadyTrayTitle"));
         Assert.Equal("Next to the clock, as administrator, so it can read the kernel pool.", Entry("CustomMessages", "ReadyTrayText"));
         Assert.Equal("Set up in about 3 minutes", Entry("CustomMessages", "ReadySetupTitle"));
-        Assert.Equal("Choose what PoolWatch looks after on this PC.", Entry("CustomMessages", "ReadySetupText"));
+        Assert.Equal("Choose what to monitor on this PC.", Entry("CustomMessages", "ReadySetupText"));
         Assert.Equal("You stay in control", Entry("CustomMessages", "ReadySafeTitle"));
-        Assert.Equal("Nothing changes without your OK. Anything PoolWatch changes can be put back, and uninstalling puts each " +
-            "change back or says why it could not.", Entry("CustomMessages", "ReadySafeText"));
-        Assert.Equal("PoolWatch is installed", Entry("Messages", "FinishedHeadingLabel"));
+        Assert.Equal("You choose which fixes to apply. Uninstalling restores recorded changes or explains what could not be restored.", Entry("CustomMessages", "ReadySafeText"));
+        Assert.Equal("AI Dev Companion is installed", Entry("Messages", "FinishedHeadingLabel"));
         // LayOutFinishedPage always shows FinishedLabel, where Inno Setup picks one of the two: they must say the same.
-        const string finished = "PoolWatch lives in the tray, next to the clock. Its setup guide opens first and takes about 3 minutes.";
+        const string finished = "Open the setup guide to choose your settings. You can find AI Dev Companion next to the clock.";
         Assert.Equal(finished, Entry("Messages", "FinishedLabel"));
         Assert.Equal(finished, Entry("Messages", "FinishedLabelNoIcons"));
         // The tick box under it, ticked: a postinstall entry without "unchecked".
-        Assert.Matches(@"(?m)^Filename: ""\{app\}\\PoolWatch\.exe""; Description: ""Start PoolWatch now""; Flags: postinstall (?!.*unchecked)", Section("Run"));
+        Assert.Matches(@"(?m)^Filename: ""\{app\}\\PoolWatch\.exe""; Description: ""Start AI Dev Companion now""; Flags: postinstall (?!.*unchecked)", Section("Run"));
         // The first step names the folder Setup really installs into, and the Finished page drops "Click Finish to exit Setup.".
         Assert.Empty(BlocksAround("LayOutReadyPage", "StepTexts[0].Caption := FmtMessage(CustomMessage('ReadyInstallText'), [WizardDirValue]);"));
         // (Its words for a setup that finishes at the next restart are its own: FinishText.)
-        Assert.Empty(BlocksAround("LayOutFinishedPage", "if FinishAtRestart then begin ... end else WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;"));
+        Assert.Empty(BlocksAround("LayOutFinishedPage", "if FinishAtRestart then begin ... end else if ExistingInstall then begin ... end else WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;"));
+    }
+
+    [Fact]
+    public void AnExistingInstallUsesTheUpgradeCopyUnlessTheUpdateNeedsARestart()
+    {
+        Assert.Equal("Update AI Dev Companion", Entry("CustomMessages", "UpgradeHeading"));
+        Assert.Equal("AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.", Entry("CustomMessages", "UpgradeMission"));
+        Assert.Equal("Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.", Entry("CustomMessages", "UpgradeSetup"));
+        Assert.Equal("Keep your settings", Entry("CustomMessages", "UpgradeStep"));
+        Assert.Equal("Review your choices in Settings at any time.", Entry("CustomMessages", "UpgradeDetails"));
+        Assert.Equal("AI Dev Companion is updated", Entry("CustomMessages", "UpgradeFinished"));
+        Assert.Equal("Your settings and reports are still in the same place. Open AI Dev Companion next to the clock to continue.", Entry("CustomMessages", "UpgradeSummary"));
+        Assert.Contains("if ExistingInstall then begin WizardForm.WelcomeLabel1.Caption := CustomMessage('UpgradeHeading'); Mission.Caption := CustomMessage('UpgradeMission');", Body("LayOutWelcomePage"));
+        Assert.Contains("SetupText.Caption := CustomMessage('UpgradeSetup'); SetupText.AdjustHeight;", Body("LayOutWelcomePage"));
+        Assert.Contains("NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));", Body("CreateReadyPage"));
+        Assert.Contains("else if ExistingInstall then begin WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpgradeFinished'); " +
+            "WizardForm.FinishedLabel.Caption := CustomMessage('UpgradeSummary') + #13#10; end else", Body("LayOutFinishedPage"));
     }
 
     [Fact]
     public void TheWizardLaysOutItsPagesWhenTheyShow()
     {
-        Assert.Equal(["LayOutWelcomePage", "CreateReadyPage",
-            "WaitPage := CreateOutputProgressPage('Closing PoolWatch', 'Setup waits until no part of PoolWatch runs, so that its files can be replaced.')"], Block("InitializeWizard"));
+        Assert.Equal(["ExistingInstall := RegKeyExists(HKLM, UninstallEntryKey)", "LayOutWelcomePage", "CreateReadyPage",
+            "WaitPage := CreateOutputProgressPage('Closing the app', 'Setup waits for the app to close before replacing its files.')"], Block("InitializeWizard"));
         Assert.Equal(["case CurPageID of wpReady: LayOutReadyPage; wpFinished: LayOutFinishedPage; end"], Block("CurPageChanged"));
     }
 
     [Fact]
     public void ThePanelsWordsAreInFixedColoursOnItsFixedBackground()
     {
-        // The panel's background is a fixed light green, so its words must not take the page's text colour, which a
-        // high-contrast theme can make white: the title in green, the sentence in the design's ink #1F2328.
+        // The panel's background is a fixed light violet, so its words must not take the page's text colour, which a
+        // high-contrast theme can make white: the title in violet, the sentence in the design's ink #1F2328.
         Assert.Equal(0x28231F, Convert.ToInt32(Assert.Single(Regex.Matches(Code(), @"(?m)^\s*InkColor = \$([0-9A-F]{6});")).Groups[1].Value, 16));
-        Assert.Equal(0xF0F7EE, Convert.ToInt32(Assert.Single(Regex.Matches(Code(), @"(?m)^\s*SafeBackColor = \$([0-9A-F]{6});")).Groups[1].Value, 16));
+        Assert.Equal(0xFFF3F3, Convert.ToInt32(Assert.Single(Regex.Matches(Code(), @"(?m)^\s*SafeBackColor = \$([0-9A-F]{6});")).Groups[1].Value, 16));
         // The panel's two labels, each in its colour, then each on the panel's background.
         Assert.Equal(2, Regex.Matches(Body("CreateReadyPage"), @"NewLabel\(SafePanel, ").Count);
         Assert.Empty(BlocksAround("CreateReadyPage", "SafeTitle := NewLabel(SafePanel, TextLeft, ScaleY(12), PageWidth - TextLeft - ScaleX(14), " +

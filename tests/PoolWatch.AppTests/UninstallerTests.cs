@@ -2565,7 +2565,7 @@ public sealed class UninstallerTests
               if (WaitPage = nil) or WizardSilent then
                 Exit;
               try
-                WaitPage.SetText('Waiting for PoolWatch to close...', '');
+                WaitPage.SetText('Waiting for AI Dev Companion to close...', '');
                 WaitPage.SetProgress(0, RunningWait);
                 WaitPage.Show;
               except
@@ -4777,7 +4777,8 @@ public sealed class UninstallerTests
         // every file in use with what has it open, however many there are (FinishFiles: every line HeldAll had).
         string page = Body("LayOutFinishedPage");
         Assert.Contains("if FinishAtRestart then begin WizardForm.FinishedHeadingLabel.Caption := FinishHeading; WizardForm.FinishedLabel.Caption := FinishText + #13#10; end " +
-                        "else WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;", page);
+                        "else if ExistingInstall then begin WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpgradeFinished'); " +
+                        "WizardForm.FinishedLabel.Caption := CustomMessage('UpgradeSummary') + #13#10; end else WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;", page);
         Assert.Contains("if FinishAtRestart and (FinishFiles <> '') then begin Files := TNewMemo.Create(WizardForm); Files.Parent := WizardForm.FinishedPage; " +
                         "Files.Left := WizardForm.RunList.Left; Files.Top := WizardForm.RunList.Top; Files.Width := WizardForm.RunList.Width; " +
                         "Files.Height := WizardForm.RunList.Height;", page);
@@ -4809,7 +4810,7 @@ public sealed class UninstallerTests
         // What starts PoolWatch until the restart is read from the install folder (UntilRestart, the next test), so the
         // page is true after an earlier setup or uninstall that left work for that restart, not only after this run's.
         Assert.StartsWith("function FinishText: String; var Meanwhile: String; begin Meanwhile := 'until then ' + UntilRestart(ExpandConstant('{app}'));", text);
-        Assert.Matches(@"(?m)^Filename: ""\{app\}\\PoolWatch\.exe""; Description: ""Start PoolWatch now""; .*; Check: StartsNow\r?$", Section("Run"));
+        Assert.Matches(@"(?m)^Filename: ""\{app\}\\PoolWatch\.exe""; Description: ""Start AI Dev Companion now""; .*; Check: StartsNow\r?$", Section("Run"));
         Assert.Contains("Result := not FinishAtRestart;", Body("StartsNow"));
         // Each reason is added, never replaces an earlier one (an earlier setup's work and a file in use, say).
         Assert.Contains("if FinishReason <> '' then FinishReason := FinishReason + #13#10#13#10; FinishReason := FinishReason + Why;", Whole("FinishAtNextRestart"));
@@ -5267,7 +5268,7 @@ public sealed class UninstallerTests
         Assert.Contains("else if RestartStays > 0 then Result := 'This uninstall may not finish at the next restart of Windows:", note);
         Assert.Contains("else Result := 'This uninstall finishes at the next restart of Windows, which deletes what is named above.';", note);
         Assert.Single(Regex.Matches(note, "finishes at the next restart"));
-        Assert.Matches(@"(?m)^UninstalledMost=PoolWatch was removed from your computer\.%n%nWhat was still in use is deleted when Windows next restarts", Section("Messages"));
+        Assert.Matches(@"(?m)^UninstalledMost=AI Dev Companion was removed from your computer\.%n%nWhat was still in use is deleted when Windows next restarts", Section("Messages"));
     }
 
     [Fact]
@@ -5337,7 +5338,7 @@ public sealed class UninstallerTests
     /// The layout the setup installs: the install folder's PoolWatch.exe is the launcher, and PoolWatch itself is
     /// app\PoolWatch.exe below it, each named in [Files] (a build without one fails) and neither again by the folder's
     /// wildcard. The setup and the uninstaller start PoolWatch only through the launcher, which gives it a clean
-    /// environment: the Start menu entry, "Start PoolWatch now", the stop before an upgrade and the uninstaller's two steps.
+    /// environment: the Start menu entry, "Start AI Dev Companion now", the stop before an upgrade and the uninstaller's two steps.
     /// A file with one of the launcher's names counts as the launcher only when PoolWatch itself is below it with the same
     /// product version, as PoolWatch's own LaunchGate.Judge decides (an older program can be left under the launcher's name
     /// where a zip was unpacked over a copy that was running). Without one, the setup sets the exit signal of a PoolWatch
@@ -5402,7 +5403,7 @@ public sealed class UninstallerTests
 
         // The shortcut and the [Run] entry, each a whole line of its own (not a comment): the launcher.
         string[] lines = script.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
-        const string startLine = @"Filename: ""{app}\PoolWatch.exe""; Description: ""Start PoolWatch now""; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StartsNow";
+        const string startLine = @"Filename: ""{app}\PoolWatch.exe""; Description: ""Start AI Dev Companion now""; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StartsNow";
         Assert.Contains(@"Name: ""{autoprograms}\PoolWatch""; Filename: ""{app}\PoolWatch.exe""; AppUserModelID: ""PoolWatch.Monitor""", lines);
         int run = Array.IndexOf(lines, "[Run]"), start = Array.IndexOf(lines, startLine);
         Assert.True(run >= 0 && run < start && !lines[(run + 1)..start].Any(l => l.StartsWith('[')), $"[Run] at line {run}, the start at {start}");
@@ -6080,7 +6081,7 @@ public sealed class UninstallerTests
         // Run by hand, the wait is on a page of its own whose bar moves a step four times a second, and each step lets the
         // wizard draw and answer Windows; a page that cannot be shown leaves the wait on the Preparing page. Never a Sleep
         // of a whole second, which kept the page from drawing until the wait was over.
-        Assert.Contains("WaitPage := CreateOutputProgressPage('Closing PoolWatch',", Body("InitializeWizard"));
+        Assert.Contains("WaitPage := CreateOutputProgressPage('Closing the app',", Body("InitializeWizard"));
         Assert.Contains("for Quarter := 1 to 4 do begin KeepDrawn(Waited * 4 + Quarter, Seconds * 4); Sleep(250); if StoppingOld then SetOldExit(False); end;", Body("WaitForApp"));
         Assert.Contains("if WaitPage <> nil then WaitPage.SetProgress(Step, Steps);", Body("KeepDrawn"));
         Assert.Contains("ShowWaitPage; try Launcher := LauncherPath(App); if Launcher = '' then StopBeforeLauncher else if Exec(Launcher, '--stop-running',", Body("PrepareToInstall"));
@@ -6191,10 +6192,21 @@ public sealed class UninstallerTests
             begin
               Mission := WizardForm.WelcomeLabel2;
               Mission.Font.Size := Mission.Font.Size + 1;
-              Mission.Caption := SetupMessage(msgWelcomeLabel2);
+              if ExistingInstall then
+              begin
+                WizardForm.WelcomeLabel1.Caption := CustomMessage('UpgradeHeading');
+                Mission.Caption := CustomMessage('UpgradeMission');
+              end
+              else
+                Mission.Caption := SetupMessage(msgWelcomeLabel2);
               Mission.AdjustHeight;
               SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
                 CustomMessage('WelcomeSetup'), False, clNone);
+              if ExistingInstall then
+              begin
+                SetupText.Caption := CustomMessage('UpgradeSetup');
+                SetupText.AdjustHeight;
+              end;
               ClickNextText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(12), Mission.Width,
                 SetupMessage(msgClickNext), False, MutedColor);
               Log(Format('Welcome page, %d x %d: the text ends at %d.', [
@@ -6224,7 +6236,13 @@ public sealed class UninstallerTests
               StepWidth := (PageWidth - 2 * ScaleX(28)) div 3;
               NewStep(0, StepWidth, 'install', CustomMessage('ReadyInstallTitle'), '');
               NewStep(1, StepWidth, 'tray', CustomMessage('ReadyTrayTitle'), CustomMessage('ReadyTrayText'));
-              NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
+              if ExistingInstall then
+              begin
+                StepTitles[0].Caption := 'Update';
+                NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));
+              end
+              else
+                NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
 
               SafePanel := TPanel.Create(WizardForm);
               SafePanel.Parent := WizardForm.ReadyPage;
@@ -6301,6 +6319,11 @@ public sealed class UninstallerTests
                 WizardForm.FinishedHeadingLabel.Caption := FinishHeading;
                 WizardForm.FinishedLabel.Caption := FinishText + #13#10;
               end
+              else if ExistingInstall then
+              begin
+                WizardForm.FinishedHeadingLabel.Caption := CustomMessage('UpgradeFinished');
+                WizardForm.FinishedLabel.Caption := CustomMessage('UpgradeSummary') + #13#10;
+              end
               else
                 WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;
               WizardForm.FinishedLabel.AdjustHeight;
@@ -6328,10 +6351,11 @@ public sealed class UninstallerTests
         Assert.Equal(OneLine("""
             procedure InitializeWizard;
             begin
+              ExistingInstall := RegKeyExists(HKLM, UninstallEntryKey);
               LayOutWelcomePage;
               CreateReadyPage;
               { Shown only while the setup waits for PoolWatch to close (ShowWaitPage, in PrepareToInstall). }
-              WaitPage := CreateOutputProgressPage('Closing PoolWatch', 'Setup waits until no part of PoolWatch runs, so that its files can be replaced.');
+              WaitPage := CreateOutputProgressPage('Closing the app', 'Setup waits for the app to close before replacing its files.');
             end;
             """), Whole("InitializeWizard"));
         Assert.Equal(OneLine("""
@@ -7061,14 +7085,14 @@ public sealed class UninstallerTests
                 $filesAfter = Get-ProgramFiles
                 $changed = @($filesHeld.Keys | Where-Object { $filesAfter[$_] -ne $filesHeld[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesHeld.ContainsKey($_) })
                 Assert-True ($changed.Count -eq 0 -and (Get-UninstallLog 'uninstall-failed-held-before-restart') -match 'finishes when Windows next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed nothing') "upgrade-failed-held: this version's uninstaller, started before the restart, removed nothing and said to restart Windows first (exit $($p.ExitCode); $($changed -join ', '))"
-                Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch' -and (Get-StartMode $service) -eq 'Disabled') "upgrade-failed-held: after that uninstall the Start menu entry, the Uninstall entry and the change to $service are as they were"
+                Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion' -and (Get-StartMode $service) -eq 'Disabled') "upgrade-failed-held: after that uninstall the Start menu entry, the Uninstall entry and the change to $service are as they were"
             } finally { Stop-Held $holder }
             Write-Host 'CHECK-RAN: upgrade-failed-held-before-restart'
             $notDone = @(Complete-RestartWork)
             $filesAfter = Get-ProgramFiles
             $changed = @($filesBefore.Keys | Where-Object { $filesAfter[$_] -ne $filesBefore[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesBefore.ContainsKey($_) })
             Assert-True ($changed.Count -eq 0) "upgrade-failed-held: after the restart's work every file of the version that was there is back as it was, and no other ($($changed -join ', '))"
-            Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch') 'upgrade-failed-held: the Start menu entry and the Uninstall entry are there'
+            Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion') 'upgrade-failed-held: the Start menu entry and the Uninstall entry are there'
             Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) "upgrade-failed-held: the restart's work in the install folder all went through, and Windows has none left ($($notDone -join ', '))"
             Write-Host 'CHECK-RAN: upgrade-failed-held'
             """.Replace("\r\n", "\n"));

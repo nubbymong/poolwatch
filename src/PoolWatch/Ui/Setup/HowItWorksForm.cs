@@ -177,7 +177,7 @@ internal sealed class HowPage : StepPage
         ("Why it grows with AI agents", "Dev Drives keep a record for each file in the standby cache. With plenty of memory Windows rarely empties it, " +
                                         "and agents touch thousands of files an hour."),
         ("Emptying it is safe", "The cache only holds copies of files already on disk. Windows empties it by itself when memory runs short; " +
-                                "PoolWatch just does it sooner."),
+                                "AI Dev Companion just does it sooner."),
     ];
 
     private readonly TextBlock _title, _readMore;

@@ -269,7 +269,7 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         // first layout itself. The row's name and who it is from fit on one line in the wider panel and take two in the
         // narrower one, so the panel needs another height at its new width.
         var deck = TasksTabTests.StreamDeck();
-        var row = deck with { Entry = deck.Entry with { Name = "Example Deck Companion and Profile Switcher", Publisher = "Example Vendor Software Limited" } };
+        var row = deck with { Entry = deck.Entry with { Name = "Example Deck AI Dev Companion and Profile Switcher", Publisher = "Example Vendor Software Limited" } };
         using var w = new Window(new Size(width, height), percent, detail: row);
         w.Show(2);
         var t = w.Tasks;
@@ -305,7 +305,7 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         // moves the panel, the gap, the note's bar or the list: the first layout puts the panel between the gap and the
         // note's bar at the height it needs, and the window shows it there.
         var deck = TasksTabTests.StreamDeck();
-        var row = longName ? deck with { Entry = deck.Entry with { Name = "Example Deck Companion and Profile Switcher", Publisher = "Example Vendor Software Limited" } } : deck;
+        var row = longName ? deck with { Entry = deck.Entry with { Name = "Example Deck AI Dev Companion and Profile Switcher", Publisher = "Example Vendor Software Limited" } } : deck;
         using var w = new Window(new Size(width, height), percent, detail: row);
         w.Show(2);
         var t = w.Tasks;

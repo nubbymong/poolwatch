@@ -153,7 +153,7 @@ internal sealed class ActiveChangesForm : Form
         Task.Run(_ledger.List).ContinueWith(t => _ui.Post(_ =>
         {
             if (IsDisposed) return;
-            if (t.IsFaulted) ShowList([], "PoolWatch could not read the changes: " + t.Exception!.GetBaseException().Message);
+            if (t.IsFaulted) ShowList([], "AI Dev Companion could not read the changes: " + t.Exception!.GetBaseException().Message);
             else ShowList(t.Result, t.Result.Count == 0 ? ChangeWords.NothingActive : null);
             _loaded.TrySetResult();
         }, null), TaskScheduler.Default);
@@ -267,13 +267,13 @@ internal sealed class ActiveChangesForm : Form
     private void PutAllBack()
     {
         var shown = _changes;
-        if (MessageBox.Show(this, ActiveChangesView.PutAllBackQuestion(shown), "PoolWatch: put all back", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+        if (MessageBox.Show(this, ActiveChangesView.PutAllBackQuestion(shown), "AI Dev Companion: put all back", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         var plan = ActiveChangesView.PutAllBackPlan(shown, PutBackAnyway);
         Run(() => ActiveChangesView.PutAllBack(_ledger, plan));
     }
 
-    private bool PutBackAnyway(string warning) => MessageBox.Show(this, warning + "\n\nPut it back anyway?", "PoolWatch", MessageBoxButtons.YesNo,
+    private bool PutBackAnyway(string warning) => MessageBox.Show(this, warning + "\n\nPut it back anyway?", "AI Dev Companion", MessageBoxButtons.YesNo,
         MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
     /// <summary>Runs a put-back on a worker thread, shows what happened, then reads the list again.</summary>
@@ -284,7 +284,7 @@ internal sealed class ActiveChangesForm : Form
         {
             if (IsDisposed) return;
             var (text, done) = t.IsFaulted ? ("It did not work: " + t.Exception!.GetBaseException().Message, false) : t.Result;
-            MessageBox.Show(this, text, "PoolWatch", MessageBoxButtons.OK, done ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            MessageBox.Show(this, text, "AI Dev Companion", MessageBoxButtons.OK, done ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             Reload();
         }, null), TaskScheduler.Default);
     }
@@ -410,22 +410,22 @@ internal static class ActiveChangesView
         if (!c.CanUndo) return ChangeWords.CannotPutBack;
         return c.Kind switch
         {
-            ChangeKind.LogonTask => c.What == ChangeWords.LogonTask ? "Removes PoolWatch's sign-in task: PoolWatch no longer starts by itself when you sign in."
-                : "Deletes PoolWatch's sign-in task.",
+            ChangeKind.LogonTask => c.What == ChangeWords.LogonTask ? "Removes AI Dev Companion's sign-in task: AI Dev Companion no longer starts by itself when you sign in."
+                : "Deletes AI Dev Companion's sign-in task.",
             ChangeKind.AutoClear => "Stops the automatic cache clears. Clear cache now still works.",
             ChangeKind.TokenGuard => c.Id == ChangeIds.TokenGuardSetting ? ChangeWords.TokenGuardSettingPutBackTip : ChangeWords.TokenGuardTurnOffTip,
-            ChangeKind.Shortcut => "Deletes the shortcut, if it is still as PoolWatch made it. A shortcut you changed stays.",
-            ChangeKind.Service => "Puts the service back to how it was before PoolWatch changed it, and starts it again if it was running.",
-            ChangeKind.ScheduledTask => "Turns the scheduled task back to how it was before PoolWatch changed it.",
-            ChangeKind.StartupEntry => "Turns the startup app back to how it was before PoolWatch changed it.",
-            ChangeKind.RemovedClearTask => "Puts your clear task back in Task Scheduler, and turns PoolWatch's automatic clear off so the two never both run.",
-            ChangeKind.PathEntry => "Puts the entry back on the PATH: the link in place of the folder PoolWatch wrote, if that folder is still there, or the entry PoolWatch removed, exactly while your PATH is still as PoolWatch left it, else at its old place among the entries there now, and not a second time when it is on your PATH again. The Claude and Codex apps see it once you start them again.",
-            ChangeKind.EnvironmentVariable => "Sets the variable back as it was (or removes it, if it was not set), if it is still as PoolWatch set it. What you reinstalled stays where it is.",
+            ChangeKind.Shortcut => "Deletes the shortcut, if it is still as AI Dev Companion made it. A shortcut you changed stays.",
+            ChangeKind.Service => "Puts the service back to how it was before AI Dev Companion changed it, and starts it again if it was running.",
+            ChangeKind.ScheduledTask => "Turns the scheduled task back to how it was before AI Dev Companion changed it.",
+            ChangeKind.StartupEntry => "Turns the startup app back to how it was before AI Dev Companion changed it.",
+            ChangeKind.RemovedClearTask => "Puts your clear task back in Task Scheduler, and turns AI Dev Companion's automatic clear off so the two never both run.",
+            ChangeKind.PathEntry => "Puts the entry back on the PATH: the link in place of the folder AI Dev Companion wrote, if that folder is still there, or the entry AI Dev Companion removed, exactly while your PATH is still as AI Dev Companion left it, else at its old place among the entries there now, and not a second time when it is on your PATH again. The Claude and Codex apps see it once you start them again.",
+            ChangeKind.EnvironmentVariable => "Sets the variable back as it was (or removes it, if it was not set), if it is still as AI Dev Companion set it. What you reinstalled stays where it is.",
             _ => "Puts it back to how it was.",
         };
     }
 
-    internal const string PutAllBackTip = "Turns off every feature listed here and puts back everything PoolWatch turned off. It asks first.";
+    internal const string PutAllBackTip = "Turns off every feature listed here and puts back everything AI Dev Companion turned off. It asks first.";
 
     /// <summary>
     /// The lines under a row's title: what it is and how it was (with when, for a change with a time), its note, and its
@@ -473,7 +473,7 @@ internal static class ActiveChangesView
     /// </summary>
     internal static string PutAllBackQuestion(IReadOnlyList<ActiveChange> changes)
     {
-        var text = new StringBuilder("Put all of these back?\n\nPoolWatch turns off the features it turned on and puts back what it turned off.\n");
+        var text = new StringBuilder("Put all of these back?\n\nAI Dev Companion turns off the features it turned on and puts back what it turned off.\n");
         foreach (var c in changes.Take(MaxListed))
         {
             text.Append("\n- ").Append(c.What);

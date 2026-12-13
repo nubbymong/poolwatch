@@ -14,11 +14,11 @@ namespace PoolWatch.Ui;
 /// with presentation mode on. It waits <see cref="MaxHoldMs"/> (2 minutes) at most, then shows whatever runs: this notice
 /// can come minutes before a hang. A slide show without presentation mode, or a game in a borderless window, never
 /// holds it (Windows says busy for those). One at a time: a newer one puts its words in the one open, or in the one
-/// waiting. Open PoolWatch opens the main window and closes it; Close, its close box, or Esc once it has the focus,
+/// waiting. Open app opens the main window and closes it; Close, its close box, or Esc once it has the focus,
 /// closes it. Each one shown, held and closed is one line in the log, and one shown after it waited says for how long.
 /// UI thread.
 /// </summary>
-/// <param name="openWindow">What Open PoolWatch opens (the main window, or setup while it was never completed).</param>
+/// <param name="openWindow">What Open app opens (the main window, or setup while it was never completed).</param>
 /// <param name="log">The engine log.</param>
 /// <param name="presenting">Whether a full-screen Direct3D program or presentation mode runs now (the tests give their own).</param>
 /// <param name="clockMs">The clock that only goes forward, in milliseconds (<see cref="Environment.TickCount64"/>, as
@@ -194,16 +194,12 @@ internal sealed class NoticeWindow : Form
     {
         _openPoolWatch = openPoolWatch;
         Icon = TrayIcons.App;
-        FormBorderStyle = FormBorderStyle.FixedToolWindow;
-        ShowInTaskbar = true;
-        StartPosition = FormStartPosition.Manual;
-        Font = NoticeFont;
-        Size = new Size(LogicalToDeviceUnits(460), LogicalToDeviceUnits(190));
-        _words = new TextBox { Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, BackColor = SystemColors.Control, TabStop = false };
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(6) };
-        var close = new Button { Text = CloseLabel, AutoSize = true };
+        NoticeStyle.Apply(this);
+        _words = NoticeStyle.Body();
+        var bar = NoticeStyle.Actions();
+        var close = NoticeStyle.Choice(this, CloseLabel, primary: false);
         close.Click += (_, _) => Close();
-        var open = new Button { Text = OpenLabel, AutoSize = true };
+        var open = NoticeStyle.Choice(this, OpenLabel, primary: true);
         open.Click += (_, _) => OpenPressed();
         bar.Controls.Add(close);
         bar.Controls.Add(open);
@@ -215,7 +211,7 @@ internal sealed class NoticeWindow : Form
         Location = new Point(area.Right - Width - 12, area.Bottom - Height - 12);
     }
 
-    public const string OpenLabel = "Open PoolWatch", CloseLabel = "Close";
+    public const string OpenLabel = "Open app", CloseLabel = "Close";
 
     /// <summary>
     /// Where the window goes: the working area of the screen that holds the taskbar with the tray
@@ -238,7 +234,7 @@ internal sealed class NoticeWindow : Form
         return (end > 0 ? text[..end] : text[..(Max - 3)]).TrimEnd() + "...";
     }
 
-    /// <summary>The notice's title, as the title bar shows it after "PoolWatch: ".</summary>
+    /// <summary>The notice's title, as the title bar shows it after "AI Dev Companion: ".</summary>
     internal string Title { get; private set; } = "";
 
     /// <summary>The words shown (the tests).</summary>
@@ -251,11 +247,11 @@ internal sealed class NoticeWindow : Form
     public void Say(NoticeText notice)
     {
         Title = TrayApp.NoticeTitle(notice.Title);
-        Text = "PoolWatch: " + Title;
+        Text = "AI Dev Companion: " + Title;
         _words.Text = Cut(notice.Text).Replace("\n", Environment.NewLine);
     }
 
-    /// <summary>Open PoolWatch: the main window, and this window closes.</summary>
+    /// <summary>Open app: the main window, and this window closes.</summary>
     internal void OpenPressed() => _openPoolWatch();
 
     /// <summary>It never takes the focus as it shows: a key meant for the program you type in must not press its button.</summary>

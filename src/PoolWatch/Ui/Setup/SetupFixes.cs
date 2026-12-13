@@ -59,11 +59,11 @@ internal static class SetupLinks
 internal static class FixRows
 {
     public const string ShortcutTitle = "Codex shortcut without its shader cache";
-    public const string ShortcutDetail = "PoolWatch doesn't change the Codex app. The shortcut just starts it without that cache.";
+    public const string ShortcutDetail = "AI Dev Companion doesn't change the Codex app. The shortcut just starts it without that cache.";
     public const string GuardTitle = "Token-leak guard";
     /// <summary>The guard's row while the check runs: the guard is offered here when the check finds the leak, or later in the app.</summary>
     public const string GuardChecking =
-        "PoolWatch is checking this Windows build for the leak (usually about 20 seconds). If it finds it, you can turn the guard on here, or later in the app.";
+        "AI Dev Companion is checking this Windows build for the leak (usually about 20 seconds). If it finds it, you can turn the guard on here, or later in the app.";
 
     /// <summary>The Ready step's token-leak line when the leak was found and the guard is off: where to turn it on.</summary>
     public const string FoundGuardOff = "Found; turn the guard on in the app";
@@ -90,9 +90,9 @@ internal static class FixRows
         var rows = new List<FixRow> { SignIn(f) };
         if (ImpactRows.DefenderLevel(f) > ImpactLevel.None && ImpactRows.ScannedFirst(f) is { Count: > 0 } drives)
             rows.Add(new FixRow(Fix.Defender, SetupIcon.Shield, $"Defender performance mode for {SetupText.Drives(drives)}",
-                "A Windows setting. PoolWatch shows you where it is.", FixInput.Button,
+                "A Windows setting. AI Dev Companion shows you where it is.", FixInput.Button,
                 Why: "On a trusted Dev Drive, Defender checks a file just after it opens instead of while it opens, so tools that touch thousands " +
-                     "of files wait less. Protection stays on, and PoolWatch never changes Defender settings.",
+                     "of files wait less. Protection stays on, and AI Dev Companion never changes Defender settings.",
                 Instructions: DefenderAdvice.Text(drives)));
         if (f.ChatGptInstalled) rows.Add(Shortcut(shortcutMade, launcherInstalled));
         switch (leak)
@@ -105,7 +105,7 @@ internal static class FixRows
     }
 
     private static FixRow SignIn(EnvironmentFacts f) =>
-        f.SignIn == SignInState.Starts ? new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", "PoolWatch starts when you sign in.", FixInput.Status, Status: SetupText.On)
+        f.SignIn == SignInState.Starts ? new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", "AI Dev Companion starts when you sign in.", FixInput.Status, Status: SetupText.On)
         // Kept from running by a switch of its own: said, which, and left so (no switch here that would turn it on as the
         // guide finishes).
         : SignInStates.KeptOff(f.SignIn) ? new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", RecommendationRules.KeptOffText(f.SignIn)!, FixInput.Status, Status: SetupText.Off)
@@ -113,14 +113,14 @@ internal static class FixRows
         : f.InstalledInProgramFiles ? new(Fix.SignIn, SetupIcon.Power, "Start when you sign in",
             RecommendationRules.ReplacedWhy(f.SignIn) is { } why ? why + " " + RecommendationRules.Replaces("With this on, finishing") : "So it watches from the moment you sign in.",
             FixInput.Toggle)
-        : new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", "This needs PoolWatch installed with its installer; it runs from another folder now.", FixInput.None);
+        : new(Fix.SignIn, SetupIcon.Power, "Start when you sign in", "This needs AI Dev Companion installed with its installer; it runs from another folder now.", FixInput.None);
 
     private static FixRow Shortcut(bool made, bool launcher)
     {
         const string why = "Some users found the Codex app uses less of the kernel pool when it starts without its GPU shader disk cache. " +
                            "The shortcut starts it that way, and your usual way of starting it stays as it is.";
         if (made) return new(Fix.Shortcut, SetupIcon.Chat, ShortcutTitle, ShortcutDetail, FixInput.Status, Status: "On your desktop", Why: why, Links: [SetupLinks.ShaderCache]);
-        if (!launcher) return new(Fix.Shortcut, SetupIcon.Chat, ShortcutTitle, "This needs PoolWatch installed with its installer.", FixInput.None);
+        if (!launcher) return new(Fix.Shortcut, SetupIcon.Chat, ShortcutTitle, "This needs AI Dev Companion installed with its installer.", FixInput.None);
         return new(Fix.Shortcut, SetupIcon.Chat, "Create a Codex shortcut without its shader cache?", ShortcutDetail, FixInput.YesNo, Why: why, Links: [SetupLinks.ShaderCache]);
     }
 
@@ -128,7 +128,7 @@ internal static class FixRows
 
     /// <summary>The guard offered, in its own words: why, what you will notice, and how to undo it ("Why?" open, so it is read before Next).</summary>
     private static FixRow GuardOffer() =>
-        new(Fix.TokenGuard, SetupIcon.Key, GuardTitle, "Found on this PC. The guard turns on the Windows setting that stops it, each time PoolWatch starts.",
+        new(Fix.TokenGuard, SetupIcon.Key, GuardTitle, "Found on this PC. The guard turns on the Windows setting that stops it, each time AI Dev Companion starts.",
             FixInput.Toggle, Why: GuardWhy, Links: GuardLinks, WhyOpen: true);
 
     /// <summary>

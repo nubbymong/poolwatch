@@ -138,7 +138,7 @@ internal static class ProfileText
         $"Delete the profile {name}? The services stay as they are now; Put back turns back on the ones PoolWatch turned off." +
         (atStart ? " PoolWatch then no longer applies it when it starts." : "");
 
-    public const string SaveTitle = "PoolWatch: save profile", RenameTitle = "PoolWatch: rename profile", DeleteTitle = "PoolWatch: delete profile";
+    public const string SaveTitle = "AI Dev Companion: save profile", RenameTitle = "AI Dev Companion: rename profile", DeleteTitle = "AI Dev Companion: delete profile";
 
     private static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..] + ".";
 }

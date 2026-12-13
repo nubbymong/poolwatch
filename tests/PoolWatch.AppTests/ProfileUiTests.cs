@@ -118,7 +118,7 @@ public class ProfileTextTests
         Assert.Equal("Delete the profile Build box? The services stay as they are now; Put back turns back on the ones PoolWatch turned off.", ProfileText.DeleteQuestion("Build box"));
         Assert.Equal("Delete the profile Build box? The services stay as they are now; Put back turns back on the ones PoolWatch turned off. PoolWatch then no " +
                      "longer applies it when it starts.", ProfileText.DeleteQuestion("Build box", atStart: true));
-        Assert.Equal(("PoolWatch: save profile", "PoolWatch: rename profile", "PoolWatch: delete profile"), (ProfileText.SaveTitle, ProfileText.RenameTitle, ProfileText.DeleteTitle));
+        Assert.Equal(("AI Dev Companion: save profile", "AI Dev Companion: rename profile", "AI Dev Companion: delete profile"), (ProfileText.SaveTitle, ProfileText.RenameTitle, ProfileText.DeleteTitle));
     }
 }
 
@@ -135,11 +135,11 @@ public class ProfileDialogTests
     public void TheSaveDialogSaysWhatItSavesAndRefusesABuiltInsName()
     {
         using var d = new SaveProfileDialog(new SaveRequest("", false, 3, 14, 0, Set));
-        Assert.Equal("PoolWatch: save profile", d.Text);
+        Assert.Equal("AI Dev Companion: save profile", d.Text);
         Assert.Equal("Keeps the 14 ticked services off and leaves the others as they are.", d.What.Text);
         Assert.False(d.Save.Enabled);                         // no name yet
         Assert.False(d.Delay.Enabled);                        // not applied at start
-        Assert.Equal(("Apply this profile when PoolWatch starts", 1m, 15m, 3m), (d.AtStart.Text, d.Delay.Minimum, d.Delay.Maximum, d.Delay.Value));
+        Assert.Equal(("Apply this profile when AI Dev Companion starts", 1m, 15m, 3m), (d.AtStart.Text, d.Delay.Minimum, d.Delay.Maximum, d.Delay.Value));
         Assert.Equal(ProfileText.AtStartNote, d.StartNote.Text);
         d.NameBox.Text = "Telemetry only";
         Assert.Equal("Telemetry only is a built-in profile: pick another name.", d.NameNote.Text);
@@ -198,7 +198,7 @@ public class ProfileDialogTests
     public void TheRenameDialogRefusesAnotherProfilesName()
     {
         using var d = new RenameProfileDialog("Build box", Set);
-        Assert.Equal(("PoolWatch: rename profile", "Build box", "Rename"), (d.Text, d.NameBox.Text, d.Rename.Text));
+        Assert.Equal(("AI Dev Companion: rename profile", "Build box", "Rename"), (d.Text, d.NameBox.Text, d.Rename.Text));
         Assert.True(d.Rename.Enabled);
         d.NameBox.Text = "quiet evening";
         Assert.Equal("There is already a profile called Quiet evening.", d.NameNote.Text);
@@ -437,7 +437,7 @@ public sealed class ProfilePickerTests : IDisposable
         _ask.Save = new SaveAnswer("Build box", AtStart: true, 3);
         _ask.Yes = false;
         picker.SaveAs();
-        Assert.Equal(["PoolWatch: save profile: 1 of Build box's services is on now. PoolWatch turns it off 3 minutes after it next starts. Turn it off now?"], _ask.Questions);
+        Assert.Equal(["AI Dev Companion: save profile: 1 of Build box's services is on now. PoolWatch turns it off 3 minutes after it next starts. Turn it off now?"], _ask.Questions);
         Assert.Empty(applied);
         _ask.Yes = true;
         picker.SaveAs();
@@ -470,7 +470,7 @@ public sealed class ProfilePickerTests : IDisposable
         _ask.Save = new SaveAnswer("Build box", AtStart: true, 3);
         picker.SaveAs();
         string still = said ? " It is still waiting to apply Build box from this start, so those it listed then go off when that wait ends, whatever you answer." : "";
-        Assert.Equal([$"PoolWatch: save profile: 1 of Build box's services is on now. PoolWatch turns it off 3 minutes after it next starts.{still} Turn it off now?"],
+        Assert.Equal([$"AI Dev Companion: save profile: 1 of Build box's services is on now. PoolWatch turns it off 3 minutes after it next starts.{still} Turn it off now?"],
             _ask.Questions);
     }
 

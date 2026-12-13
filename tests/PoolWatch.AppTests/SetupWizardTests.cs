@@ -343,7 +343,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
             ("Performance mode is off for E: and F:.", ImpactLevel.Medium, "Fix in step 5"),
             ("The Codex app is installed.", ImpactLevel.Low, "Fix in step 5"),
             ("Services you may not need, running all day.", ImpactLevel.Low, "Trim in the app"),
-            ("PoolWatch's check found it on this Windows build.", ImpactLevel.High, "Fix in step 5"),
+            ("AI Dev Companion's check found it on this Windows build.", ImpactLevel.High, "Fix in step 5"),
         ], rows.Select(r => (r.Detail, r.Level!.Value, r.Under!)));
         Assert.Equal([SetupStep.StandbyCache, SetupStep.Fixes, SetupStep.Fixes, null, SetupStep.Fixes], rows.Select(r => r.FixStep));
     }
@@ -356,7 +356,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.All(rows, r => Assert.Equal((ImpactLevel.None, "Still watching", (SetupStep?)null), (r.Level!.Value, r.Under!, r.FixStep)));
         Assert.Equal("No Dev Drive or ReFS drive on this PC.", rows[0].Detail);
         Assert.Equal("Defender's real-time protection is off.", rows[1].Detail);
-        Assert.Equal("Not found now. PoolWatch keeps watching, and offers the fix if it appears.", rows[4].Detail);
+        Assert.Equal("Not found now. AI Dev Companion keeps watching, and offers the fix if it appears.", rows[4].Detail);
         Assert.Equal("None", SetupText.Level(ImpactLevel.None));
         Assert.Equal(["Low impact", "Medium impact", "High impact"], new[] { ImpactLevel.Low, ImpactLevel.Medium, ImpactLevel.High }.Select(SetupText.Level));
         // Nothing is fixed before its step: the words say where it will be.
@@ -364,9 +364,9 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     }
 
     [Theory]
-    [InlineData(LeakVerdict.Leak, "Found", "PoolWatch's check found it on this Windows build.")]
-    [InlineData(LeakVerdict.Clean, "NotFound", "Not found now. PoolWatch keeps watching, and offers the fix if it appears.")]
-    [InlineData(LeakVerdict.Unclear, "Unclear", "The check gave no clear answer. PoolWatch keeps watching, and offers the fix if it appears.")]
+    [InlineData(LeakVerdict.Leak, "Found", "AI Dev Companion's check found it on this Windows build.")]
+    [InlineData(LeakVerdict.Clean, "NotFound", "Not found now. AI Dev Companion keeps watching, and offers the fix if it appears.")]
+    [InlineData(LeakVerdict.Unclear, "Unclear", "The check gave no clear answer. AI Dev Companion keeps watching, and offers the fix if it appears.")]
     public void TheTokenLeakChecksResultIsSaidPlainly(LeakVerdict verdict, string stateName, string said)
     {
         var f = Facts(Ntfs) with { TokenLeak = TokenLeakStatus.NeedsTest };
@@ -387,7 +387,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Contains("(usually about 20 seconds)", FixRows.GuardChecking);
         // The CI UI test never runs the check, and a check that could not run is not a verdict.
         Assert.Equal(LeakState.NotChecked, ImpactRows.Leak(needs, false, null, checking: false, notRun: true));
-        Assert.StartsWith("PoolWatch could not check for it now.", ImpactRows.From(needs, LeakState.NotChecked)[4].Detail);
+        Assert.StartsWith("AI Dev Companion could not check for it now.", ImpactRows.From(needs, LeakState.NotChecked)[4].Detail);
         Assert.True(ImpactRows.NeedsCheck(needs, guardOn: false, now: null));
         Assert.False(ImpactRows.NeedsCheck(needs, guardOn: true, now: null));
         Assert.False(ImpactRows.NeedsCheck(needs, guardOn: false, now: LeakVerdict.Clean));
@@ -411,14 +411,14 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(("Defender checking your files", ImpactLevel.Low, (SetupStep?)null), (row.Title, row.Level!.Value, row.FixStep)); // nothing for setup to set
 
         row = ImpactRows.From(Facts(Ntfs, DevDrive('D')), LeakState.NotFound)[1];                                                    // not read: no claim
-        Assert.Equal((true, "PoolWatch could not read Defender's settings. Another antivirus may be in use."), (row.NotKnown, row.Detail));
+        Assert.Equal((true, "AI Dev Companion could not read Defender's settings. Another antivirus may be in use."), (row.NotKnown, row.Detail));
         // Covered only when that was read: performance mode on, and each Dev Drive trusted.
         var covered = Facts(DevDrive('D')) with { DefenderRealTimeOn = true, DefenderPerformanceModeOn = true };
         Assert.Equal("Performance mode covers your Dev Drives.", ImpactRows.From(covered, LeakState.NotFound)[1].Detail);
         row = ImpactRows.From(covered with { DefenderPerformanceModeOn = null }, LeakState.NotFound)[1];
-        Assert.Equal((true, "PoolWatch could not read whether performance mode covers your Dev Drives."), (row.NotKnown, row.Detail));
+        Assert.Equal((true, "AI Dev Companion could not read whether performance mode covers your Dev Drives."), (row.NotKnown, row.Detail));
         row = ImpactRows.From(Facts(DevDrive('D', trusted: null)) with { DefenderRealTimeOn = true, DefenderPerformanceModeOn = true }, LeakState.NotFound)[1];
-        Assert.Equal("PoolWatch could not read whether performance mode covers your Dev Drives.", row.Detail);
+        Assert.Equal("AI Dev Companion could not read whether performance mode covers your Dev Drives.", row.Detail);
     }
 
     [Fact]
@@ -452,7 +452,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(LeakState.NotChecked, state);
         var row = ImpactRows.From(f, state)[4];
         IsNotKnown(row);
-        Assert.Equal("PoolWatch could not check for it now. PoolWatch keeps watching, and offers the fix if it appears.", row.Detail);
+        Assert.Equal("AI Dev Companion could not check for it now. AI Dev Companion keeps watching, and offers the fix if it appears.", row.Detail);
     }
 
     [Fact]
@@ -463,7 +463,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(LeakState.Unclear, state);
         var row = ImpactRows.From(f, state)[4];
         IsNotKnown(row);
-        Assert.Equal("The check gave no clear answer. PoolWatch keeps watching, and offers the fix if it appears.", row.Detail);
+        Assert.Equal("The check gave no clear answer. AI Dev Companion keeps watching, and offers the fix if it appears.", row.Detail);
     }
 
     [Fact]
@@ -475,15 +475,15 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(LeakState.WorkedAround, state);
         var row = ImpactRows.From(f, state)[4];
         IsNotKnown(row);
-        Assert.Equal("Something on this PC already works around it, so PoolWatch could not check. PoolWatch keeps watching, and offers " +
+        Assert.Equal("Something on this PC already works around it, so AI Dev Companion could not check. AI Dev Companion keeps watching, and offers " +
                      "the fix if it appears.", row.Detail);
     }
 
     [Fact]
     public void DefenderSettingsThatCouldNotBeReadAreNotKnownNotNone()
     {
-        const string settings = "PoolWatch could not read Defender's settings. Another antivirus may be in use.";
-        const string cover = "PoolWatch could not read whether performance mode covers your Dev Drives.";
+        const string settings = "AI Dev Companion could not read Defender's settings. Another antivirus may be in use.";
+        const string cover = "AI Dev Companion could not read whether performance mode covers your Dev Drives.";
         var unread = new (EnvironmentFacts Facts, string Detail)[]
         {
             (Facts(Ntfs) with { DefenderRealTimeOn = null }, settings),                                                   // real-time protection not read
@@ -508,14 +508,14 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         var f = Facts(Ntfs, DevDrive('D')) with { DefenderRealTimeOn = true, DefenderPerformanceModeOn = true, UnreadVolumes = [@"E:\"] };
         var defender = ImpactRows.From(f, LeakState.NotFound)[1];
         IsNotKnown(defender);
-        Assert.Equal("PoolWatch could not read E:.", defender.Detail);
+        Assert.Equal("AI Dev Companion could not read E:.", defender.Detail);
         Assert.DoesNotContain(FixRows.From(f, LeakState.NotFound, false, true), r => r.Fix == Fix.Defender);
         // With no Dev Drive found, Low (no Dev Drive) and "No Dev Drive or ReFS drive" are not known either.
         var none = Facts(Ntfs) with { DefenderRealTimeOn = true, UnreadVolumes = [@"E:\", @"F:\"] };
         var rows = ImpactRows.From(none, LeakState.NotFound);
         IsNotKnown(rows[0]);
         IsNotKnown(rows[1]);
-        Assert.Equal(["PoolWatch could not read E: and F:.", "PoolWatch could not read E: and F:."], rows.Take(2).Select(r => r.Detail));
+        Assert.Equal(["AI Dev Companion could not read E: and F:.", "AI Dev Companion could not read E: and F:."], rows.Take(2).Select(r => r.Detail));
         // What no Dev Drive more could change stands: a Dev Drive Defender checks before its files open, real-time protection
         // off, and a ReFS drive found for the Dev Drive row.
         Assert.Equal(ImpactRules.DefenderDevDriveLevel, ImpactRows.DefenderLevel(f with { DefenderPerformanceModeOn = false }));
@@ -527,7 +527,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(ImpactLevel.High, rows[0].Level);
         Assert.Equal("G: uses ReFS, and Windows rarely empties its cache.", rows[0].Detail);
         IsNotKnown(rows[1]);
-        Assert.Equal("PoolWatch could not read whether G: is a Dev Drive.", rows[1].Detail);
+        Assert.Equal("AI Dev Companion could not read whether G: is a Dev Drive.", rows[1].Detail);
         Assert.Equal("Defender checking your files", rows[1].Title); // never said to be a Dev Drive
     }
 
@@ -563,15 +563,15 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.All(rows.Take(4), IsNotKnown);
         Assert.Equal(
         [
-            "PoolWatch could not read this PC's drives.",
-            "PoolWatch could not read this PC's drives.",  // real-time protection on, and no way to tell whether a Dev Drive is there
-            "PoolWatch could not read which apps are installed.",
-            "PoolWatch could not read which services are running.",
+            "AI Dev Companion could not read this PC's drives.",
+            "AI Dev Companion could not read this PC's drives.",  // real-time protection on, and no way to tell whether a Dev Drive is there
+            "AI Dev Companion could not read which apps are installed.",
+            "AI Dev Companion could not read which services are running.",
         ], rows.Take(4).Select(r => r.Detail));
         // Performance mode read as on says nothing about drives that could not be read: never "covers your Dev Drives".
         var modeOn = ImpactRows.From(f with { DefenderPerformanceModeOn = true }, LeakState.NotFound)[1];
         IsNotKnown(modeOn);
-        Assert.Equal("PoolWatch could not read this PC's drives.", modeOn.Detail);
+        Assert.Equal("AI Dev Companion could not read this PC's drives.", modeOn.Detail);
         Assert.DoesNotContain(FixRows.From(f, LeakState.NotFound, false, true), r => r.Fix is Fix.Defender or Fix.Shortcut);
         // Real-time protection off is None, whatever the drives.
         Assert.Equal(((ImpactLevel?)ImpactLevel.None, false), (ImpactRows.From(f with { DefenderRealTimeOn = false }, LeakState.NotFound)[1].Level,
@@ -792,7 +792,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal("Emptied every hour, or at 8 GB", CacheChoices.Summary(new Settings { AutoClearEnabled = true }));
         Assert.Equal("Emptied every 2 hours", CacheChoices.Summary(new Settings { AutoClearEnabled = true, AutoClearEveryHours = 2, AutoClearPoolGb = 0 }));
         Assert.Equal("Emptied at 6 GB", CacheChoices.Summary(new Settings { AutoClearEnabled = true, AutoClearEveryHours = 0, AutoClearPoolGb = 6 }));
-        Assert.Equal("PoolWatch suggests when", CacheChoices.Summary(new Settings()));
+        Assert.Equal("AI Dev Companion suggests when", CacheChoices.Summary(new Settings()));
         Assert.Equal(["1 hour", "2 hours", "8 GB"], new[] { SetupText.Hours(1), SetupText.Hours(2), SetupText.Gb(8) });
         // A number set in Settings that the list does not have is offered too.
         Assert.Contains(5.0, CacheChoices.Options(CacheChoices.HourOptions, 5));
@@ -956,7 +956,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     {
         var live = _f.Live();
         var (ok, message) = await Cache(new FakeSystem { Elevated = false }, live).Apply(CacheChoice.Schedule, 1, 8, replaceOwnTask: false);
-        Assert.Equal((false, "Clearing the cache needs PoolWatch to run as administrator."), (ok, message));
+        Assert.Equal((false, "Clearing the cache needs AI Dev Companion to run as administrator."), (ok, message));
         Assert.Equal((false, RecommendationActions.Refused), await Cache(new FakeSystem(), live, smoke: true).Apply(CacheChoice.Schedule, 1, 8, replaceOwnTask: false));
         Assert.False(live.Running.AutoClearEnabled);
         Assert.False(File.Exists(_f.Paths.SettingsFile));
@@ -980,7 +980,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal("Defender performance mode for E: and F:", defender.Title);
         Assert.Contains("fsutil devdrv query E:", defender.Instructions);          // a how-to only: PoolWatch never changes Defender
         var shortcut = rows[2];
-        Assert.Equal(("Create a Codex shortcut without its shader cache?", "PoolWatch doesn't change the Codex app. The shortcut just starts it without that cache."),
+        Assert.Equal(("Create a Codex shortcut without its shader cache?", "AI Dev Companion doesn't change the Codex app. The shortcut just starts it without that cache."),
             (shortcut.Title, shortcut.Detail));
         var guard = rows[3];
         Assert.Equal(FixRows.GuardWhy, guard.Why); // what you will notice, before you agree
@@ -1114,14 +1114,14 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     [Fact]
     public async Task AChangeThatDidNotWorkKeepsTheStepOpenAndNextAgainGoesOn()
     {
-        var host = new FakeHost(Busy()) { CacheResult = (false, "Clearing the cache needs PoolWatch to run as administrator.") };
+        var host = new FakeHost(Busy()) { CacheResult = (false, "Clearing the cache needs AI Dev Companion to run as administrator.") };
         long now = 0;
         var session = new SetupSession(host, firstRun: true, advanced: false, clock: () => now);
         await session.LoadAsync(CancellationToken.None);
         await session.GoTo(SetupStep.StandbyCache);
         Assert.False(await session.NextAsync(null!));
         Assert.Equal(SetupStep.StandbyCache, session.Flow.Step);
-        Assert.Equal("Clearing the cache needs PoolWatch to run as administrator. " + SetupText.NextAgain, session.Error(SetupSession.CacheKey));
+        Assert.Equal("Clearing the cache needs AI Dev Companion to run as administrator. " + SetupText.NextAgain, session.Error(SetupSession.CacheKey));
         Assert.Equal(SetupSession.NextWait, session.NextHeldFor);            // Next waits a moment, so its message is read
         Assert.False(await session.NextAsync(null!));                         // pressed again at once (a double-click): the step stays
         Assert.Equal(SetupStep.StandbyCache, session.Flow.Step);
@@ -1883,7 +1883,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     public async Task AChangeThatDidNotWorkHoldsNextForAMomentSoItsMessageIsRead()
     {
         long now = 0;
-        var host = new FakeHost(Busy()) { CacheResult = (false, "Clearing the cache needs PoolWatch to run as administrator."), CacheGate = new() };
+        var host = new FakeHost(Busy()) { CacheResult = (false, "Clearing the cache needs AI Dev Companion to run as administrator."), CacheGate = new() };
         var session = new SetupSession(host, firstRun: true, advanced: false, clock: () => now);
         var (view, fonts) = View(session, 100, new Size(880, 586));
         using (view)
@@ -1897,7 +1897,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
             Assert.Same(view.Content, focus.On);
             host.CacheGate!.SetResult();
             Assert.False(await next);                                          // it did not work: the step stays, with its message
-            Assert.StartsWith("Clearing the cache needs PoolWatch to run as administrator.", session.Error(SetupSession.CacheKey));
+            Assert.StartsWith("Clearing the cache needs AI Dev Companion to run as administrator.", session.Error(SetupSession.CacheKey));
             Assert.Equal(SetupSession.NextWait, session.NextHeldFor);
             Assert.Equal((false, true), (view.NextButton.Enabled, view.NextWaitRunning));
             Assert.Same(view.Content, focus.On);                               // where a second Enter presses nothing
@@ -2038,7 +2038,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         updates.Fails = true;
         session.SetUpdates(false);
         Assert.True(updates.Enabled);
-        Assert.StartsWith("PoolWatch could not change this: ", session.UpdatesError);
+        Assert.StartsWith("AI Dev Companion could not change this: ", session.UpdatesError);
         updates.Fails = false;
         session.SetUpdates(false);
         Assert.Equal((false, (string?)null), (updates.Enabled, session.UpdatesError));
@@ -2472,7 +2472,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     [Fact]
     public void TheSafetyPromisesSayUninstallingPutsEachChangeBackOrSaysWhyItCouldNot()
     {
-        Assert.Equal(["Nothing changes without your OK.", "Anything PoolWatch changes can be put back, one at a time or all at once.",
+        Assert.Equal(["Nothing changes without your OK.", "Anything AI Dev Companion changes can be put back, one at a time or all at once.",
             "Uninstalling puts each change back, or says why it could not."], SetupText.Promises);
         Assert.All(SetupText.Promises, p => Assert.DoesNotContain("everything back", p));
     }
@@ -2675,7 +2675,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     private static void CiUiTestChecksSetup(string script)
     {
         var names = SetupShots();
-        const string smoke = CiUiSmoke, shotLoop = "foreach ($n in $names) {", trayLoop = "foreach ($item in 'Open PoolWatch',";
+        const string smoke = CiUiSmoke, shotLoop = "foreach ($n in $names) {", trayLoop = "foreach ($item in 'Open AI Dev Companion',";
         int sets = ScriptCode.PowerShellAssignments(script, "names");
         Assert.True(sets == 1, $"ci/m4-ui.ps1's code assigns $names {sets} times, not once (its list's own statement)");
         var shots = Regex.Match(Assert.Single(ScriptCode.StatementsIn(script, "$names = ", smoke)), @"^\$names = (.*)$");

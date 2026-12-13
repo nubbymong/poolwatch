@@ -62,7 +62,7 @@ public class SimpleSettingsTests
         // The line under the choices says what they are for (the kernel pool's notices) and that the notices needing a click
         // always appear.
         Assert.Equal("Notices about the kernel pool. The token-leak guard's need your click and always appear.", SimpleSettings.NoticesHint);
-        Assert.Contains("A click on a notice opens PoolWatch.", SimpleSettings.EveryGrowthTip);
+        Assert.Contains("A click on a notice opens AI Dev Companion.", SimpleSettings.EveryGrowthTip);
         Assert.Contains("red", SimpleSettings.NeedsAttentionTip);
         foreach (var text in new[] { SimpleSettings.NoticesHint, SimpleSettings.EveryGrowthTip, SimpleSettings.NeedsAttentionTip, SimpleSettings.NoticesOffTip })
         {
@@ -175,7 +175,7 @@ public class SimpleSettingsTests
         // The tooltip: when the workaround really goes on, the one click and why, and that unticking puts it back.
         Assert.Contains("Unless two tests in a row on this build found none", tip);
         Assert.Contains("one click", tip);
-        Assert.Contains("Unticking this puts back the setting PoolWatch changed", tip);
+        Assert.Contains("Unticking this puts back the setting AI Dev Companion changed", tip);
         Assert.Contains("until you untick this to end it", hint);
         // The UI smoke test (ci/m4-ui.ps1) finds this line in the form by a -like pattern: the pattern matches the hint as
         // it is now, read as PowerShell's -like reads it (* any characters, without regard to case).
@@ -200,7 +200,7 @@ public class SimpleSettingsTests
         foreach (var text in new[] { SimpleSettings.Saved, SimpleSettings.WhenChangesApply })
         {
             Assert.Contains("automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("the next time PoolWatch starts", text);
+            Assert.Contains("the next time AI Dev Companion starts", text);
         }
         // With --config nothing is saved for the next start, and Save says so.
         Assert.Contains("automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now", SimpleSettings.NotSavedWithConfig, StringComparison.OrdinalIgnoreCase);
@@ -210,7 +210,7 @@ public class SimpleSettingsTests
         Assert.NotEqual("", like);
         Assert.Matches(new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(like).Replace(@"\*", ".*") + "$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline), SimpleSettings.WhenChangesApply);
-        Assert.Contains("Nothing is saved for the next time PoolWatch starts", SimpleSettings.NotSavedWithConfig);
+        Assert.Contains("Nothing is saved for the next time AI Dev Companion starts", SimpleSettings.NotSavedWithConfig);
         Assert.DoesNotContain("CaptureOnAlert", SimpleSettings.DeeperCaptureHint(new Settings())); // a setting's name is not plain words
     }
 

@@ -359,7 +359,7 @@ internal sealed class AgentPromptForm : AgentWindow
         if (_files.Write(path, Model.FileBytes) is { } error)
         {
             Status.Text = "";
-            _files.Tell(this, error, "PoolWatch");
+            _files.Tell(this, error, "AI Dev Companion");
             return;
         }
         Status.Text = AgentPromptText.Saved(path);

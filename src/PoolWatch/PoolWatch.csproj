@@ -44,8 +44,8 @@
     <EmbeddedResource Include="Assets\AGENTS.md" LogicalName="AGENTS.md" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The tray and window icons (Ui/TrayIcons.cs), named one by one so a missing file fails the build: the binoculars
-         with a dot in each state's colour for the tray, and the plain binoculars (the program's icon) for the windows. -->
+    <!-- Shared 1.0 artwork. About and setup use the banner. Window icons use the key, tray icons add state badges. -->
+    <EmbeddedResource Include="Assets\companion-banner.png" LogicalName="companion-banner.png" />
     <EmbeddedResource Include="Assets\poolwatch.ico" LogicalName="poolwatch.ico" />
     <EmbeddedResource Include="Assets\tray-healthy.ico" LogicalName="tray-healthy.ico" />
     <EmbeddedResource Include="Assets\tray-warning.ico" LogicalName="tray-warning.ico" />

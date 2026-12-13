@@ -20,8 +20,8 @@ namespace PoolWatch.Ui;
 /// instead (<see cref="FirstRunGate"/>); once it is done, while what PoolWatch keeps on disk was never chosen (after an
 /// upgrade from 1.0.0-beta.2), setup's Records step opens alone at each start; and while the urgent clear is still to
 /// be chosen after an upgrade with automatic clearing on, its question asks once at the start
-/// (<see cref="UrgentQuestion"/>). Its menu opens Settings (in either view: the Simple view's header has no Settings
-/// button), runs setup again and opens Active changes, says when a newer release is out (update notices, information
+/// (<see cref="UrgentQuestion"/>). Its menu opens Settings in either view,
+/// runs setup again and opens Active changes, says when a newer release is out (update notices, information
 /// only), and holds the tools that are not on the main window (DESIGN.md section 11): Capture now, Since boot report,
 /// Open incident folder, Export vendor bundle, Copy latest incident summary, the clear-task removals (shown only while
 /// there is something to remove), Report an issue and About. It is the shell setup and the suggestions call
@@ -43,6 +43,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     private readonly System.Windows.Forms.Timer _watchTimer;
     private readonly SynchronizationContext _ui;
     private MainForm? _form;
+    private readonly OpeningFeedback _opening = new();
     private TrayState _state = (TrayState)(-1);
     private readonly Action<Core.Incidents.Incident, Core.Detection.Alert> _onOpened;
     private readonly Microsoft.Win32.SessionEndingEventHandler _onSessionEnding;
@@ -127,8 +128,8 @@ internal sealed class TrayApp : ApplicationContext, IShell
         var guardRule = new ToolStripSeparator { Visible = false };
         menu.Items.Add(guardLine);
         menu.Items.Add(guardRule);
-        menu.Items.Add("Open PoolWatch", null, (_, _) => ShowWindow());
-        // Settings in either view (the Simple view's header has no Settings button): the one the Advanced view's button opens.
+        menu.Items.Add("Open AI Dev Companion", null, (_, _) => ShowWindow());
+        // The tray and both main views share a single Settings window.
         menu.Items.Add(SettingsMenuItem, null, (_, _) => _actions.Guarded(null, "Settings", ShowSettings));
         menu.Items.Add(FirstRunGate.MenuItem, null, (_, _) => OpenGuide());
         menu.Items.Add("Active changes...", null, (_, _) => OpenActiveChanges());
@@ -168,7 +169,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         menu.Items.Add(removeLegacy);
         menu.Items.Add(removeOld);
         menu.Items.Add("Report an issue...", null, (_, _) => _actions.Guarded(null, "Report an issue", () => _actions.ReportIssue(null)));
-        menu.Items.Add("About PoolWatch", null, (_, _) => _actions.About(null));
+        menu.Items.Add("About AI Dev Companion", null, (_, _) => _actions.About(null));
         menu.Opening += (_, _) =>
         {
             guardLine.Visible = guardRule.Visible = _guardTray.NotProtected;
@@ -184,7 +185,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         };
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
-        _icon = new NotifyIcon { ContextMenuStrip = menu, Visible = true, Text = "PoolWatch: starting", Icon = TrayIcons.Starting };
+        _icon = new NotifyIcon { ContextMenuStrip = menu, Visible = true, Text = "AI Dev Companion: starting", Icon = TrayIcons.Starting };
         _icon.DoubleClick += (_, _) => ShowWindow();
         // A click on the icon itself turns the token-leak guard on while this sign-in is not protected (GuardTray); else nothing.
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) _ = _guardTray.Clicked(); };
@@ -270,7 +271,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     /// The tray's notice when the watch found the leak and the guard is off: a click opens the window on the guard as its
     /// view offers it (<see cref="MainForm.ShowTokenGuardOffer"/>).
     /// </summary>
-    internal const string TokenLeakFoundNotice = "PoolWatch found the Windows token leak on this PC. Click here to see the guard that stops it.";
+    internal const string TokenLeakFoundNotice = "AI Dev Companion found the Windows token leak on this PC. Click here to see the guard that stops it.";
 
     /// <summary>That notice's title.</summary>
     internal const string TokenLeakFoundTitle = "Windows token leak found";
@@ -352,7 +353,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
 
     /// <summary>
     /// CI's UI run only (it throws anywhere else): the tray menu's Settings... clicked as a user would, the main window as it
-    /// is then (hidden, in the Simple view, whose header has no Settings button). What the window it opened was, read once it
+    /// is then (hidden, in the Simple view). What the window it opened was, read once it
     /// shows (<see cref="TraySettingsCheck"/>): its title, whether it has a taskbar button and sits centred on its screen (its
     /// real place, as one opened from the tray with the main window hidden must, so it cannot get lost), and whether the main
     /// window showed meanwhile; then it is closed, and the click returns. When none shows within 10 s, every window the click
@@ -383,7 +384,12 @@ internal sealed class TrayApp : ApplicationContext, IShell
     }
 
     /// <summary>The main window, or setup while it was never completed (<see cref="FirstRunGate"/>).</summary>
-    public void ShowWindow() => _gate.ShowWindow();
+    public void ShowWindow()
+    {
+        // Read the fields, not Form: its getter constructs the main window on first use.
+        bool visible = Setup.Store.GuideCompleted ? _form is { Visible: true } : _guide is { Visible: true };
+        _opening.Open(!Setup.Smoke && !visible, () => OpeningNotice.TryShow(_engine.Log.Info), _gate.ShowWindow);
+    }
 
     private void ShowMain()
     {
@@ -413,11 +419,11 @@ internal sealed class TrayApp : ApplicationContext, IShell
     }
 
     /// <summary>Setup from the menu, a first start or a way into the app before it was done: a failure to open it is shown, never thrown (PoolWatch keeps running).</summary>
-    private void OpenGuide() => _actions.Guarded(null, "Set up PoolWatch", ShowGuide);
+    private void OpenGuide() => _actions.Guarded(null, "Set up AI Dev Companion", ShowGuide);
 
     /// <summary>
     /// Setup, one at a time, in a window of its own. When it closes, <see cref="FirstRunGate.SetupClosed"/> decides what
-    /// follows: finished ("Open PoolWatch", it has marked itself completed), the app takes its choice and opens;
+    /// follows: finished ("Open AI Dev Companion", it has marked itself completed), the app takes its choice and opens;
     /// cancelled (a re-run closed, or a first run the owner closed after saying yes), nothing more happens: PoolWatch keeps
     /// running in the tray, and while setup was never completed the next way into the window opens it again.
     /// </summary>
@@ -435,7 +441,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     }
 
     /// <summary>The Records step alone, at a start after an upgrade (<see cref="FirstRunGate.Start"/>): a failure to open it is shown, never thrown.</summary>
-    private void OpenRecords() => _actions.Guarded(null, "Set up PoolWatch", ShowRecords);
+    private void OpenRecords() => _actions.Guarded(null, "Set up AI Dev Companion", ShowRecords);
 
     /// <summary>
     /// The Records step alone, in setup's window (one setup window at a time: setup itself, from the menu, brings this one
@@ -571,7 +577,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         try
         {
             var when = DateTime.UtcNow; // the moment the owner noticed, not when they finished typing
-            if (PromptDialog.Ask("PoolWatch mark", "Note for the timeline (e.g. \"lag\", \"closed ChatGPT\"):") is { } text &&
+            if (PromptDialog.Ask("AI Dev Companion mark", "Note for the timeline (e.g. \"lag\", \"closed ChatGPT\"):") is { } text &&
                 _analysis.Diagnostics.AddMark(text, "tray", when) is { } f)
                 Balloon("Timeline mark", $"Marked at {Fmt.Clock(when)}: {f.Title[6..]}");
         }
@@ -583,7 +589,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         if (_analysis.Diagnostics.AnyExperimentActive) { _analysis.Diagnostics.CancelExperiment(); Balloon("Experiment", "Experiment cancelled."); return; }
         if (PromptDialog.AskExperiment(_engine.Settings.ExperimentPhaseMinutes) is not { } x) return;
         Balloon("Experiment", _analysis.Diagnostics.StartExperiment(x.app, TimeSpan.FromMinutes(x.minutes))
-            ? $"Experiment with {x.app}: the baseline starts now. Leave {x.app} closed; PoolWatch tells you when to start it." : "An experiment is already running.");
+            ? $"Experiment with {x.app}: the baseline starts now. Leave {x.app} closed; AI Dev Companion tells you when to start it." : "An experiment is already running.");
     }
 
     /// <summary>The lag experiment's preset: lag as it is, then a clear, then lag again (phases of ExperimentPhaseMinutes).</summary>
@@ -591,7 +597,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     {
         double m = _engine.Settings.ExperimentPhaseMinutes;
         Balloon("Experiment", _analysis.Diagnostics.StartExperiment(Core.Experiments.ClearLagExperiment.PresetName, TimeSpan.FromMinutes(m))
-            ? $"Experiment: {m:0.#} min of lag measurements, then PoolWatch clears the standby cache and measures {m:0.#} min more." : "An experiment is already running.");
+            ? $"Experiment: {m:0.#} min of lag measurements, then AI Dev Companion clears the standby cache and measures {m:0.#} min more." : "An experiment is already running.");
     }
 
     /// <summary>
@@ -607,7 +613,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         bool guardNotProtected = _guardTray.NotProtected;
         var state = GuardTray.State(UiData.State(_analysis), guardNotProtected);
         if (t is not null && state != _state) { _icon.Icon = TrayIcons.For(state); _state = state; }
-        string text = t is { } x ? $"PoolWatch: paged {Fmt.Bytes((long)x.CommittedPaged)}, non-paged {Fmt.Bytes((long)x.CommittedNonPaged)}" : "PoolWatch: starting";
+        string text = t is { } x ? $"AI Dev Companion: paged {Fmt.Bytes((long)x.CommittedPaged)}, non-paged {Fmt.Bytes((long)x.CommittedNonPaged)}" : "AI Dev Companion: starting";
         string? experiment = _analysis.Diagnostics.AnyExperimentActive ? _analysis.Diagnostics.ExperimentStatus().Replace("Experiment: ", "") : null;
         _icon.Text = GuardTray.Tooltip(text, guardNotProtected, experiment);
     }
@@ -945,8 +951,7 @@ internal sealed class OtherWindows(Func<int> shown, Action release)
 }
 
 /// <summary>
-/// Settings, one at a time, from wherever it is asked for: the tray menu's Settings... (in either view; the Simple view's
-/// header has no Settings button), the Advanced view's Settings button, and the token-leak notice in the Advanced view.
+/// Settings, one at a time, from either main view, the tray menu or the token-leak notice in the Advanced view.
 /// Asked for while it is open (the tray menu still opens while it shows), the one open is brought to the front
 /// (<paramref name="bring"/>) and no second one is made. Each opening makes a new one (<paramref name="make"/>, so it
 /// starts from what is saved, with the settings in effect now) and shows it as a dialog (<paramref name="show"/>, which

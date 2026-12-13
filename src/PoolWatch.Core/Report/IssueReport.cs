@@ -28,8 +28,8 @@ public sealed record IssueFacts(string Version, string Install, string Windows, 
 /// </summary>
 public static class IssueReport
 {
-    public const string NewIssueUrl = "https://github.com/nubbymong/poolwatch/issues/new";
-    public const string AdvisoryUrl = "https://github.com/nubbymong/poolwatch/security/advisories/new";
+    public const string NewIssueUrl = Credits.RepoUrl + "/issues/new";
+    public const string AdvisoryUrl = Credits.RepoUrl + "/security/advisories/new";
 
     /// <summary>
     /// The longest address handed to explorer.exe: Explorer reads its argument into a MAX_PATH (260-character) buffer

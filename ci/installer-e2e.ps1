@@ -927,14 +927,14 @@ Assert-True (Test-Path $startMenu) 'Start menu entry'
 $target = (New-Object -ComObject WScript.Shell).CreateShortcut($startMenu).TargetPath
 Assert-True ($target -eq $launcher) "the Start menu entry starts the launcher ($target)"
 $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
-Assert-True ($entry.DisplayName -eq 'PoolWatch') "Uninstall entry ($($entry.DisplayName) $($entry.DisplayVersion))"
+Assert-True ($entry.DisplayName -eq 'AI Dev Companion') "Uninstall entry ($($entry.DisplayName) $($entry.DisplayVersion))"
 # Apps and Features starts the uninstaller with /LOG, so it writes a log then (UninstallLogging; without /LOG it writes
 # none).
 Assert-True ("$($entry.UninstallString)" -eq "`"$(Join-Path $app 'unins000.exe')`" /LOG") "the Uninstall entry starts the uninstaller with /LOG ($($entry.UninstallString))"
 Write-Host 'CHECK-RAN: installer-uninstall-entry-logs'
 # The notices' AppUserModelID is registered with PoolWatch's name and the icon the setup installed beside the launcher.
 $aumid = Get-ItemProperty -LiteralPath $aumidKey -ErrorAction SilentlyContinue
-Assert-True ($aumid.DisplayName -eq 'PoolWatch' -and $aumid.IconUri -eq (Join-Path $app 'poolwatch.png') -and (Test-Path -LiteralPath $aumid.IconUri)) "the notices' AppUserModelID is registered with its name and icon ($($aumid.DisplayName), $($aumid.IconUri))"
+Assert-True ($aumid.DisplayName -eq 'AI Dev Companion' -and $aumid.IconUri -eq (Join-Path $app 'poolwatch.png') -and (Test-Path -LiteralPath $aumid.IconUri)) "the notices' AppUserModelID is registered with its name and icon ($($aumid.DisplayName), $($aumid.IconUri))"
 Write-Host 'CHECK-RAN: installer-notices-app-id-registered'
 
 $code = Invoke-Installed 'selftest' @('--selftest', '--out', "$Out\selftest")
@@ -1142,7 +1142,7 @@ $failedLog = Get-UninstallLog 'upgrade-failed'
 Assert-True ($failedLog -match [regex]::Escape("Put back $exe.")) 'the failed upgrade put the old app\PoolWatch.exe back'
 Assert-True ($failedLog -match [regex]::Escape("Put back $(Join-Path $app 'unins000.exe') as it was before the setup.")) 'the failed upgrade put back the uninstaller''s program it had replaced'
 Assert-True (Test-Path $startMenu) 'the failed upgrade left the Start menu entry'
-Assert-True ((Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch' -and (Test-Path -LiteralPath (Get-Uninstaller))) 'the failed upgrade left the Uninstall entry and its uninstaller'
+Assert-True ((Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion' -and (Test-Path -LiteralPath (Get-Uninstaller))) 'the failed upgrade left the Uninstall entry and its uninstaller'
 Assert-True (@(Get-RestartWork).Count -eq 0) 'the failed upgrade left Windows no work in the install folder'
 Write-Host 'CHECK-RAN: upgrade-failed'
 
@@ -1176,14 +1176,14 @@ try {
     $filesAfter = Get-ProgramFiles
     $changed = @($filesHeld.Keys | Where-Object { $filesAfter[$_] -ne $filesHeld[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesHeld.ContainsKey($_) })
     Assert-True ($changed.Count -eq 0 -and (Get-UninstallLog 'uninstall-failed-held-before-restart') -match 'finishes when Windows next restarts, so its files are not in place yet: PoolWatch put nothing back and the uninstaller has removed nothing') "upgrade-failed-held: this version's uninstaller, started before the restart, removed nothing and said to restart Windows first (exit $($p.ExitCode); $($changed -join ', '))"
-    Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch' -and (Get-StartMode $service) -eq 'Disabled') "upgrade-failed-held: after that uninstall the Start menu entry, the Uninstall entry and the change to $service are as they were"
+    Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion' -and (Get-StartMode $service) -eq 'Disabled') "upgrade-failed-held: after that uninstall the Start menu entry, the Uninstall entry and the change to $service are as they were"
 } finally { Stop-Held $holder }
 Write-Host 'CHECK-RAN: upgrade-failed-held-before-restart'
 $notDone = @(Complete-RestartWork)
 $filesAfter = Get-ProgramFiles
 $changed = @($filesBefore.Keys | Where-Object { $filesAfter[$_] -ne $filesBefore[$_] }) + @($filesAfter.Keys | Where-Object { -not $filesBefore.ContainsKey($_) })
 Assert-True ($changed.Count -eq 0) "upgrade-failed-held: after the restart's work every file of the version that was there is back as it was, and no other ($($changed -join ', '))"
-Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'PoolWatch') 'upgrade-failed-held: the Start menu entry and the Uninstall entry are there'
+Assert-True ((Test-Path $startMenu) -and (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).DisplayName -eq 'AI Dev Companion') 'upgrade-failed-held: the Start menu entry and the Uninstall entry are there'
 Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) "upgrade-failed-held: the restart's work in the install folder all went through, and Windows has none left ($($notDone -join ', '))"
 Write-Host 'CHECK-RAN: upgrade-failed-held'
 

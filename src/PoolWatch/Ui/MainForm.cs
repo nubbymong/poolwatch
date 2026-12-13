@@ -43,7 +43,7 @@ internal sealed class MainForm : Form
     private readonly PoolHeaderView _headerView = new() { Dock = DockStyle.Fill };
     private readonly FlowLayoutPanel _buttons = new() { Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
     private readonly List<Button> _headerButtons = [];
-    private readonly List<Button> _advancedButtons = [];
+    private readonly List<Button> _hideOnServiceTabs = [];
     private PoolStatusKind _statusKind = PoolStatusKind.Collecting;
 
     // The two views and the footer they share.
@@ -134,7 +134,7 @@ internal sealed class MainForm : Form
             LayOutOnce(this, _advanced, () => { LayoutAdvancedRows(); HeaderHeight(); }, FitGraphRow);
             RefreshNow();
         });
-        Text = "PoolWatch";
+        Text = "AI Dev Companion";
         Icon = TrayIcons.App;
         Font = new Font("Segoe UI", 9f);
         BackColor = SystemColors.Window;
@@ -148,8 +148,8 @@ internal sealed class MainForm : Form
         // Header.
         var clear = HeaderButton("Clear now", () => _actions.Guarded(this, "Clear cache", () => _actions.ClearCacheNow(this)));
         clear.MouseEnter += (_, _) => _tips.SetToolTip(clear, _actions.ClearCacheTip());
-        var settings = HeaderButton("Settings", () => _actions.Guarded(this, "Settings", _context.Shell.ShowSettings), advancedOnly: true);
-        _tips.SetToolTip(settings, "Detection thresholds, the automatic cache clear, what PoolWatch keeps on disk (records), redaction, and Start at logon.");
+        var settings = HeaderButton("Settings", () => _actions.Guarded(this, "Settings", _context.Shell.ShowSettings), hideOnServiceTabs: true);
+        _tips.SetToolTip(settings, "Detection thresholds, the automatic cache clear, what AI Dev Companion keeps on disk (records), redaction, and Start at logon.");
         _header.Controls.Add(_headerView);  // fill first, then the docked edge
         _header.Controls.Add(_buttons);
         _header.BackColor = SystemColors.Window;
@@ -201,7 +201,7 @@ internal sealed class MainForm : Form
         _activeChanges.Margin = new Padding(0, S(4), S(6), 0);
         _activeChanges.LinkColor = UiColors.Accent;
         _activeChanges.LinkClicked += (_, _) => _actions.Guarded(this, "Active changes", _context.Shell.ShowActiveChanges);
-        _tips.SetToolTip(_activeChanges, "What PoolWatch has changed on this PC and is still in effect, each with a way to put it back.");
+        _tips.SetToolTip(_activeChanges, "What AI Dev Companion has changed on this PC and is still in effect, each with a way to put it back.");
         _changesCount.Margin = new Padding(0, S(3), 0, 0);
         _advancedBox.Margin = new Padding(0, S(1), 0, 0);
         _advancedBox.CheckedChanged += (_, _) =>
@@ -213,7 +213,7 @@ internal sealed class MainForm : Form
         _tips.SetToolTip(_advancedBox, "Pool causes, background services, exports and every setting.");
         _updateNotice.Margin = new Padding(S(16), S(5), S(12), 0);
         _updateNotice.LinkClicked += (_, _) => _actions.Guarded(this, "Open the release page", () => { if (_shownUpdate is { } r) UiActions.OpenWebPage(r.PageUrl); });
-        _tips.SetToolTip(_updateNotice, "Opens the release's page on GitHub in your browser. PoolWatch never downloads or installs anything itself.");
+        _tips.SetToolTip(_updateNotice, "Opens the release's page on GitHub in your browser. AI Dev Companion never downloads or installs anything itself.");
         _footer.Controls.Add(_changesIcon, 0, 0);
         _footer.Controls.Add(_activeChanges, 1, 0);
         _footer.Controls.Add(_changesCount, 2, 0);
@@ -273,13 +273,13 @@ internal sealed class MainForm : Form
     private int S(int logical) => LogicalToDeviceUnits(logical);
     private Padding Px(int l, int t, int r, int b) => new(S(l), S(t), S(r), S(b));
 
-    private Button HeaderButton(string text, Action click, bool advancedOnly = false)
+    private Button HeaderButton(string text, Action click, bool hideOnServiceTabs = false)
     {
         var b = HeaderButtonOf(text, S);
         b.Click += (_, _) => click();
         _buttons.Controls.Add(b);
         _headerButtons.Add(b);
-        if (advancedOnly) _advancedButtons.Add(b);
+        if (hideOnServiceTabs) _hideOnServiceTabs.Add(b);
         return b;
     }
 
@@ -291,13 +291,12 @@ internal sealed class MainForm : Form
     };
 
     /// <summary>The header buttons of the view and tab shown now.</summary>
-    private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_advancedButtons.Contains(b) || SettingsShown(IsAdvanced, _tabs.SelectedIndex));
+    private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_hideOnServiceTabs.Contains(b) || SettingsShown(IsAdvanced, _tabs.SelectedIndex));
 
     /// <summary>
-    /// Settings is on the header in the Advanced view on Pool causes. The Simple view has Clear now alone, and so has the
-    /// smaller header of the Services tabs, as the design has them.
+    /// Simple always has Settings, even after switching back from a compact Advanced tab.
     /// </summary>
-    internal static bool SettingsShown(bool advanced, int tab) => advanced && tab == 0;
+    internal static bool SettingsShown(bool advanced, int tab) => !advanced || tab == 0;
 
     /// <summary>
     /// Shows the Advanced view (the graph with its 1 h / 6 h / 24 h choice and stats above the tabs, Clear now and Settings)
@@ -451,7 +450,7 @@ internal sealed class MainForm : Form
     {
         if (_buttons.Controls.Count == 0) return;
         bool settings = SettingsShown(IsAdvanced, _tabs.SelectedIndex);
-        foreach (var b in _advancedButtons) if (b.Visible != settings) b.Visible = settings;
+        foreach (var b in _hideOnServiceTabs) if (b.Visible != settings) b.Visible = settings;
         LayoutHeader(_header, _headerView, _buttons, ShownButtons.ToList(), ClientSize.Width, IsAdvanced, _tabs.SelectedIndex);
     }
 
@@ -571,7 +570,7 @@ internal sealed class MainForm : Form
         if (saturatedBusiest is not null)
             parts.Add(saturatedBusiest.Length > 0 ? $"Your PC is saturated; busiest: {saturatedBusiest}." : "Your PC is saturated: every core is busy.");
         if (parts.Count == 0 && state != TrayState.Green)
-            parts.Add((state == TrayState.Red ? "PoolWatch sees a real risk." : "PoolWatch is watching something that grew.") + " Pool causes in the Advanced view has the details.");
+            parts.Add((state == TrayState.Red ? "AI Dev Companion sees a real risk." : "AI Dev Companion is watching something that grew.") + " Pool causes in the Advanced view has the details.");
         var tone = state switch
         {
             TrayState.Red => HeaderTone.Risk,
@@ -624,7 +623,7 @@ internal sealed class MainForm : Form
     private void OpenFeature(DiscoveryCard card)
     {
         if (FeatureTab(card.Id) is { } tab) ShowAdvanced(tab);
-        else MessageBox.Show(this, Discovery.MarkHowTo(_engine.Settings.MarkHotkey is { Length: > 0 } keys ? keys : null), "PoolWatch: mark a slow moment");
+        else MessageBox.Show(this, Discovery.MarkHowTo(_engine.Settings.MarkHotkey is { Length: > 0 } keys ? keys : null), "AI Dev Companion: mark a slow moment");
     }
 
     /// <summary>The Advanced view's tab a feature card opens (0 Pool causes, 1 Services); null for one that explains instead (Mark).</summary>
@@ -931,7 +930,7 @@ internal sealed class MainForm : Form
             {
                 SetTitle("Nothing stands out right now");
                 SetText(_detailText, "No pool tag is growing, no incident is open, and no process is piling up handles or pool. When something grows, " +
-                    "it is listed here with what it grew, what PoolWatch's own clears freed of it, how fast it grows, the likely cause and how sure PoolWatch is.", DetailsPane.NothingListed);
+                    "it is listed here with what it grew, what AI Dev Companion's own clears freed of it, how fast it grows, the likely cause and how sure AI Dev Companion is.", DetailsPane.NothingListed);
             }
             else
             {
@@ -1020,16 +1019,16 @@ internal sealed class MainForm : Form
     /// it whole first, with both ends of events.csv from memory.
     /// </summary>
     internal static string LiveFolderNote(DateTime? writtenUtc) =>
-        "These details are live, from PoolWatch's memory. While the incident is open PoolWatch writes its report folder within its disk " +
+        "These details are live, from AI Dev Companion's memory. While the incident is open AI Dev Companion writes its report folder within its disk " +
         "budget, so on a busy PC the folder can be behind them" + (writtenUtc is { } w ? $" (its report was last written at {Fmt.Stamp(w)})" : " (its report is being written)") +
         ": report.md and report.json at each refresh the budget has room for, the timeline chart and the CSV files when it has room to spare, " +
         "and all of it when the incident closes. Until then events.csv holds up to the first 500 events from where the incident's window started " +
-        "when the file was begun (fewer while the budget holds rows back; the first PoolWatch still held, when it had already let go of events from " +
-        "there, which the file then says; a re-opened incident's holds both ends as its last close wrote them). PoolWatch " +
+        "when the file was begun (fewer while the budget holds rows back; the first AI Dev Companion still held, when it had already let go of events from " +
+        "there, which the file then says; a re-opened incident's holds both ends as its last close wrote them). AI Dev Companion " +
         "measures the growth's start again as it goes on, and the first events follow the window's start, at most every 10 minutes: a file that " +
         "is still being filled starts again from the new start, one whose last row says to when it holds its events stays as written until the incident closes, and report.md " +
         "says where the file's rows are from and where the window starts now whenever the two differ. When the incident closes with more events " +
-        "than those first 500, PoolWatch replaces the file with both ends of the window as it is measured then: the first events and the latest up to the " +
+        "than those first 500, AI Dev Companion replaces the file with both ends of the window as it is measured then: the first events and the latest up to the " +
         "window's end, up to 500 of each, and a row between them saying how many events were left " +
         "out, if any were. Export report writes the folder whole first. Its zip has both ends of events.csv, from memory, with a report.md that counts them.";
 

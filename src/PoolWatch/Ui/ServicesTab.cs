@@ -204,13 +204,13 @@ internal sealed class ServicesTab
     /// </summary>
     private void Apply(IReadOnlyList<string> ticked, string via)
     {
-        if (ticked.Count == 0) { MessageBox.Show(_owner, "Tick the services to turn off first.", "PoolWatch"); return; }
+        if (ticked.Count == 0) { MessageBox.Show(_owner, "Tick the services to turn off first.", "AI Dev Companion"); return; }
         var (change, offAlready) = ServicesPageText.ApplyPlan(ticked, _options);
-        if (change.Count == 0) { MessageBox.Show(_owner, ServicesPageText.AllOffAlready(ticked.Count), "PoolWatch"); return; }
+        if (change.Count == 0) { MessageBox.Show(_owner, ServicesPageText.AllOffAlready(ticked.Count), "AI Dev Companion"); return; }
         bool Unknown(string n) => _options.FirstOrDefault(o => o.Service.Name.Equals(n, StringComparison.OrdinalIgnoreCase))?.Group == ServiceGroup.Unknown;
-        if (MessageBox.Show(_owner, ServicesPageText.ApplyQuestion(change, offAlready, ServicesPageText.ToManual(change, _options)), "PoolWatch: turn off services",
+        if (MessageBox.Show(_owner, ServicesPageText.ApplyQuestion(change, offAlready, ServicesPageText.ToManual(change, _options)), "AI Dev Companion: turn off services",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
-        if (change.Any(Unknown) && MessageBox.Show(_owner, "Some are services of other apps that PoolWatch does not recognise. Turn them off too?", "PoolWatch",
+        if (change.Any(Unknown) && MessageBox.Show(_owner, "Some are services of other apps that AI Dev Companion does not recognise. Turn them off too?", "AI Dev Companion",
                 MessageBoxButtons.YesNo) != DialogResult.Yes)
             change = change.Where(n => !Unknown(n)).ToList();
         Run(() => Services.Apply(change, via));
@@ -223,7 +223,7 @@ internal sealed class ServicesTab
     private void DoRestore(string? service)
     {
         var services = Services;
-        if (ServicesPageText.StopsBeforeRestore(service, services) is { } nothing) { MessageBox.Show(_owner, nothing, "PoolWatch"); return; }
+        if (ServicesPageText.StopsBeforeRestore(service, services) is { } nothing) { MessageBox.Show(_owner, nothing, "AI Dev Companion"); return; }
         // Services the profile applied at start lists, which Put back turns on: they stay on only out of it, so it asks
         // first (also for one service whose row was read before its change was saved). Only the services the question
         // names come out of the profile; one turned off after it was asked stays in it, and the result says so.
@@ -232,7 +232,7 @@ internal sealed class ServicesTab
         if (profile is not null)
         {
             string keep = ProfileText.KeepsOn(profile, held, all: service is null, service is null ? "Put all back" : "Put back");
-            if (MessageBox.Show(_owner, keep + (service is null ? "\n\nPut all back?" : $"\n\nPut {service} back?"), service is null ? "PoolWatch: put all back" : "PoolWatch: put back a service",
+            if (MessageBox.Show(_owner, keep + (service is null ? "\n\nPut all back?" : $"\n\nPut {service} back?"), service is null ? "AI Dev Companion: put all back" : "AI Dev Companion: put back a service",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             named = held; // exactly the services the question named
         }
@@ -251,7 +251,7 @@ internal sealed class ServicesTab
     /// <summary>Put back the selected service: exactly what PoolWatch saved before changing it (and start it if it was running).</summary>
     private void RestoreSelected()
     {
-        if (SelectedService() is not { } o) { MessageBox.Show(_owner, "Select a service first.", "PoolWatch"); return; }
+        if (SelectedService() is not { } o) { MessageBox.Show(_owner, "Select a service first.", "AI Dev Companion"); return; }
         if (o.PoolWatchChange is not { } c)
         {
             // Not in the record as last read: nothing to put back, unless the record could not be read (Put back then says why).
@@ -262,7 +262,7 @@ internal sealed class ServicesTab
             : ServicePlan.RunningNotKnown(c, o.Service)
                 ? " (it is not started: PoolWatch does not know whether it was running when it was turned off)" : "";
         string keep = ServicePlan.OnAfterRestore(c, o.Catalogue) && ProfileText.RestoreKeepsOn(_profileStore.Current, [o.Service.Name], action: "Put back") is { } k ? "\n\n" + k : "";
-        if (MessageBox.Show(_owner, $"Put {o.Service.Name} back to {c.OriginalStart}{again}?{keep}", "PoolWatch: put back a service", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+        if (MessageBox.Show(_owner, $"Put {o.Service.Name} back to {c.OriginalStart}{again}?{keep}", "AI Dev Companion: put back a service", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         var services = Services;
         IReadOnlyList<string> named = keep.Length > 0 ? [o.Service.Name] : [];
         Run(() => _profileStore.RestoreKeepingOn(services, o.Service.Name, named));
@@ -271,14 +271,14 @@ internal sealed class ServicesTab
     /// <summary>"Set the selected service to its Windows default", for a service that is off outside PoolWatch (through the same gate; it can be put back).</summary>
     private void RestoreSelectedToDefault()
     {
-        if (SelectedService() is not { } o) { MessageBox.Show(_owner, "Select a service first.", "PoolWatch"); return; }
+        if (SelectedService() is not { } o) { MessageBox.Show(_owner, "Select a service first.", "AI Dev Companion"); return; }
         if (!o.CanRestoreDefault)
         {
             string why = o.Group == ServiceGroup.Protected ? "it is a protected service"
                 : o.PoolWatchChange is not null ? "PoolWatch changed it: use Put back"
                 : o.OffOutsidePoolWatch != ServicePlan.OffOutside ? "it is not off outside PoolWatch"
                 : "PoolWatch does not know its Windows default start type (set it in services.msc)";
-            MessageBox.Show(_owner, $"{o.Service.Name}: not offered: {why}.", "PoolWatch");
+            MessageBox.Show(_owner, $"{o.Service.Name}: not offered: {why}.", "AI Dev Companion");
             return;
         }
         // A default that is on would be turned off again by the profile applied at start, if it lists the service: it is said,
@@ -286,7 +286,7 @@ internal sealed class ServicesTab
         string keep = ServicePlan.OnAfterDefault(o)
             && ProfileText.RestoreKeepsOn(_profileStore.Current, [o.Service.Name], action: "Set to its Windows default") is { } k ? "\n\n" + k : "";
         if (MessageBox.Show(_owner, $"Set {o.Service.Name} back to its Windows default ({o.WindowsDefault})?\n\nIt starts at the next boot or when something asks for it. " +
-                $"Your current setting (Disabled) is saved first, so you can put it back.{keep}", "PoolWatch: Windows default", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+                $"Your current setting (Disabled) is saved first, so you can put it back.{keep}", "AI Dev Companion: Windows default", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         var services = Services;
         bool named = keep.Length > 0;
         Run(() => _profileStore.DefaultKeepingOn(services, o, named));
@@ -311,7 +311,7 @@ internal sealed class ServicesTab
                     _state.ApplyFinished();
                     Refresh(); // the list is read again: its buttons wait for that read
                     string msg = t.IsFaulted ? t.Exception!.GetBaseException().Message : ServicesPageText.ResultMessage(t.Result, none);
-                    MessageBox.Show(_owner, msg, "PoolWatch: services");
+                    MessageBox.Show(_owner, msg, "AI Dev Companion: services");
                 });
             }
             catch (InvalidOperationException) { } // the window is closing

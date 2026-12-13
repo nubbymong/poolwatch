@@ -85,11 +85,11 @@ public class GrowthViewTests
         Assert.Equal(0f, day.X(End.AddHours(-24), 960));
         Assert.Equal(960f, day.X(End, 960));
         Assert.Equal(940f, day.X(started, 960), 0.01);
-        Assert.Equal($"Before PoolWatch started ({Clock(started)})", ChartSpan.BandLabel(started, End));
+        Assert.Equal($"Before AI Dev Companion started ({Clock(started)})", ChartSpan.BandLabel(started, End));
         // A start before today says its day, as the clear marks do.
         var yesterday = End.AddHours(-20);
         string day2 = yesterday.ToLocalTime().Date < End.ToLocalTime().Date ? "yesterday " : "";
-        Assert.Equal($"Before PoolWatch started ({day2}{Clock(yesterday)})", ChartSpan.BandLabel(yesterday, End));
+        Assert.Equal($"Before AI Dev Companion started ({day2}{Clock(yesterday)})", ChartSpan.BandLabel(yesterday, End));
     }
 
     [Theory]
@@ -110,7 +110,7 @@ public class GrowthViewTests
         Assert.Equal(layout.Plot.Left, layout.Band.Left);
         Assert.InRange(layout.Band.Width, layout.Plot.Width * before - 2, layout.Plot.Width * before + 2);
         Assert.False(layout.BandLabel.IsEmpty);
-        Assert.StartsWith("Before PoolWatch started", chart.BandWords);
+        Assert.StartsWith("Before AI Dev Companion started", chart.BandWords);
         // The time labels cover the whole window: the first one sits near the plot's left edge, before the start.
         Assert.True(layout.XLabels[0].Left < layout.Band.Right, $"the first time label at {layout.XLabels[0]} is after the band {layout.Band}");
     }
@@ -299,7 +299,7 @@ public class GrowthViewTests
         var before = Paint(chart).Band;
         chart.SetData(Series(150));
         var after = Paint(chart).Band;
-        Assert.Equal($"Before PoolWatch started ({Clock(End.AddMinutes(-150))})", chart.BandWords);
+        Assert.Equal($"Before AI Dev Companion started ({Clock(End.AddMinutes(-150))})", chart.BandWords);
         Assert.True(after.Width > before.Width);
     }
 

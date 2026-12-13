@@ -478,10 +478,10 @@ internal static class PoolCauses
     internal const string NonPagedTitle = "Non-paged pool over the limit", GrowingTitle = "Kernel pool growing";
 
     /// <summary>Where a notice that names no cause sends you: its own click opens the window.</summary>
-    internal const string ClickForDetails = "Click here to open PoolWatch for details.";
+    internal const string ClickForDetails = "Click here to open AI Dev Companion for details.";
 
-    /// <summary>The same, in the notice that stays, which has an Open PoolWatch button (<see cref="StayingNotice"/>).</summary>
-    internal const string OpenForDetails = "Open PoolWatch for details.";
+    /// <summary>The same, in the notice that stays, which has an Open app button (<see cref="StayingNotice"/>).</summary>
+    internal const string OpenForDetails = "Open app for details.";
 
     /// <summary>
     /// The tray's notice when a growth incident opens, in the status line's words, the headline as its title (the toast

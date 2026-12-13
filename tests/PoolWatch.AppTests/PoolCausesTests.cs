@@ -317,7 +317,7 @@ public class PoolCausesTests
         // A weaker suspect is not named, as on the status line: growth often goes away by itself.
         var weak = Process("Leaker.exe");
         weak.Confidence = Confidence.Correlated;
-        var details = new NoticeText("Kernel pool: Open files (File) is growing", "Click here to open PoolWatch for details.");
+        var details = new NoticeText("Kernel pool: Open files (File) is growing", "Click here to open AI Dev Companion for details.");
         Assert.Equal(details, PoolCauses.IncidentNotice(Open(suspects: [weak]), info, Running));
         Assert.Equal(details, PoolCauses.IncidentNotice(Open(), info, Running));
         // A cause nobody knows by a name is not named either.
@@ -332,7 +332,7 @@ public class PoolCausesTests
         var other = new Incident { Id = "20261027-140000-Abcd-64636241", Dir = @"C:\data\incidents\y", Tag = PoolTag.Parse("Abcd"), Kind = IncidentKind.Growth };
         var longOne = PoolCauses.IncidentNotice(other, wordy, Running)!;
         Assert.Equal("Kernel pool growing", longOne.Title);
-        Assert.Equal("Kernel pool: Receive buffers of the example network (Abcd, examplenetworkdriver.sys) is growing. Click here to open PoolWatch for details.", longOne.Text);
+        Assert.Equal("Kernel pool: Receive buffers of the example network (Abcd, examplenetworkdriver.sys) is growing. Click here to open AI Dev Companion for details.", longOne.Text);
         foreach (var notice in new[] { PoolCauses.IncidentNotice(strong, info, Running)!, total!, details, longOne })
         {
             Assert.DoesNotMatch(new Regex(@"\.exe\b|\(PID \d+\)|>"), notice.Title + " " + notice.Text); // no exe, no PID, no detector rule
@@ -361,8 +361,8 @@ public class PoolCausesTests
         Assert.Equal("Open files (File), with " + Words, row.What);
         Assert.StartsWith(row.What + ": ", row.Title);
         // The notice says it as its title, the headline (in capitals: it starts the title). It stays until it is closed, and
-        // its way to the details is its Open PoolWatch button, not a click on it.
-        Assert.Equal(new NoticeText("Non-paged pool over the limit", "Kernel pool: Open files (File) is growing. Open PoolWatch for details.", Stays: true),
+        // its way to the details is its Open app button, not a click on it.
+        Assert.Equal(new NoticeText("Non-paged pool over the limit", "Kernel pool: Open files (File) is growing. Open app for details.", Stays: true),
             PoolCauses.IncidentNotice(Open(IncidentKind.NonPagedTotal), new TagInfo("<unknown>", "File objects", "pooltag.txt"), Running));
         Assert.Equal(NoticeWindow.OpenLabel + " for details.", PoolCauses.OpenForDetails);
         // Every other notice is one by the clock.
@@ -465,7 +465,7 @@ public class PoolCausesTests
         // The non-paged pool goes over its limit and keeps rising, and this tag's non-paged part rises with it: told at the
         // next refresh, once.
         rising.Add(growth.Tag);
-        Assert.Equal(new[] { new NoticeText("Kernel pool: Open files (File) is growing", "Click here to open PoolWatch for details.") }, notices.TurnedRed(open, attention));
+        Assert.Equal(new[] { new NoticeText("Kernel pool: Open files (File) is growing", "Click here to open AI Dev Companion for details.") }, notices.TurnedRed(open, attention));
         Assert.Empty(notices.TurnedRed(open, attention));
         // Opened while it is part of that rise: told as it opens.
         var second = New("second");

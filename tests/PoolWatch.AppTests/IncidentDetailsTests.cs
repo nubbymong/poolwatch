@@ -70,7 +70,7 @@ public sealed class IncidentDetailsTests : IDisposable
     {
         var written = new DateTime(2026, 11, 9, 23, 14, 0, DateTimeKind.Utc);
         string note = MainForm.LiveFolderNote(written);
-        Assert.StartsWith("These details are live, from PoolWatch's memory.", note);
+        Assert.StartsWith("These details are live, from AI Dev Companion's memory.", note);
         Assert.Contains($"(its report was last written at {PoolWatch.Core.Detection.Fmt.Stamp(written)})", note);
         Assert.Contains("the timeline chart and the CSV files when it has room to spare", note);
         Assert.Contains("Export report writes the folder whole first.", note);
@@ -100,11 +100,11 @@ public sealed class IncidentDetailsTests : IDisposable
         Assert.Contains("return a.Incidents.ExportFilesNow(a.History, i);", snapshot);
         string note = MainForm.LiveFolderNote(null);
         Assert.Contains("Until then events.csv holds up to the first 500 events from where the incident's window started when the file was begun (fewer while the budget holds " +
-                        "rows back; the first PoolWatch still held, when it had already let go of events from there, which the file then says; " +
-                        "a re-opened incident's holds both ends as its last close wrote them). PoolWatch measures the growth's start again as it goes on, and the first events " +
+                        "rows back; the first AI Dev Companion still held, when it had already let go of events from there, which the file then says; " +
+                        "a re-opened incident's holds both ends as its last close wrote them). AI Dev Companion measures the growth's start again as it goes on, and the first events " +
                         "follow the window's start, at most every 10 minutes: a file that is still being filled starts again from the new start, one whose last row says to when it holds its events stays " +
                         "as written until the incident closes, and report.md says where the file's rows are from and where the window starts now whenever the two differ. " +
-                        "When the incident closes with more events than those first 500, PoolWatch replaces the file with both ends of the window as it is measured then: " +
+                        "When the incident closes with more events than those first 500, AI Dev Companion replaces the file with both ends of the window as it is measured then: " +
                         "the first events and the latest up to the window's end, up to 500 of each, and a " +
                         "row between them saying how many events were left out, if any were.", note);
         Assert.Contains("Its zip has both ends of events.csv, from memory, with a report.md that counts them.", note);

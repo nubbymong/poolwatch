@@ -88,7 +88,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
         "A report each time the pool grows: what grew, the programs behind it,\nand a draft bug report for whoever makes the cause. " +
         "Most people need nothing more.\n" + Setup.SetupText.ReportsCost;
     public const string DetailedTip =
-        "The reports, plus a record of everything PoolWatch watches, all day:\nthe pool and its memory tags, programs and their handles, services, " +
+        "The reports, plus a record of everything AI Dev Companion watches, all day:\nthe pool and its memory tags, programs and their handles, services, " +
         "and every program started.\nUp to about 60 MB a day on a PC doing heavy agentic coding.";
     public const string CleanUpTip = "Reports, records and exports are deleted once nothing in them was written for this long,\ncounted in the PC's awake time.";
 
@@ -100,7 +100,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     /// <summary>The lines under the box, always shown: what you will notice, how long it lasts and how to stop it.</summary>
     public const string TokenGuardHint =
         "While it is on, other programs can bring their windows to the front by themselves and take your keystrokes; most people find that rare. " +
-        "It lasts until you sign out, and PoolWatch turns it on again each time it starts, until you untick this to end it.";
+        "It lasts until you sign out, and AI Dev Companion turns it on again each time it starts, until you untick this to end it.";
     /// <summary>
     /// The box's tooltip, one sentence a line (a tooltip wraps only at the screen's edge). True to
     /// <see cref="Core.TokenGuard.GuardPolicy"/>: the workaround goes on unless two tests in a row on the build were clean, and
@@ -108,10 +108,10 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     /// </summary>
     public const string TokenGuardTip =
         "Windows 11 24H2 and 25H2 leak a little of the kernel pool each time one program starts another.\n" +
-        "PoolWatch checks for the leak when it starts, and when you turn this on.\n" +
+        "AI Dev Companion checks for the leak when it starts, and when you turn this on.\n" +
         "Unless two tests in a row on this build found none, it turns the workaround on.\n" +
-        "Windows lets only the program in front turn it on, so PoolWatch may ask you for one click.\n" +
-        "Unticking this puts back the setting PoolWatch changed; Save says if Windows did not allow it.";
+        "Windows lets only the program in front turn it on, so AI Dev Companion may ask you for one click.\n" +
+        "Unticking this puts back the setting AI Dev Companion changed; Save says if Windows did not allow it.";
 
     /// <summary>The update notices' box and the line under it, as the setup guide says them.</summary>
     public const string UpdatesLabel = "Tell me when a new version is out.";
@@ -123,28 +123,28 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     public const string NoticesHint = "Notices about the kernel pool. The token-leak guard's need your click and always appear.";
     /// <summary>The choices' tooltips, a line each (a tooltip wraps only at the screen's edge): what each lets through.</summary>
     public const string EveryGrowthTip =
-        "A notice by the clock for each growth PoolWatch finds,\nand when the non-paged pool goes over its limit.\nA click on a notice opens PoolWatch.";
+        "A notice by the clock for each growth AI Dev Companion finds,\nand when the non-paged pool goes over its limit.\nA click on a notice opens AI Dev Companion.";
     public const string NeedsAttentionTip =
         "Only for what turns the tray icon red:\nthe non-paged pool over its limit and still rising, and each growth that is part of that rise,\nor a growth whose cause a trace confirmed.";
     public const string NoticesOffTip = "No notice about the kernel pool.\nThe tray icon still shows its colour, and the window shows what grew.";
 
     /// <summary>What Save says: which settings apply at once, and that the rest wait for the next start.</summary>
     public const string Saved =
-        "Saved. Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now; any other change applies the next time PoolWatch starts.";
+        "Saved. Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now; any other change applies the next time AI Dev Companion starts.";
 
     /// <summary>What Save says when PoolWatch was started with --config, whose file it never writes (nor its own settings then).</summary>
     public const string NotSavedWithConfig =
-        "Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. Nothing is saved for the next time PoolWatch starts: " +
+        "Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. Nothing is saved for the next time AI Dev Companion starts: " +
         "it was started with --config, so it keeps no settings.";
 
     /// <summary>The line at the bottom of the form.</summary>
     public const string WhenChangesApply =
         "Start at logon changes as soon as you tick it. Save puts automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup into effect at once; " +
-        "deeper capture and the other settings under Advanced apply the next time PoolWatch starts.";
+        "deeper capture and the other settings under Advanced apply the next time AI Dev Companion starts.";
 
     /// <summary>The one-line explanation under Deeper capture, honest about whether it does anything with the current settings.</summary>
     public static string DeeperCaptureHint(Settings s) =>
-        "Traces PoolWatch records by itself also record file activity, which helps name the process behind the growth (a heavier trace)." +
+        "Traces AI Dev Companion records by itself also record file activity, which helps name the process behind the growth (a heavier trace)." +
         // The governor: a pool alert records only with CaptureOnAlert, a lag trip only with CpuTraceEnabled (CaptureGovernor).
         (s.CaptureOnAlert || s.CpuTraceEnabled ? "" : " It has no effect yet: turn on a trace for new incidents under Advanced first.");
 
@@ -167,7 +167,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     /// (<see cref="Recommendation.TurnsOnUrgentClear"/>): said on the card before the click, as PoolWatch says it after
     /// (<see cref="Core.Changes.ChangeWords.AutoClearUrgent"/>), and where to turn it off.
     /// </summary>
-    public const string UrgentToo = "PoolWatch then also clears at once while the non-paged pool is over its limit and rising; Settings can turn that off.";
+    public const string UrgentToo = "AI Dev Companion then also clears at once while the non-paged pool is over its limit and rising; Settings can turn that off.";
 
     /// <summary>
     /// The line under automatic clearing: first what a clear is like while it runs, then the spacing rule from
@@ -202,7 +202,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     /// <see cref="Core.Cache.ClearPolicy.UrgentNow"/>.
     /// </summary>
     public static string UrgentTip(Settings s) =>
-        $"When the non-paged pool is over {Setup.SetupText.Gb(Math.Max(s.NonPagedTotalAlertBytes, Settings.MinNonPagedAlertBytes) / (double)(1L << 30))} and still climbing fast, PoolWatch empties the cache at once,\n" +
+        $"When the non-paged pool is over {Setup.SetupText.Gb(Math.Max(s.NonPagedTotalAlertBytes, Settings.MinNonPagedAlertBytes) / (double)(1L << 30))} and still climbing fast, AI Dev Companion empties the cache at once,\n" +
         "without waiting for the next clear: " +
         (Core.Cache.ClearPolicy.UrgentMode(s) == Core.Cache.ClearMode.LowPriority ? "the light clear, as the Advanced settings ask for light clears only.\n" : "the full clear.\n") +
         $"At least 10 minutes apart; several in a row wait longer, up to {Math.Max(30, s.AutoClearMinMinutes):0} minutes.\n" +

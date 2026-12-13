@@ -348,7 +348,7 @@ public class UntrustedInputPropertyTests
         {
             if (!ReleasePage.IsValid(url)) return;
             string tagPage = Assert.Single(paths.Select(p => p + "tag/"), p => url.StartsWith(p, StringComparison.Ordinal));
-            Assert.InRange(url.Length, tagPage.Length + 1, 200);
+            Assert.InRange(url.Length, tagPage.Length + 1, ReleasePage.MaxLength);
             string tag = url[tagPage.Length..];
             Assert.DoesNotContain("..", tag);
             Assert.All(tag, c => Assert.True(char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_', url));
