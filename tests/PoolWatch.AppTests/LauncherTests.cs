@@ -630,10 +630,13 @@ public sealed class LauncherTests
             string source = File.ReadAllText(Path.Combine(root, project));
             Assert.Contains("<Product>AI Dev Companion</Product>", source);
             Assert.Contains("<AssemblyTitle>AI Dev Companion</AssemblyTitle>", source);
-            Assert.Contains("<AssemblyName>PoolWatch</AssemblyName>", source);
         }
+        string app = File.ReadAllText(Path.Combine(root, "src/PoolWatch/PoolWatch.csproj"));
+        Assert.Contains("<AssemblyName>PoolWatch</AssemblyName>", app);
+        string launcherProject = LauncherSource("PoolWatch.Launcher.csproj");
+        Assert.Contains("<AssemblyName>PoolWatch.Launcher</AssemblyName>", launcherProject);
+        Assert.Contains("""<AssemblyName Condition="'$(PublishAot)' == 'true'">PoolWatch</AssemblyName>""", launcherProject);
     }
-
 
     [Fact]
     public void OnCtrlCTheLauncherKeepsWaitingForPoolWatchButAClosingConsoleEndsIt()

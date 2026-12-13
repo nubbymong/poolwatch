@@ -286,7 +286,7 @@ public class LogonTaskTests
     [InlineData("--other-mode", null, You, InteractiveToken, true, "with \"--other-mode\" rather than --tray")]
     [InlineData("--tray --out C:\\Users\\alice\\x", null, You, InteractiveToken, true, "rather than --tray")]
     [InlineData("", null, You, InteractiveToken, true, "rather than --tray")]
-    [InlineData("--tray", @"C:\Users\alice\Downloads", You, InteractiveToken, true, @"it starts PoolWatch in C:\Users\alice\Downloads")]
+    [InlineData("--tray", @"C:\Users\alice\Downloads", You, InteractiveToken, true, @"it starts AI Dev Companion in C:\Users\alice\Downloads")]
     [InlineData("--tray", null, Other, InteractiveToken, true, @"it runs as PC\bob, not as you")]
     [InlineData("--tray", null, null, InteractiveToken, true, "an account AI Dev Companion could not read")]
     [InlineData("--tray", null, You, 1 /* a stored password */, true, "does not run in your session")]

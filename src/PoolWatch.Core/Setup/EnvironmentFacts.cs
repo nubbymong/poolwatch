@@ -230,7 +230,7 @@ public sealed record EnvironmentFacts
         string insider = InsiderChannel switch { null => "", "" => " (Insider)", var channel => $" (Insider, {channel} channel)" };
         lines.Add($"{version}{insider}, build {Build}");
         lines.Add(Architecture == "ARM64"
-            ? "ARM64 processor. This PoolWatch is built for x64 and is not tested on ARM yet."
+            ? "ARM64 processor. AI Dev Companion runs through Windows x64 emulation on this PC."
             : "64-bit (x64)");
         if (RamBytes > 0) lines.Add($"{Math.Max(1, Math.Round(RamBytes / (double)(1L << 30)))} GB of memory");
         var devDrives = Volumes.Where(v => v.IsDevDrive == true).ToList();
@@ -239,7 +239,7 @@ public sealed record EnvironmentFacts
         if (AiTools.Count > 0) lines.Add("AI tools: " + string.Join(", ", AiTools.Select(t => t.Name)));
         if (devDrives.Count > 0 || AiTools.Count > 0)
             lines.Add("Why this matters: AI coding tools and Dev Drives work with many thousands of files, and Windows keeps details of " +
-                      "recently used files in the kernel pool, which can grow by gigabytes. PoolWatch watches it and can clear it.");
+                      "recently used files in the kernel pool, which can grow by gigabytes. AI Dev Companion watches it and can clear standby memory.");
         return lines;
     }
 

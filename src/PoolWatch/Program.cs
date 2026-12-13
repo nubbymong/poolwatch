@@ -101,7 +101,11 @@ internal static class Program
 
     /// <summary>Match Setup's Windows 11 floor while keeping uninstall and recovery available.</summary>
     internal static bool MeetsWindowsFloor(Version windows, CommandLineOptions opt) =>
-        windows >= new Version(10, 0, 22000) || opt.StopRunning || opt.UninstallCleanup || opt.ChangesDump is not null;
+        windows >= new Version(10, 0, 22000) ||
+        ((opt.StopRunning || opt.UninstallCleanup || opt.ChangesDump is not null) &&
+         !opt.Headless && !opt.Tray && opt.UiSmokeSeconds is null &&
+         !opt.SelfTest && opt.Mark is null && opt.CacheSetup is null && opt.TokenLeakTest is null &&
+         opt.ServicesDump is null && opt.ServiceOff is null && opt.ServiceRestore is null && opt.TasksDump is null);
 
     /// <summary>Only an explicit desktop start gets a dialog. The refusal never opens the data folder.</summary>
     internal static int RefuseUnsupportedWindows(CommandLineOptions opt, Telling tell)
@@ -232,7 +236,7 @@ internal static class Program
         try { return new Engine.AppPaths(opt.OutDir).OpenLog().Info; }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("PoolWatch's log could not be opened: " + ex.Message);
+            Console.Error.WriteLine("The AI Dev Companion log could not be opened: " + ex.Message);
             return _ => { };
         }
     }

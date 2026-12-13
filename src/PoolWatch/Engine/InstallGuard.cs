@@ -134,7 +134,7 @@ internal static partial class InstallGuard
                 "AI Dev Companion does not check them all. " + reinstall,
             OpenBecause.TooDeepInItsFolder =>
                 start + $"{open.Folder} holds folders more than {MaxDepthInItsFolder} levels deep ({open.Program}), far deeper than " +
-                "PoolWatch's own, so AI Dev Companion does not check them all. " + reinstall,
+                "the app normally needs, so AI Dev Companion does not check them all. " + reinstall,
             _ => start + $"The permissions of {open.Folder} or a folder above it let users without administrator rights change what is " +
                  "in it. " + reinstall,
         };

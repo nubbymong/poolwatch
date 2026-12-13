@@ -117,7 +117,7 @@ public sealed class TrayAppNoticeTests
         Assert.Equal(1, asked);
         Assert.Empty(said);
         Start([], listens: false); // a headless run holds the mutex, or the tray app runs in another session
-        Assert.Equal(["box: PoolWatch is already running (see the tray)."], said);
+        Assert.Equal(["box: AI Dev Companion is already running (see the tray)."], said);
         said.Clear();
         asked = 0;
         Start(["--tray"], listens: true);

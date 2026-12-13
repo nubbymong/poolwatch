@@ -447,6 +447,7 @@ public sealed class CommandLineTests
         { "console", ["--headless"], true, false },
         { "stop", ["--stop-running"], true, true },
         { "cleanup", ["--uninstall-cleanup"], true, true },
+        { "cleanup with retained changes", ["--uninstall-cleanup", "--keep-changes", "--append-summary"], true, true },
         { "changes dump", ["--changes-dump", "changes.json"], true, true },
     };
 
@@ -469,6 +470,33 @@ public sealed class CommandLineTests
             Assert.Empty(said.Boxes);
         else
             Assert.Equal([("AI Dev Companion requires Windows 11 or later.", "AI Dev Companion", MessageBoxIcon.Information)], said.Boxes);
+    }
+
+
+    public static TheoryData<string[]> ConflictingWindowsFloorModes => new()
+    {
+        ["--stop-running", "--selftest"],
+        ["--stop-running", "--headless"],
+        ["--stop-running", "--tray"],
+        ["--uninstall-cleanup", "--ui-smoke", "1"],
+        ["--changes-dump", "changes.json", "--mark", "a note"],
+        ["--uninstall-cleanup", "--remove-clear-cache"],
+        ["--uninstall-cleanup", "--services-dump", "services.json"],
+        ["--uninstall-cleanup", "--service-off", "Fax"],
+        ["--changes-dump", "changes.json", "--service-restore", "all"],
+        ["--uninstall-cleanup", "--tasks-dump", "tasks.json"],
+        [.. Helper, "--uninstall-cleanup"],
+    };
+
+    [Theory]
+    [MemberData(nameof(ConflictingWindowsFloorModes))]
+    public void ARecoverySwitchCannotAdmitAnotherOperationUnderTheWindowsFloor(string[] args)
+    {
+        var opt = CommandLineOptions.Parse(args);
+        Assert.Empty(opt.Errors);
+
+        Assert.False(Program.MeetsWindowsFloor(new Version(10, 0, 21999), opt));
+        Assert.True(Program.MeetsWindowsFloor(new Version(10, 0, 22000), opt));
     }
 
 
