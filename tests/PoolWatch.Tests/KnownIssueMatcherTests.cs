@@ -231,7 +231,8 @@ public class KnownIssueMatcherTests
         // The note's line about the action, with the actions in effect and the suggestions shown on these inputs.
         string? ActionLine(KnowledgeEvidence e, RecommendationInputs inputs, string id) =>
             Single(e with { ActionsOn = KnownActions.InEffect(inputs, DefaultLockTimeout) }, id).Note(RecommendationRules.OnEvidence(inputs))
-                .Split(Environment.NewLine).SingleOrDefault(l => l.StartsWith("PoolWatch "));
+                .Split(Environment.NewLine).SingleOrDefault(l => l.StartsWith("The app already ", StringComparison.Ordinal)
+                    || l.StartsWith("The app can ", StringComparison.Ordinal));
 
         // The hourly clear is on and each clear still frees gigabytes of ReFS records: the issue is named, as already handled.
         var refs = Cleared(Quiet() with { FileSystems = ["ReFS"] }, Now.AddHours(-1), ("Reff", 2048));

@@ -32,7 +32,7 @@ public static class RecommendationRules
             f.SignIn == SignInState.Starts ? Done(SignIn(f.SignIn), "The app starts when you sign in.")
                 : SignInStates.KeptOff(f.SignIn) ? Info(SignIn(f.SignIn), KeptOffText(f.SignIn)!)
                 : f.InstalledInProgramFiles ? SignIn(f.SignIn)
-                : Info(SignIn(f.SignIn), "Start at sign-in needs the app in Program Files. This copy runs from another folder."),
+                : Info(SignIn(f.SignIn), "Start at sign-in needs the app in Program Files. The installer can put it there."),
             // The two must never both run: with a RAMMap task of your own, replacing it IS the hourly clear.
             f.OwnClearTasks.Count > 0 ? ReplaceTask(i.AutoClearUrgent)
                 : i.AutoClearOn ? Done(Hourly(i.AutoClearUrgent), "The app clears the cache automatically.")

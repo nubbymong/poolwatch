@@ -94,6 +94,7 @@ public class RecommendationRulesTests
         var notInstalled = Row(Quiet(Facts() with { SignIn = SignInState.NoTask, InstalledInProgramFiles = false }), RecommendationId.StartAtSignIn);
         Assert.Equal(RecommendationState.Info, notInstalled.State);
         Assert.Equal("", notInstalled.Button);
+        Assert.Contains("Program Files", notInstalled.Why);
         Assert.Contains("installer", notInstalled.Why);
     }
 
