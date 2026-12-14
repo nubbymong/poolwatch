@@ -74,6 +74,23 @@ public sealed class StorageAgentEvidenceTests
         SyntheticResponse.Replace(SyntheticId, state.RequestId, StringComparison.Ordinal);
 
     [Fact]
+    public void SavedTrailRejectsUnknownShortcutCyclesAndOversizedRoutes()
+    {
+        var welcome = new StorageBaseline { Trail = [] };
+        var invitation = welcome with { Step = StorageStep.Invitation, Trail = [StorageStep.Welcome] };
+        Assert.True(StorageReview.IsValid(welcome));
+        Assert.True(StorageReview.IsValid(invitation));
+        Assert.True(StorageReview.IsValid(invitation with { Trail = null }));
+        Assert.False(StorageReview.IsValid(invitation with { Trail = [] }));
+        Assert.False(StorageReview.IsValid(invitation with { Trail = [StorageStep.Welcome, StorageStep.Overview] }));
+        Assert.False(StorageReview.IsValid(invitation with { Trail = [StorageStep.Welcome, StorageStep.Welcome] }));
+        Assert.False(StorageReview.IsValid(invitation with { Trail = [StorageStep.Welcome, (StorageStep)999] }));
+        Assert.False(StorageReview.IsValid(invitation with { Trail = new StorageStep[64] }));
+        Assert.False(StorageReview.IsValid(welcome with { Step = StorageStep.EnvironmentFacts,
+            Trail = [StorageStep.Welcome, StorageStep.Invitation, StorageStep.Environment] }));
+    }
+
+    [Fact]
     public void AnEmptyInventoryCanBeReviewedAndConfirmedWithoutAnAgent()
     {
         var local = new StorageBaseline

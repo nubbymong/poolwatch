@@ -146,6 +146,113 @@ public class StorageWatchWizardTests
         Assert.Equal(["environment", "installations"], discovery.Calls);
     }
 
+    [Theory]
+    [InlineData(StorageStep.Purpose, true)]
+    [InlineData(StorageStep.DriveProblem, true)]
+    [InlineData(StorageStep.DriveActivity, true)]
+    [InlineData(StorageStep.Causes, true)]
+    [InlineData(StorageStep.Overview, true)]
+    [InlineData(StorageStep.Overview, false)]
+    public async Task BackFollowsPersistedRoute(StorageStep origin, bool skip)
+    {
+        var discovery = new Discovery();
+        var store = new Store(new StorageBaseline());
+        using (var opening = new StorageWizardSession(discovery, store, upgrade: true))
+        {
+            Assert.True(opening.OpenDetails());
+            while (opening.State.Step < origin) await opening.NextAsync();
+            if (skip) opening.SkipToSetup();
+            else await opening.NextAsync();
+            Assert.Equal(StorageStep.Invitation, opening.State.Step);
+            Assert.True(opening.SaveForLater());
+        }
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        Assert.True(resumed.Back());
+        Assert.Equal(origin, resumed.State.Step);
+        while (resumed.Back())
+            Assert.True(resumed.State.Step < origin);
+        Assert.Equal(StorageStep.Welcome, resumed.State.Step);
+        await resumed.NextAsync();
+        Assert.True(resumed.Back());
+        Assert.Equal(StorageStep.Welcome, resumed.State.Step);
+        Assert.Empty(discovery.Calls);
+        Assert.Empty(resumed.State.RequestId);
+        Assert.False(resumed.State.PlanConfirmed);
+    }
+
+    [Fact]
+    public async Task LocalResultsReturnToAgentCheckWithoutRestoringConsent()
+    {
+        var discovery = new Discovery();
+        var store = new Store(ForAgent());
+        using (var opening = new StorageWizardSession(discovery, store, upgrade: true))
+        {
+            opening.SelectAgent(AgentChoice.Codex);
+            opening.Consent(true);
+            Preview(opening);
+            opening.ReviewLocally();
+            Assert.Equal(StorageStep.Review, opening.State.Step);
+            Assert.True(opening.SaveForLater());
+        }
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        Assert.True(resumed.Back());
+        Assert.Equal(StorageStep.AgentCheck, resumed.State.Step);
+        Assert.False(resumed.State.PlanConfirmed);
+        Assert.Empty(resumed.State.RequestId);
+        Assert.Empty(resumed.PreviewPrompt());
+        Assert.Empty(discovery.Calls);
+    }
+
+    [Theory]
+    [InlineData("Use local results")]
+    [InlineData("Clear response")]
+    public async Task KeepAnswerIsDefault(string action)
+    {
+        var store = new Store(ForAgent());
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        session.SelectAgent(AgentChoice.Codex);
+        session.Consent(true);
+        Preview(session);
+        await session.NextAsync(Reply(session.State.RequestId));
+        Assert.True(session.Back());
+        var accepted = session.State;
+        var questions = new List<string>();
+        using var form = new StorageWatchForm(session, confirmDiscard: question =>
+        {
+            questions.Add(question);
+            return false;
+        });
+
+        Click(Assert.Single(Children(form), c => c.Text == action));
+        Assert.Single(questions);
+        Assert.Equal(accepted, session.State);
+        Assert.Equal(accepted, store.Value);
+    }
+
+    [Theory]
+    [InlineData("Back")]
+    [InlineData("Save for later")]
+    [InlineData("Use local results")]
+    public async Task DraftSurvivesCancelledExit(string action)
+    {
+        using var session = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
+        session.SelectAgent(AgentChoice.Codex);
+        session.Consent(true);
+        Preview(session);
+        int questions = 0;
+        using var form = new StorageWatchForm(session, confirmDiscard: _ => { questions++; return false; });
+        var editor = Assert.Single(Children(form).OfType<TextBox>(), c => c.AccessibleName == "Agent response");
+        editor.Text = "synthetic unsubmitted response";
+        var before = session.State;
+
+        Click(Assert.Single(Children(form), c => c.Text == action));
+        Assert.Equal(1, questions);
+        Assert.Equal(before, session.State);
+        Assert.Equal("synthetic unsubmitted response", editor.Text);
+    }
+
     [Fact]
     public async Task OptionalIntroIsReachableAndCanBeSkippedWithoutReadingThePc()
     {
