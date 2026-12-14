@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -47,6 +48,63 @@ public class KnowledgePackTests
         Assert.True(issue is null == problem is not null);
         return problem;
     }
+
+    [Fact]
+    public void TheReviewedIssuesCanAllTravelInOneSnapshot()
+    {
+        var issues = new JsonArray(PackFiles().Select(file => JsonNode.Parse(File.ReadAllText(file))).ToArray());
+        var read = Assert.IsType<KnowledgeBase>(KnowledgeBase.ParseSnapshot(SnapshotBytes(issues)));
+        Assert.Equal("2037-03-15.3", read.Revision);
+        Assert.Empty(read.Problems);
+        Assert.Equal(KnowledgeBase.Embedded().Entries.Select(i => i.Id), read.Entries.Select(i => i.Id));
+        Assert.Equal(KnowledgeBase.Embedded().GrowthTags.Order(), read.GrowthTags.Order());
+    }
+
+    [Theory]
+    [InlineData("condition")]
+    [InlineData("action")]
+    [InlineData("duplicate id")]
+    [InlineData("duplicate property")]
+    [InlineData("link")]
+    [InlineData("issue size")]
+    [InlineData("snapshot size")]
+    [InlineData("issue count")]
+    [InlineData("empty")]
+    [InlineData("schema")]
+    [InlineData("revision")]
+    public void AnyIncompatibleIssueOrEnvelopeRejectsTheWholeSnapshot(string problem)
+    {
+        JsonObject valid = Valid();
+        JsonObject other = (JsonObject)valid.DeepClone();
+        other["id"] = "second-issue";
+        switch (problem)
+        {
+            case "condition": other["evidence"]![0]!["futureCondition"] = true; break;
+            case "action": other["actions"] = new JsonArray(JsonValue.Create("new-action")); break;
+            case "duplicate id": other["id"] = valid["id"]!.GetValue<string>(); break;
+            case "link": other["links"]![0]!["url"] = "https://example.invalid/test"; break;
+            case "issue size": other["$schema"] = new string('a', KnowledgeBase.MaxPackChars); break;
+        }
+        var issues = new JsonArray(valid, other);
+        if (problem == "issue count")
+            for (int index = 2; index <= KnowledgeBase.MaxEntries; index++)
+            {
+                var extra = (JsonObject)other.DeepClone();
+                extra["id"] = "issue-" + index;
+                issues.Add(extra);
+            }
+        if (problem == "empty") issues.Clear();
+        byte[] bytes = SnapshotBytes(issues, schema: problem == "schema" ? 2 : 1,
+            revision: problem == "revision" ? "2037-03-15.03" : "2037-03-15.3");
+        if (problem == "snapshot size") bytes = [.. bytes, .. Enumerable.Repeat((byte)' ', 128 * 1024)];
+        if (problem == "duplicate property")
+            bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace(
+                "\"fileSystems\":", "\"fileSystems\":[\"NTFS\"],\"fileSystems\":", StringComparison.Ordinal));
+        Assert.Null(KnowledgeBase.ParseSnapshot(bytes));
+    }
+
+    private static byte[] SnapshotBytes(JsonArray issues, int schema = 1, string revision = "2037-03-15.3") =>
+        Encoding.UTF8.GetBytes(new JsonObject { ["schemaVersion"] = schema, ["revision"] = revision, ["issues"] = issues }.ToJsonString());
 
     // ------------------------------------------------------------------ the shipped packs
 
