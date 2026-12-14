@@ -3,37 +3,18 @@ using System.Text;
 
 namespace PoolWatch.Core.Storage;
 
-/// <summary>The catalogue and the limits for a local Storage Watch snapshot.</summary>
+/// <summary>The limits and evidence requirements for a local Storage Watch snapshot.</summary>
 public static class StorageSnapshot
 {
     internal const string Unknown = "Unknown";
-    private const int MaxRows = 32;
+    public const int MaxRows = 32;
+    public const string NpmMethod = "npm";
+    public const string NpmEvidence = "GlobalPackage";
     private static readonly DateOnly EarliestDate = new(1990, 1, 1);
-
-    internal readonly record struct Variant(string Product, string Label, string Method, string MethodBasis)
-    {
-        internal bool Matches(string product, string label) => product == Product && label == Label;
-    }
-
-    /// <summary>Checks the canonical display names used in a Storage Watch snapshot and review prompt.</summary>
-    public static bool MatchesVariant(string variantId, string product, string label) =>
-        Catalogue(variantId) is { } variant && variant.Matches(product, label);
-
-    internal static Variant? Catalogue(string variantId) => variantId switch
-    {
-        "v01" => new Variant("ChatGPT", "Desktop app", "Microsoft Store", "WindowsPackage"),
-        "v04" => new Variant("Codex", "Command line", "npm", "GlobalPackage"),
-        "v05" => new Variant("Claude", "Desktop app", Unknown, "WindowsPackage"),
-        "v06" => new Variant("Claude Code", "Command line", "npm", "GlobalPackage"),
-        "v07" => new Variant("GitHub Copilot", "Command line", "npm", "GlobalPackage"),
-        "v09" => new Variant("OpenCode", "Command line", "npm", "GlobalPackage"),
-        "v12" => new Variant("Antigravity", "IDE", "Vendor installer", "WindowsEntry"),
-        _ => null
-    };
 
     internal static bool ValidInputs(StorageBaseline state)
     {
-        if (!Enum.IsDefined(state.Step) || !Enum.IsDefined(state.Agent) || state.Usage is not { Count: <= 7 })
+        if (!Enum.IsDefined(state.Step) || !Enum.IsDefined(state.Agent) || state.Usage is not { Count: <= MaxRows })
             return false;
 
         if (state.Environment is { } environment)
@@ -59,24 +40,28 @@ public static class StorageSnapshot
         foreach (var row in inventory.Rows)
         {
             if (row is null || !IsInstallationId(row.Id) || !ids.Add(row.Id) ||
-                Catalogue(row.VariantId) is not { } variant || !variant.Matches(row.Product, row.Variant) ||
+                inventory.Knowledge?.Variant(row.VariantId) is not { } variant ||
+                row.Product != variant.Product || row.Variant != variant.Label ||
                 (row.Drive != Unknown && !IsDrive(row.Drive)) || row.Evidence is not { Length: <= 6 })
                 return false;
 
             var kinds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var evidence in row.Evidence)
             {
-                if (evidence is null || !IsEvidenceKind(evidence.Kind) || !kinds.Add(evidence.Kind) ||
-                    (evidence.Date is DateOnly date && (date < EarliestDate || date > latestDate)))
+                if (evidence is null || evidence.Kind is null || !variant.Evidence.Contains(evidence.Kind) || !kinds.Add(evidence.Kind) ||
+                    (evidence.Date is DateOnly date && (!CanHaveDate(evidence.Kind) || date < EarliestDate || date > latestDate)))
                     return false;
             }
+
+            if ((kinds.Contains("RegistrationDate") && !kinds.Contains("WindowsEntry")) ||
+                (kinds.Contains("PackageDate") && !kinds.Contains("WindowsPackage"))) return false;
 
             if (row.Method == Unknown)
             {
                 if (row.Confidence != MethodEvidence.Unknown) return false;
             }
-            else if (row.Method != variant.Method || row.Confidence is not (MethodEvidence.Likely or MethodEvidence.Confirmed) ||
-                     !kinds.Contains(variant.MethodBasis))
+            else if (row.Method != NpmMethod || row.Confidence is not (MethodEvidence.Likely or MethodEvidence.Confirmed) ||
+                     !kinds.Contains(NpmEvidence))
                 return false;
         }
         return true;
@@ -91,7 +76,7 @@ public static class StorageSnapshot
         return environment.Drives.All(fact => fact is not null && IsDrive(fact.Drive) && drives.Add(fact.Drive) &&
                 DisplayText(fact.Label, 100, allowEmpty: true) && DisplayText(fact.FileSystem, 32)) &&
             environment.Linux.All(fact => fact is not null && DisplayText(fact.Name, 100) &&
-                DisplayText(fact.Type, 32) && DisplayText(fact.FileSystem, 32));
+                (fact.Type == Unknown || environment.Knowledge?.IsWslType(fact.Type) == true) && DisplayText(fact.FileSystem, 32));
     }
 
     private static bool IsDrive(string drive) => drive is { Length: 2 } && drive[0] is >= 'A' and <= 'Z' && drive[1] == ':';
@@ -100,8 +85,7 @@ public static class StorageSnapshot
         id is { Length: 4 } && id[0] == 'i' && id != "i000" &&
         char.IsAsciiDigit(id[1]) && char.IsAsciiDigit(id[2]) && char.IsAsciiDigit(id[3]);
 
-    private static bool IsEvidenceKind(string kind) =>
-        kind is "WindowsEntry" or "WindowsPackage" or "GlobalPackage" or "RegistrationDate" or "PackageDate" or "TargetCreated";
+    public static bool CanHaveDate(string kind) => kind is "RegistrationDate" or "PackageDate" or "TargetCreated";
 
     private static bool DisplayText(string value, int limit, bool allowEmpty = false)
     {

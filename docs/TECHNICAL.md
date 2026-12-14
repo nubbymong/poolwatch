@@ -15,19 +15,16 @@ registrations. A distribution version cannot establish its file system. The seco
 records and a short list of exact file locations. A slow source can leave a partial result. Only one worker
 can be in these checks at a time, even if a Windows call outlasts the wait in the window.
 
-The [installation catalogue](../knowledge/storage/installation-catalogue.json) ships as a data file under
-the app directory. Its rules link to sources for package names and layouts. This beta has no catalogue
-downloader. These are the initial checks.
+The [installation catalogue](../knowledge/storage/installation-catalogue.json) supplies the recognised
+Linux registration versions, brands, products, variants, installation evidence, meanings of date clues
+and recommended model settings. The [research and publication guide](knowledge-packs.md#storage-watch)
+explains which sources support a rule and how to update the catalogue independently of the executable.
+The copy shipped with the app works offline. A newer accepted copy takes precedence for future checks.
+Neither the daily release check nor ordinary monitoring fetches knowledge.
 
-| Product | Variant | Evidence checked |
-|---|---|---|
-| ChatGPT | Desktop | Windows package family used by the newer app and its desktop executable |
-| Codex | Command line | Global package or the native launcher in its known location |
-| Claude | Desktop | Windows package family and desktop executable |
-| Claude Code | Command line | Global package or the native launcher in its known location |
-| GitHub Copilot | Command line | Global package |
-| OpenCode | Command line | Current and earlier global package names |
-| Antigravity | IDE | Windows uninstall entry, publisher and installed executable |
+Each check has a four-second wait limit. Installation results are capped at 32 copies. The global package
+reader normally accepts up to 64 KiB per manifest. A rule can raise that limit to 256 KiB for a package
+known to need it. The combined content budget is 2 MiB. Incomplete results keep the observations made so far.
 
 A catalogue match is deliberately narrow. For example, a bundled command inside a desktop package does
 not count as a separate CLI installation. Custom package prefixes, older layouts, linked paths, portable

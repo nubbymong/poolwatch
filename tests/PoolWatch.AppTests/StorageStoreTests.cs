@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine;
@@ -16,7 +17,7 @@ public sealed class StorageStoreTests : IDisposable
     public StorageStoreTests()
     {
         _paths = new AppPaths(Path.Combine(_root, "data"), outDir: null, secure: false);
-        _store = new StorageStore(_paths, Account);
+        _store = new StorageStore(_paths, Account, TestCatalogue);
     }
 
     private string BaselineFile => _store.FilePath!;
@@ -34,7 +35,7 @@ public sealed class StorageStoreTests : IDisposable
         var draft = PreviewedSnapshot();
 
         Assert.True(_store.Save(draft));
-        var resumed = new StorageStore(_paths, Account).Load();
+        var resumed = new StorageStore(_paths, Account, TestCatalogue).Load();
         Assert.Equal(StorageStep.AgentCheck, resumed.Step);
         Assert.Equal(draft.RequestId, resumed.RequestId);
         Assert.Equal(StorageReview.BuildPrompt(draft), StorageReview.BuildPrompt(resumed));
@@ -42,7 +43,7 @@ public sealed class StorageStoreTests : IDisposable
         var confirmed = StorageReview.Confirm(resumed with { Findings = findings, Step = StorageStep.Review }, DateTime.UtcNow);
         Assert.True(_store.Save(confirmed));
 
-        var result = new StorageStore(_paths, Account).Load();
+        var result = new StorageStore(_paths, Account, TestCatalogue).Load();
         Assert.Equal(StorageStep.Confirmed, result.Step);
         Assert.Equal(confirmed.ConfirmedUtc, result.ConfirmedUtc);
         Assert.Equal(confirmed.Findings[0], Assert.Single(result.Findings));
@@ -52,6 +53,42 @@ public sealed class StorageStoreTests : IDisposable
         Assert.False(StorageReview.TryRead(result, Reply(resumed), out _, out _));
         Assert.Equal("""{"fixture":true}""", File.ReadAllText(setup));
         Assert.Equal(2, Directory.GetFiles(_paths.DataRoot).Length);
+    }
+
+    [Fact]
+    public void APreviewedRequestSurvivesACompatibleCatalogueUpdateAndRuleRetirement()
+    {
+        var draft = PreviewedSnapshot();
+        string prompt = StorageReview.BuildPrompt(draft);
+        Assert.True(_store.Save(draft));
+        Assert.DoesNotContain("knowledge", File.ReadAllText(BaselineFile), StringComparison.OrdinalIgnoreCase);
+
+        string contents = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var previous = Assert.IsType<StorageInstallationCatalogue>(StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(contents)));
+        var document = JsonNode.Parse(contents)!;
+        document["revision"] = "2099-01-01.1";
+        foreach (var rule in document["rules"]!.AsArray().Where(rule => (string?)rule!["variant"] == "v04"))
+            rule!["retired"] = true;
+        document["variants"]!.AsArray().Add(JsonNode.Parse("""
+            {"id":"v31","brand":"Example","product":"Example Tool","label":"Command line"}
+            """));
+        document["rules"]!.AsArray().Add(JsonNode.Parse("""
+            {"kind":"globalPackage","variant":"v31","identity":"example-tool","method":"npm","command":"example-tool",
+             "sources":["https://example.invalid/install"]}
+            """));
+        var recommendation = document["agentRecommendations"]!.AsArray().Single(item => (string?)item!["variant"] == "v04")!;
+        recommendation["model"] = "Example Model 2";
+        var updated = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+        Assert.True(previous.IsCompatibleSuccessor(updated));
+        Assert.DoesNotContain(updated.RulesFor("globalPackage"), rule => rule.Variant == "v04");
+
+        var resumed = new StorageStore(_paths, Account, _ => updated).Load();
+        Assert.Equal(draft.RequestId, resumed.RequestId);
+        Assert.Equal(draft.PreviewedRequestId, resumed.PreviewedRequestId);
+        Assert.Equal(prompt, StorageReview.BuildPrompt(resumed));
+        Assert.Equal("Example Model 2", resumed.Inventory!.Knowledge!.Recommendation(AgentChoice.Codex)!.Model);
+        Assert.True(StorageReview.TryRead(resumed, Reply(draft), out _, out var error), error);
     }
 
     [Fact]
@@ -67,7 +104,7 @@ public sealed class StorageStoreTests : IDisposable
             Assert.True(opening.SaveForLater());
         }
 
-        var reopenedStore = new StorageStore(_paths, Account);
+        var reopenedStore = new StorageStore(_paths, Account, TestCatalogue);
         using var reopened = new StorageWizardSession(new NoDiscovery(), reopenedStore, upgrade: true);
         Assert.Equal(StorageStep.AgentCheck, reopened.State.Step);
         Assert.Equal(grant.RequestId, reopened.State.RequestId);
@@ -113,7 +150,7 @@ public sealed class StorageStoreTests : IDisposable
         Assert.False(_store.LoadFailed);
         Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
 
-        var other = new StorageStore(_paths, "Another Storage Account");
+        var other = new StorageStore(_paths, "Another Storage Account", TestCatalogue);
         Assert.Equal(StorageStep.Welcome, other.Load().Step);
         Assert.False(other.LoadFailed);
         Assert.True(other.Save(new() { Step = StorageStep.Purpose }));
@@ -234,12 +271,16 @@ public sealed class StorageStoreTests : IDisposable
         finally { Links.DeleteLinkOnly(BaselineFile); }
     }
 
+    private static StorageInstallationCatalogue? TestCatalogue(StorageDiscoveryBudget budget) =>
+        StorageInstallationCatalogue.Parse(File.ReadAllBytes(
+            Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath)));
+
     private static StorageBaseline GrantedSnapshot() => StorageReview.Consent(new StorageBaseline
     {
         Step = StorageStep.AgentCheck,
         Environment = new([new("Q:", "Example volume", "NTFS")], [], false),
         Inventory = new([new("i001", "v04", "Codex", "Command line", "npm", "Q:", MethodEvidence.Likely,
-            [new("GlobalPackage", null), new("TargetCreated", new DateOnly(2025, 8, 8))])], false),
+            [new("GlobalPackage", null), new("TargetCreated", new DateOnly(2025, 8, 8))])], false) { Knowledge = TestCatalogue(new StorageDiscoveryBudget(default))!.Knowledge },
         Agent = AgentChoice.Codex,
         Usage = new() { ["v04"] = ToolUse.InUse }
     }, true);

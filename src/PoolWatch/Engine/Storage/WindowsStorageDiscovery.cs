@@ -14,16 +14,16 @@ internal interface IStorageDiscovery
 
 internal sealed class WindowsStorageDiscovery : IStorageDiscovery
 {
-    private const int InventoryLimit = 32;
-    private const int ManifestBytes = 64 * 1024;
+    private const int TotalManifestBytes = 2 * 1024 * 1024;
     private static readonly StorageDiscoveryGate ProcessGate = new();
     private readonly IStorageDiscoveryReads _reads;
     private readonly Func<StorageDiscoveryBudget, StorageInstallationCatalogue?> _catalogue;
     private readonly StorageDiscoveryGate _gate;
     private readonly TimeSpan _timeout;
 
-    public WindowsStorageDiscovery() :
-        this(new WindowsStorageDiscoveryReads(), StorageInstallationCatalogue.LoadDeployed, ProcessGate, TimeSpan.FromSeconds(4)) { }
+    public WindowsStorageDiscovery(AppPaths paths) :
+        this(new WindowsStorageDiscoveryReads(), budget => StorageCatalogueUpdates.LoadActive(paths, budget),
+            ProcessGate, TimeSpan.FromSeconds(4)) { }
 
     internal WindowsStorageDiscovery(IStorageDiscoveryReads reads, Func<StorageDiscoveryBudget, StorageInstallationCatalogue?> catalogue,
         StorageDiscoveryGate gate, TimeSpan timeout)
@@ -37,7 +37,8 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
     public Task<StorageEnvironment> ReadEnvironmentAsync(CancellationToken token)
     {
         var drives = new Observations<DriveFact>(26);
-        var linux = new Observations<LinuxFact>(32);
+        var linux = new Observations<LinuxFact>(StorageSnapshot.MaxRows);
+        StorageKnowledge? knowledge = null;
         return Capture(budget =>
         {
             foreach (var drive in _reads.FixedDrives(budget))
@@ -49,19 +50,27 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                     FileSystem = Text(drive.FileSystem, 32) ?? "Unknown"
                 }, budget);
             }
+            if (_catalogue(budget) is not { } catalogue)
+            {
+                budget.Incomplete();
+                return;
+            }
+
+            Volatile.Write(ref knowledge, catalogue.Knowledge);
             foreach (var registration in _reads.WslRegistrations(budget))
             {
                 budget.Check();
                 if (Text(registration.Name, 100) is not { } name) continue;
-                string type = registration.Version switch { 1 => "WSL 1", 2 => "WSL 2", _ => "Unknown" };
+                string type = catalogue.Knowledge.WslType(registration.Version);
                 linux.Add(name, new(name, type, "Unknown"), budget);
             }
-        }, partial => new StorageEnvironment(drives.Copy(), linux.Copy(), partial), token);
+        }, partial => new StorageEnvironment(drives.Copy(), linux.Copy(), partial) { Knowledge = Volatile.Read(ref knowledge) }, token);
     }
 
     public Task<InstallationInventory> ReadInstallationsAsync(CancellationToken token)
     {
-        var found = new Observations<Match>(InventoryLimit, Combine);
+        var found = new Observations<Match>(StorageSnapshot.MaxRows, Combine);
+        StorageKnowledge? knowledge = null;
         return Capture(budget =>
         {
             if (_catalogue(budget) is not { } catalogue)
@@ -70,66 +79,95 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 return;
             }
 
+            Volatile.Write(ref knowledge, catalogue.Knowledge);
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             void Add(StorageInstallationRule rule, string target, params TimelineFact[] evidence)
             {
                 budget.Check();
-                var variant = catalogue.Variants.Single(v => v.Id == rule.Variant);
+                for (int i = 0; i < evidence.Length; i++)
+                    if (evidence[i].Date is { } date && (date.Year < 1990 || date > today))
+                        evidence[i] = evidence[i] with { Date = null };
+                var variant = catalogue.Knowledge.Variant(rule.Variant)!;
                 var match = new Match(variant, target, rule.Method, evidence);
                 found.Add(rule.Variant + "|" + target, match, budget);
             }
 
-            foreach (var rule in catalogue.Rules.Where(r => r.Kind == "windowsPackage"))
+            foreach (var family in catalogue.RulesFor("windowsPackage").GroupBy(rule => rule.Identity, StringComparer.OrdinalIgnoreCase))
             {
                 budget.Check();
-                foreach (var package in _reads.RegisteredPackages(rule.Identity, budget))
+                foreach (var package in _reads.RegisteredPackages(family.Key, budget))
                 {
                     budget.Check();
-                    if (!FamilyMatches(package.FullName, rule.Identity) ||
-                        !StorageDiscoveryPath.Child(package.Location, rule.Target, out string target)) continue;
-                    if (_reads.FileAt(target, budget) is not { } file) continue;
-                    Add(rule, target, new("WindowsPackage", null), new("PackageDate", package.PackageDate), new("TargetCreated", file.Created));
-                }
-            }
-
-            foreach (var rule in catalogue.Rules.Where(r => r.Kind == "nativeTarget"))
-            {
-                budget.Check();
-                if (StorageDiscoveryPath.Child(_reads.KnownFolder(rule.Identity), rule.Target, out string target) &&
-                    _reads.FileAt(target, budget) is { } file)
-                    Add(rule, target, new TimelineFact("TargetCreated", file.Created));
-            }
-
-            var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var raw in _reads.NpmPrefixes(budget))
-            {
-                budget.Check();
-                if (!StorageDiscoveryPath.Full(raw, out string prefix) || !prefixes.Add(prefix)) continue;
-                foreach (var rule in catalogue.Rules.Where(r => r.Kind == "globalPackage"))
-                {
-                    budget.Check();
-                    string relativeRoot = @"node_modules\" + rule.Identity.Replace('/', '\\');
-                    if (!StorageDiscoveryPath.Child(prefix, relativeRoot, out string packageRoot) ||
-                        !StorageDiscoveryPath.Child(packageRoot, "package.json", out string manifest)) continue;
-                    if (_reads.FileAt(manifest, budget, ManifestBytes)?.Content is not { } bytes) continue;
-                    if (!StorageInstallationCatalogue.TryManifestTarget(bytes, rule, ManifestBytes, out string? bin))
+                    if (!FamilyMatches(package.FullName, family.Key)) continue;
+                    foreach (var rule in family)
                     {
-                        budget.Incomplete();
-                        continue;
+                        if (!StorageDiscoveryPath.Child(package.Location, rule.Target, out string target) ||
+                            _reads.FileAt(target, budget) is not { } file) continue;
+                        Add(rule, target, new("WindowsPackage", null), new("PackageDate", package.PackageDate), new("TargetCreated", file.Created));
                     }
-                    if (!StorageDiscoveryPath.Child(packageRoot, bin, out string target) ||
-                        _reads.FileAt(target, budget) is not { } file) continue;
-                    Add(rule, target, new("GlobalPackage", null), new("TargetCreated", file.Created));
                 }
             }
 
-            var entryRules = catalogue.Rules.Where(r => r.Kind == "windowsEntry").ToArray();
-            var names = entryRules.Select(r => r.Identity).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var roots in catalogue.RulesFor("nativeTarget").GroupBy(rule => rule.Identity, StringComparer.Ordinal))
+            {
+                budget.Check();
+                string? folder = _reads.KnownFolder(roots.Key);
+                foreach (var rule in roots)
+                {
+                    if (!StorageDiscoveryPath.Child(folder, rule.Target, out string target) ||
+                        _reads.FileAt(target, budget) is not { } file) continue;
+                    if (rule.RequiredTarget is { } companion &&
+                        (!StorageDiscoveryPath.Child(folder, companion, out string required) || _reads.FileAt(required, budget) is null))
+                        continue;
+                    Add(rule, target, new TimelineFact("TargetCreated", file.Created));
+                }
+            }
+
+            var packages = catalogue.RulesFor("globalPackage").Select(rule =>
+                (Rule: rule, RelativeRoot: @"node_modules\" + rule.Identity.Replace('/', '\\'))).ToArray();
+            if (packages.Length != 0)
+            {
+                var prefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                int remainingManifestBytes = TotalManifestBytes;
+                foreach (var raw in _reads.NpmPrefixes(budget))
+                {
+                    budget.Check();
+                    if (!StorageDiscoveryPath.Full(raw, out string prefix) || !prefixes.Add(prefix)) continue;
+                    foreach (var (rule, relativeRoot) in packages)
+                    {
+                        budget.Check();
+                        if (!StorageDiscoveryPath.Child(prefix, relativeRoot, out string packageRoot) ||
+                            !StorageDiscoveryPath.Child(packageRoot, "package.json", out string manifest)) continue;
+                        if (remainingManifestBytes == 0)
+                        {
+                            budget.Incomplete();
+                            break;
+                        }
+                        int ruleBytes = (rule.ManifestKiB ?? StorageInstallationCatalogue.DefaultManifestKiB) * 1024;
+                        int fileLimit = Math.Min(remainingManifestBytes, ruleBytes);
+                        if (_reads.FileAt(manifest, budget, fileLimit)?.Content is not { } bytes) continue;
+                        remainingManifestBytes -= Math.Min(bytes.Length, remainingManifestBytes);
+                        if (!StorageInstallationCatalogue.TryManifestTarget(bytes, rule, fileLimit, out string? bin))
+                        {
+                            budget.Incomplete();
+                            continue;
+                        }
+                        if (!StorageDiscoveryPath.Child(packageRoot, bin, out string target) ||
+                            _reads.FileAt(target, budget) is not { } file) continue;
+                        Add(rule, target, new(StorageSnapshot.NpmEvidence, null), new("TargetCreated", file.Created));
+                    }
+                }
+            }
+
+            var entryRules = catalogue.RulesFor("windowsEntry").ToLookup(rule => rule.Identity, StringComparer.OrdinalIgnoreCase);
+            if (entryRules.Count == 0) return;
+            var names = entryRules.Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in _reads.UninstallEntries(names, budget))
             {
                 budget.Check();
-                foreach (var rule in entryRules)
+                foreach (var rule in entryRules[entry.Name])
                 {
-                    if (!Equal(entry.Name, rule.Identity) || !rule.Issuers!.Contains(entry.Publisher, StringComparer.OrdinalIgnoreCase) ||
+                    if (!rule.Issuers!.Contains(entry.Publisher, StringComparer.OrdinalIgnoreCase) ||
                         !StorageDiscoveryPath.Child(entry.Location, rule.Target, out string target) ||
                         _reads.FileAt(target, budget) is not { } file) continue;
                     DateOnly? date = DateOnly.TryParseExact(entry.InstallDate, "yyyyMMdd", CultureInfo.InvariantCulture,
@@ -137,7 +175,7 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                     Add(rule, target, new("WindowsEntry", null), new("RegistrationDate", date), new("TargetCreated", file.Created));
                 }
             }
-        }, partial => new InstallationInventory(Rows(found.Copy()), partial), token);
+        }, partial => new InstallationInventory(Rows(found.Copy()), partial) { Knowledge = Volatile.Read(ref knowledge) }, token);
     }
 
     private async Task<T> Capture<T>(Action<StorageDiscoveryBudget> read, Func<bool, T> result, CancellationToken token)
@@ -189,34 +227,32 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
         return value;
     }
 
-    private sealed record Match(StorageInstallationVariant Variant, string Target, string Method, TimelineFact[] Evidence);
+    private sealed record Match(StorageVariantIdentity Variant, string Target, string Method, TimelineFact[] Evidence);
 
     private static Match Combine(Match left, Match right) => left with
     {
         Method = left.Method == "Unknown" ? right.Method : left.Method,
-        Evidence = [.. left.Evidence.Concat(right.Evidence).Distinct()]
+        Evidence = [.. left.Evidence.Concat(right.Evidence).GroupBy(e => e.Kind, StringComparer.Ordinal)
+            .SelectMany(group => group.Where(e => e.Date.HasValue).Distinct().Take(2).DefaultIfEmpty(group.First()))]
     };
 
     private static Installation[] Rows(Match[] matches) =>
         matches.OrderBy(m => m.Variant.Id, StringComparer.Ordinal).ThenBy(m => m.Target, StringComparer.OrdinalIgnoreCase)
             .Select((m, i) =>
             {
-                bool npm = m.Method == "npm";
+                bool npm = m.Method == StorageSnapshot.NpmMethod;
                 var evidence = m.Evidence.GroupBy(e => e.Kind, StringComparer.Ordinal).Select(group =>
                 {
-                    if (group.Key is "WindowsEntry" or "WindowsPackage" or "GlobalPackage") return new TimelineFact(group.Key, null);
-                    var dates = group.Select(e => e.Date).Where(IsPlausibleDate).Distinct().Take(2).ToArray();
+                    if (!StorageSnapshot.CanHaveDate(group.Key)) return new TimelineFact(group.Key, null);
+                    var dates = group.Select(e => e.Date).Where(date => date.HasValue).Distinct().Take(2).ToArray();
                     // A registry view can repeat a clue. Conflicting values give no usable date for that kind.
                     return new TimelineFact(group.Key, dates.Length == 1 ? dates[0] : null);
-                }).Where(e => e.Date.HasValue || e.Kind is "WindowsEntry" or "WindowsPackage" or "GlobalPackage" ||
+                }).Where(e => e.Date.HasValue || !StorageSnapshot.CanHaveDate(e.Kind) ||
                     e.Kind == "TargetCreated" && m.Evidence.Length == 1).ToArray();
                 return new Installation(FormattableString.Invariant($"i{i + 1:000}"), m.Variant.Id, m.Variant.Product,
                     m.Variant.Label, m.Method, m.Target[..2],
                     npm ? MethodEvidence.Likely : MethodEvidence.Unknown, evidence);
             }).ToArray();
-
-    private static bool IsPlausibleDate(DateOnly? date) => date is { } day && day.Year >= 1990 &&
-        day <= DateOnly.FromDateTime(DateTime.UtcNow);
 
     private sealed class Observations<T>(int capacity, Func<T, T, T>? combine = null)
     {

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using PoolWatch.Core.Storage;
+using PoolWatch.Engine.Storage;
 using PoolWatch.Ui.Setup;
 
 namespace PoolWatch.Ui.StorageWatch;
@@ -8,6 +9,8 @@ namespace PoolWatch.Ui.StorageWatch;
 internal sealed class StorageWatchForm : Form
 {
     private readonly StorageWizardSession _session;
+    private readonly IStorageCatalogueUpdates? _updates;
+    private readonly CancellationTokenSource _close = new();
     private readonly float _text;
     private SetupScale _scale;
     private SetupFonts? _fonts;
@@ -15,15 +18,22 @@ internal sealed class StorageWatchForm : Form
     private Panel _frame = null!, _viewport = null!, _rail = null!, _footer = null!;
     private StorageColumn _railContent = null!;
     private TextBlock _status = null!;
+    private TextBlock _knowledgeStatus = null!;
     private SetupButton _back = null!, _later = null!, _next = null!;
+    private SetupButton _checkKnowledge = null!;
     private StorageWatchPages.Page? _page;
     private StorageStep? _shownStep;
     private bool _shownFindings, _settingAgent, _arranging;
     private string _draftRequest = "", _draftResponse = "";
+    private string? _knowledgeRevision;
+    private string _knowledgeFeedback = "";
+    private bool _checkingKnowledge;
 
-    public StorageWatchForm(StorageWizardSession session, float text = 1f)
+    public StorageWatchForm(StorageWizardSession session, float text = 1f, IStorageCatalogueUpdates? updates = null)
     {
         _session = session;
+        _updates = updates;
+        _knowledgeRevision = updates?.CurrentRevision(_close.Token);
         _text = text;
         Icon = TrayIcons.App;
         AutoScaleMode = AutoScaleMode.None;
@@ -54,6 +64,9 @@ internal sealed class StorageWatchForm : Form
             e.Graphics.DrawLine(line, 0, 0, _footer.Width, 0);
         };
         _status = new TextBlock { Font = fonts.Small, AccessibleRole = AccessibleRole.Alert };
+        _knowledgeStatus = new TextBlock { Font = fonts.Small, ForeColor = SetupTheme.Muted, AccessibleRole = AccessibleRole.Alert };
+        _checkKnowledge = new SetupButton(_scale, fonts, "Check for knowledge updates", primary: false, small: true);
+        _checkKnowledge.Click += async (_, _) => await CheckKnowledge();
         _back = new SetupButton(_scale, fonts, "Back", primary: false);
         _later = new SetupButton(_scale, fonts, "Save for later", primary: false, small: true);
         _next = new SetupButton(_scale, fonts, "Next", primary: true);
@@ -64,7 +77,7 @@ internal sealed class StorageWatchForm : Form
             if (_session.State.Step == StorageStep.Confirmed) Close();
             else await _session.NextAsync(_draftResponse);
         };
-        _footer.Controls.AddRange([_status, _back, _later, _next]);
+        _footer.Controls.AddRange([_knowledgeStatus, _checkKnowledge, _status, _back, _later, _next]);
         _frame.Controls.AddRange([_viewport, _footer, _rail]);
         _frame.Resize += (_, _) => Arrange();
         _page = null;
@@ -151,9 +164,45 @@ internal sealed class StorageWatchForm : Form
         _status.Text = _session.Busy ? "Reading existing records…" : _session.Error;
         _status.ForeColor = _session.Error.Length > 0 ? SetupTheme.Error : SetupTheme.Muted;
         _status.Visible = _status.Text.Length > 0;
+        SyncKnowledge();
         UpdateAdvance();
         Arrange();
         if (pageChanged && Visible) _page?.Heading.Focus();
+    }
+
+    private bool ShowKnowledge => _updates is not null && (int)_session.State.Step >= (int)StorageStep.Invitation;
+
+    private void SyncKnowledge()
+    {
+        _checkKnowledge.Visible = _knowledgeStatus.Visible = ShowKnowledge;
+        _checkKnowledge.Enabled = !_checkingKnowledge;
+        if (!ShowKnowledge) return;
+        string version = _knowledgeRevision is { } revision ? $"Storage knowledge {revision}." : "Storage knowledge unavailable.";
+        _knowledgeStatus.Text = $"{version} Checks contact GitHub and send no PC data." +
+            (_knowledgeFeedback.Length == 0 ? "" : " " + _knowledgeFeedback);
+    }
+
+    private async Task CheckKnowledge()
+    {
+        if (!ShowKnowledge || _updates is not { } updates || _checkingKnowledge) return;
+        _checkingKnowledge = true;
+        _knowledgeFeedback = "Checking for updates…";
+        SyncKnowledge();
+        Arrange();
+
+        var stop = _close.Token;
+        var result = await Task.Run(() => updates.CheckAsync(stop));
+        if (IsDisposed || Disposing) return;
+        _checkingKnowledge = false;
+        _knowledgeRevision = result.Revision ?? _knowledgeRevision;
+        _knowledgeFeedback = result.Outcome switch
+        {
+            StorageCatalogueUpdateOutcome.Installed => "Updated for new checks. Existing results are kept.",
+            StorageCatalogueUpdateOutcome.Current => "No newer knowledge is published.",
+            _ => "Couldn’t load a verified update.",
+        };
+        SyncKnowledge();
+        Arrange();
     }
 
     private void EditAgent(Action edit)
@@ -252,6 +301,15 @@ internal sealed class StorageWatchForm : Form
             int height = _status.Measure(room);
             _status.SetBounds(pad, y, room, height);
             y += height + gap;
+        }
+        if (ShowKnowledge)
+        {
+            int height = _knowledgeStatus.Measure(room);
+            _knowledgeStatus.SetBounds(pad, y, room, height);
+            y += height + gap;
+            var button = _checkKnowledge.Needed;
+            _checkKnowledge.SetBounds(pad, y, Math.Min(room, button.Width), button.Height);
+            y += button.Height + gap;
         }
         int nextWidth = Math.Min(room, _next.Needed.Width), backWidth = Math.Min(room, _back.Needed.Width);
         int laterWidth = Math.Min(room, _later.Needed.Width);
@@ -445,6 +503,11 @@ internal sealed class StorageWatchForm : Form
     {
         if (disposing)
         {
+            if (!_close.IsCancellationRequested)
+            {
+                _close.Cancel();
+                _close.Dispose();
+            }
             _session.Changed -= Sync;
             _session.Dispose();
         }

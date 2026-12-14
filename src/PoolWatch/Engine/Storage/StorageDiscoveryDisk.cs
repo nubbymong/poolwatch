@@ -36,7 +36,7 @@ internal static class StorageDiscoveryDisk
         }
     }
 
-    public static StorageDiscoveryFile? FileAt(string candidate, StorageDiscoveryBudget budget, int maxBytes)
+    public static StorageDiscoveryFile? FileAt(string candidate, StorageDiscoveryBudget budget, int maxBytes, bool noWait = false)
     {
         budget.Check();
         if (!StorageDiscoveryPath.Full(candidate, out string path) || path.Length <= 3 ||
@@ -49,7 +49,7 @@ internal static class StorageDiscoveryDisk
             for (int index = 0; current is not null && index < parts.Length; index++)
             {
                 bool folder = index < parts.Length - 1;
-                var next = Open(parts[index], current, folder, !folder && maxBytes > 0, budget);
+                var next = Open(parts[index], current, folder, !folder && maxBytes > 0, budget, noWait && !folder);
                 current.Dispose();
                 current = next;
             }
@@ -124,11 +124,13 @@ internal static class StorageDiscoveryDisk
         return true;
     }
 
-    private static unsafe SafeFileHandle? Open(string name, SafeFileHandle? parent, bool folder, bool read, StorageDiscoveryBudget budget)
+    private static unsafe SafeFileHandle? Open(string name, SafeFileHandle? parent, bool folder, bool read, StorageDiscoveryBudget budget,
+        bool noWait = false)
     {
         budget.Check();
         uint access = NoFollow.SYNCHRONIZE | NoFollow.FILE_READ_ATTRIBUTES | (folder ? FileTraverse : read ? FileReadData : 0);
         uint mode = FileSynchronousIoNonalert | NoFollow.FILE_FLAG_OPEN_REPARSE_POINT | (folder ? FileDirectoryFile : FileNonDirectoryFile);
+        if (noWait) mode |= NoWaitOpen.GiveUpRatherThanWait;
         uint share = read ? NoFollow.FILE_SHARE_READ : NoFollow.ShareAll;
         fixed (char* p = name)
         {
@@ -147,7 +149,7 @@ internal static class StorageDiscoveryDisk
             try
             {
                 budget.Check();
-                if (status >= 0 && !handle.IsInvalid && LinkNative.OnDisk(handle))
+                if (status >= 0 && status != NoWaitOpen.StatusGivenUp && !handle.IsInvalid && LinkNative.OnDisk(handle))
                 {
                     budget.Check();
                     use = GetFileInformationByHandle(handle, out var info) &&

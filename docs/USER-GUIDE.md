@@ -9,6 +9,11 @@ In beta 2, **Memory Watch** is the familiar PoolWatch view. Open **Storage Watch
 Advanced to review coding tools installed on this PC. You can keep coding during both checks. You can also
 leave setup and return to Storage Watch later. Your memory rules stay in effect either way.
 
+**Check for knowledge updates** gets the latest approved rules for recognising tools. This is a separate
+choice from app updates. The button contacts GitHub and sends no details about your PC. If you are offline,
+the rules you already have still work. Updating the rules leaves your saved results alone and never starts
+a scan. Before confirming your list, you can go back and choose **Check again** to use newer rules.
+
 1. **Check the environment.** Read the notice and choose **Next** to list local Windows drives, their file
    systems and existing registrations for Linux on Windows. The app leaves Linux, virtual machines and
    containers alone.

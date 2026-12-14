@@ -1,24 +1,62 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using PoolWatch.Core.Storage;
 
 namespace PoolWatch.Engine.Storage;
 
-/// <summary>The installed, versioned rule data contains identities, exact checks and references.</summary>
-internal sealed record StorageInstallationCatalogue(int Format, string Revision, StorageInstallationVariant[] Variants, StorageInstallationRule[] Rules)
+/// <summary>The validated data for the exact Windows readers and the bounded review prompt.</summary>
+internal sealed class StorageInstallationCatalogue
 {
     internal const string RelativePath = @"knowledge\storage\installation-catalogue.json";
-    internal const int MaxBytes = 32 * 1024;
+    internal const int MaxBytes = 128 * 1024;
+    internal const int DefaultManifestKiB = 64;
+    private const int MaxManifestKiB = 256;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerOptions.Strict)
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         MaxDepth = 8
     };
 
+    private sealed record Document(int Format, string Revision, StorageInstallationVariant[] Variants, StorageInstallationRule[] Rules,
+        StorageWslVersion[] WslVersions, StorageEvidenceGuide[] Evidence, StorageAgentRecommendation[] AgentRecommendations);
+
+    private readonly ILookup<string, StorageInstallationRule> _rulesByKind;
+    private readonly Dictionary<string, string> _ruleBindings;
+    private readonly Dictionary<string, string> _variantBrands;
+    public string Revision { get; }
+    public (int DateNumber, int Sequence) Version { get; }
+    public IReadOnlyList<StorageInstallationVariant> Variants { get; }
+    public IReadOnlyList<StorageInstallationRule> Rules { get; }
+    public StorageKnowledge Knowledge { get; }
+
+    private StorageInstallationCatalogue(Document document, (int DateNumber, int Sequence) version)
+    {
+        Revision = document.Revision;
+        Version = version;
+        Variants = Array.AsReadOnly(document.Variants);
+        Rules = Array.AsReadOnly(document.Rules);
+        _ruleBindings = Rules.ToDictionary(RuleKey, rule => rule.Variant, StringComparer.OrdinalIgnoreCase);
+        _variantBrands = Variants.ToDictionary(variant => variant.Id, variant => variant.Brand, StringComparer.Ordinal);
+        _rulesByKind = document.Rules.Where(rule => !rule.Retired).ToLookup(rule => rule.Kind, StringComparer.Ordinal);
+        var byVariant = document.Rules.ToLookup(rule => rule.Variant, StringComparer.Ordinal);
+        Knowledge = new StorageKnowledge(Variants.Select(v => new StorageVariantIdentity(v.Id, v.Product, v.Label,
+            byVariant[v.Id].SelectMany(rule => ReaderEvidence(rule.Kind)).ToHashSet(StringComparer.Ordinal))),
+            document.Evidence, document.WslVersions, document.AgentRecommendations);
+    }
+
+    public IEnumerable<StorageInstallationRule> RulesFor(string kind) => _rulesByKind[kind];
+
+    public bool IsCompatibleSuccessor(StorageInstallationCatalogue candidate) =>
+        candidate.Version.CompareTo(Version) > 0 &&
+        candidate.Knowledge.SupportsPreviousObservations(Knowledge) &&
+        _variantBrands.All(v => candidate._variantBrands.GetValueOrDefault(v.Key) == v.Value) &&
+        _ruleBindings.All(rule => candidate._ruleBindings.GetValueOrDefault(rule.Key) == rule.Value);
+
     public static StorageInstallationCatalogue? LoadDeployed(StorageDiscoveryBudget budget)
     {
         if (!StorageDiscoveryPath.Child(AppContext.BaseDirectory, RelativePath, out string path)) return null;
-        return StorageDiscoveryDisk.FileAt(path, budget, MaxBytes)?.Content is { } bytes ? Parse(bytes) : null;
+        return StorageDiscoveryDisk.FileAt(path, budget, MaxBytes, noWait: true)?.Content is { } bytes ? Parse(bytes) : null;
     }
 
     internal static StorageInstallationCatalogue? Parse(byte[] bytes)
@@ -26,44 +64,137 @@ internal sealed record StorageInstallationCatalogue(int Format, string Revision,
         if (bytes.Length is 0 or > MaxBytes) return null;
         try
         {
-            if (JsonSerializer.Deserialize<StorageInstallationCatalogue>(bytes, JsonOptions) is not { Format: 1 } data ||
-                !Plain(data.Revision, 24) || data.Variants is not { Length: > 0 and <= 7 } ||
-                data.Rules is not { Length: > 0 and <= 24 }) return null;
+            if (JsonSerializer.Deserialize<Document>(bytes, JsonOptions) is not { Format: 1 } data ||
+                !TryVersion(data.Revision, out var version) || data.Variants is not { Length: > 0 and <= 256 } ||
+                data.Rules is not { Length: > 0 and <= 512 } ||
+                !ValidWsl(data.WslVersions) || !ValidEvidence(data.Evidence) || !ValidRecommendations(data.AgentRecommendations))
+                return null;
+
             var variants = new HashSet<string>(StringComparer.Ordinal);
+            var labels = new HashSet<(string Product, string Label)>();
             foreach (var variant in data.Variants)
-                if (variant is null || !StorageSnapshot.MatchesVariant(variant.Id, variant.Product, variant.Label) ||
-                    !variants.Add(variant.Id) || !Plain(variant.Brand, 32)) return null;
+                if (variant is null || !ValidId(variant.Id) || !variants.Add(variant.Id) ||
+                    !Label(variant.Brand, 32) || !Label(variant.Product, 48) || !Label(variant.Label, 40) ||
+                    !labels.Add((variant.Product.ToUpperInvariant(), variant.Label.ToUpperInvariant()))) return null;
 
             var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var covered = new HashSet<string>(StringComparer.Ordinal);
             foreach (var rule in data.Rules)
             {
                 if (rule is null || !variants.Contains(rule.Variant) || !Plain(rule.Identity, 96) ||
                     rule.Sources is not { Length: > 0 and <= 6 } || !rule.Sources.All(Reference) || !ValidRule(rule) ||
-                    !identities.Add($"{rule.Kind}|{rule.Identity}|{rule.Target}")) return null;
+                    !identities.Add(RuleKey(rule))) return null;
+                covered.Add(rule.Variant);
             }
-            return data;
+            if (!covered.SetEquals(variants) || !data.AgentRecommendations.All(r => variants.Contains(r.Variant)) ||
+                data.Rules.Where(rule => !rule.Retired).GroupBy(rule => rule.Kind).Any(group => group.Count() > (group.Key == "globalPackage" ? 24 : 16)))
+                return null;
+            return new StorageInstallationCatalogue(data, version);
         }
         catch (Exception ex) when (BadJson(ex)) { return null; }
     }
+
+    private static string RuleKey(StorageInstallationRule rule) => $"{rule.Kind}|{rule.Identity}|{rule.Target}";
+
+    private static bool TryVersion(string? revision, out (int DateNumber, int Sequence) version)
+    {
+        version = default;
+        if (revision is not { Length: >= 12 and <= 21 } || revision[10] != '.' || revision[11] == '0' ||
+            !DateOnly.TryParseExact(revision.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return false;
+
+        var sequence = revision.AsSpan(11);
+        foreach (char digit in sequence)
+            if (!char.IsAsciiDigit(digit)) return false;
+        if (!int.TryParse(sequence, NumberStyles.None, CultureInfo.InvariantCulture, out int number)) return false;
+        version = (date.DayNumber, number);
+        return true;
+    }
+
+    private static bool ValidId(string? id) => id is { Length: 3 or 4 } && id[0] == 'v' && id != "v00" &&
+        char.IsAsciiDigit(id[1]) && char.IsAsciiDigit(id[2]) &&
+        (id.Length == 3 || (id[1] != '0' && char.IsAsciiDigit(id[3])));
+
+    private static bool Label(string? text, int limit) => text is { Length: > 0 } && text.Length <= limit &&
+        char.IsAsciiLetterOrDigit(text[0]) && text[^1] != ' ' &&
+        text.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is ' ' or '.' or '+' or '_' or '(' or ')' or '-');
+
+    private static bool ValidWsl(StorageWslVersion[]? items)
+    {
+        if (items is not { Length: > 0 and <= 8 }) return false;
+        var versions = new HashSet<int>();
+        var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Unknown" };
+        return items.All(item => item is { Version: > 0 and <= 32 } && versions.Add(item.Version) &&
+            Label(item.Label, 32) && labels.Add(item.Label));
+    }
+
+    private static bool ValidRecommendations(StorageAgentRecommendation[]? recommendations) =>
+        recommendations is { Length: 2 } && recommendations.All(r => r is not null &&
+            (r.Variant == StorageKnowledge.AgentVariant(AgentChoice.Codex) ||
+             r.Variant == StorageKnowledge.AgentVariant(AgentChoice.ClaudeCode)) &&
+            Label(r.Model, 48) && Label(r.Effort, 32)) && recommendations[0].Variant != recommendations[1].Variant;
+
+    private static bool ValidEvidence(StorageEvidenceGuide[]? evidence)
+    {
+        if (evidence is not { Length: 6 }) return false;
+        var kinds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in evidence)
+        {
+            if (item is null || !kinds.Add(item.Kind) || item.Events is not { Count: > 0 and <= 4 } ||
+                item.Events.Distinct(StringComparer.Ordinal).Count() != item.Events.Count) return false;
+            if (!(item.Kind switch
+            {
+                "WindowsEntry" or "RegistrationDate" => item.Source == "uninstallEntry" &&
+                    item.Events.All(e => e is "registration" or "servicing"),
+                "WindowsPackage" or "PackageDate" => item.Source == "packageRegistration" &&
+                    item.Events.All(e => e is "registration" or "servicing"),
+                StorageSnapshot.NpmEvidence => item.Source == "globalPackageManifest" && item.Events.All(e => e == "packageRecord"),
+                "TargetCreated" => item.Source == "fileMetadata" && item.Events.All(e => e is "creation" or "copy" or "update"),
+                _ => false
+            })) return false;
+        }
+        return true;
+    }
+
+    private static string[] ReaderEvidence(string kind) => kind switch
+    {
+        "windowsPackage" => ["WindowsPackage", "PackageDate", "TargetCreated"],
+        "windowsEntry" => ["WindowsEntry", "RegistrationDate", "TargetCreated"],
+        "nativeTarget" => ["TargetCreated"],
+        "globalPackage" => [StorageSnapshot.NpmEvidence, "TargetCreated"],
+        _ => []
+    };
 
     private static bool ValidRule(StorageInstallationRule rule)
     {
         bool executable = rule.Target is { } target && StorageDiscoveryPath.Relative(target) &&
             target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-        if (rule.Method != (rule.Kind == "globalPackage" ? "npm" : "Unknown")) return false;
+        if (rule.Method != (rule.Kind == "globalPackage" ? StorageSnapshot.NpmMethod : "Unknown") ||
+            (rule.ManifestKiB is int limit && (rule.Kind != "globalPackage" || limit is < 1 or > MaxManifestKiB)) ||
+            (rule.RequiredTarget is not null && rule.Kind != "nativeTarget")) return false;
         return rule.Kind switch
         {
-            "windowsPackage" => executable && rule.Variant is "v01" or "v05" &&
-                ValidFamily(rule.Identity) && rule.Command is null && rule.Issuers is null,
-            "windowsEntry" => executable && !rule.Target!.Contains('\\') && rule.Command is null &&
-                rule.Issuers is { Length: > 0 and <= 3 } && rule.Issuers.All(s => Plain(s, 64)),
-            "nativeTarget" => executable && rule.Variant is "v04" or "v06" &&
+            "windowsPackage" => executable && ValidFamily(rule.Identity) && rule.Command is null && rule.Issuers is null,
+            "windowsEntry" => executable && rule.Command is null &&
+                rule.Issuers is { Length: > 0 and <= 3 } && rule.Issuers.All(s => Plain(s, 64)) &&
+                rule.Issuers.Distinct(StringComparer.OrdinalIgnoreCase).Count() == rule.Issuers.Length,
+            "nativeTarget" => (executable && rule.RequiredTarget is null || ValidScriptPair(rule.Target, rule.RequiredTarget)) &&
                 rule.Identity is "userProfile" or "localAppData" && rule.Command is null && rule.Issuers is null,
-            "globalPackage" => rule.Variant is "v04" or "v06" or "v07" or "v09" &&
-                ValidNpmName(rule.Identity) && rule.Command is { } command && NpmWord(command) &&
+            "globalPackage" => ValidNpmName(rule.Identity) && rule.Command is { } command && NpmWord(command) &&
                 rule.Target is null && rule.Issuers is null,
             _ => false
         };
+    }
+
+    private static bool ValidScriptPair(string? target, string? companion)
+    {
+        if (target is null || !target.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
+            companion is null || !companion.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
+            !StorageDiscoveryPath.Relative(target) || !StorageDiscoveryPath.Relative(companion)) return false;
+
+        int separator = target.IndexOf('\\');
+        return separator > 0 && companion.Length > separator && companion[separator] == '\\' &&
+            target.AsSpan(0, separator).Equals(companion.AsSpan(0, separator), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool ValidFamily(string value)
@@ -126,7 +257,8 @@ internal sealed record StorageInstallationCatalogue(int Format, string Revision,
 
 internal sealed record StorageInstallationVariant(string Id, string Brand, string Product, string Label);
 internal sealed record StorageInstallationRule(string Kind, string Variant, string Identity, string Method, string[] Sources,
-    string? Target = null, string? Command = null, string[]? Issuers = null);
+    string? Target = null, string? Command = null, string[]? Issuers = null, bool Retired = false, int? ManifestKiB = null,
+    string? RequiredTarget = null);
 
 internal static class StorageDiscoveryPath
 {

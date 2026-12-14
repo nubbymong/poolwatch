@@ -7,11 +7,10 @@ PoolWatch's data. It is written in plain words, so the person can read it too.
 
 AI Dev Companion is a free, open-source Windows app (https://github.com/nubbymong/poolwatch, MIT licence). It watches the
 Windows kernel's memory pools (the paged and non-paged pool; the app calls them "the kernel pool"), finds which program
-or driver makes them grow, and can clear the standby cache. It sends nothing about the PC anywhere: the person shares
-only what they choose. Its one connection of its own is an optional check for a new version, about once a day: an HTTPS
-request to api.github.com for PoolWatch's latest release, which carries PoolWatch's version and nothing about the PC.
-GitHub sees the IP address it comes from, as for any web page. Nothing is downloaded or installed, and the person can
-turn the check off in Settings or in Set up PoolWatch.
+or driver makes them grow, and can clear the standby cache. The daily check for a newer release can be turned off
+in Settings. Storage Watch checks for new knowledge only when the person asks. Each check contacts api.github.com
+over HTTPS. GitHub sees the IP address it comes from. Neither check sends details about the PC. The installation
+inventory stays local unless the person chooses to share evidence for a review in their own coding tool.
 
 This folder is one of these:
 

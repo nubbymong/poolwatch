@@ -15,8 +15,9 @@ internal static class StorageWatchSmoke
             welcome.Close();
         }
 
-        using var session = new StorageWizardSession(new Example(), new Checkpoint(), upgrade: true);
-        using var form = new StorageWatchForm(session);
+        var example = new Example();
+        using var session = new StorageWizardSession(example, new Checkpoint(), upgrade: true);
+        using var form = new StorageWatchForm(session, updates: new ExampleUpdates(example.Revision));
         form.Show();
         foreach (var step in Enum.GetValues<StorageStep>())
         {
@@ -75,9 +76,14 @@ internal static class StorageWatchSmoke
 
     private sealed class Example : IStorageDiscovery
     {
+        private readonly StorageInstallationCatalogue _catalogue = StorageInstallationCatalogue.LoadDeployed(new StorageDiscoveryBudget(default))
+            ?? throw new InvalidOperationException("The Storage Watch example needs the installed catalogue.");
+
+        public string Revision => _catalogue.Revision;
+
         public Task<StorageEnvironment> ReadEnvironmentAsync(CancellationToken token) => Task.FromResult(new StorageEnvironment(
             [new("C:", "Windows", "NTFS"), new("D:", "Development", "ReFS"), new("E:", "Shared", "exFAT")],
-            [new("Ubuntu", "WSL 2", "Unknown")], Partial: false));
+            [new("Ubuntu", "WSL 2", "Unknown")], Partial: false) { Knowledge = _catalogue.Knowledge });
 
         public Task<InstallationInventory> ReadInstallationsAsync(CancellationToken token) => Task.FromResult(new InstallationInventory(
         [
@@ -92,7 +98,14 @@ internal static class StorageWatchSmoke
             new("i005", "v07", "GitHub Copilot", "Command line", "Unknown", "D:", MethodEvidence.Unknown, []),
             new("i006", "v12", "Antigravity", "IDE", "Unknown", "C:", MethodEvidence.Unknown,
                 [new("WindowsEntry", null), new("RegistrationDate", new DateOnly(2025, 10, 12))]),
-        ], Partial: false));
+        ], Partial: false) { Knowledge = _catalogue.Knowledge });
+    }
+
+    private sealed class ExampleUpdates(string revision) : IStorageCatalogueUpdates
+    {
+        public string CurrentRevision(CancellationToken stop) => revision;
+        public Task<StorageCatalogueUpdateResult> CheckAsync(CancellationToken stop) =>
+            Task.FromResult(new StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcome.Current, revision));
     }
 
     private sealed class Checkpoint : IStorageStore

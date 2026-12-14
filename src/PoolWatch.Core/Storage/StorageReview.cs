@@ -14,19 +14,14 @@ public static class StorageReview
 
         Keep a Confirmed method. For a Likely method, repeat it only if the evidence supports it as a clue, or use "Unknown". Keep an Unknown method as "Unknown". A package format, registration or matching name alone does not identify how a tool was acquired. Do not infer a method from another row.
 
-        For each row give one useful dated clue, or null if the evidence does not support one. Copy the date exactly from that row. WindowsEntry and RegistrationDate can indicate an entry or service event. WindowsPackage and PackageDate can indicate package registration or servicing. GlobalPackage describes an observed global package record. TargetCreated is a file-system timestamp. Dates may come from updates, reinstallations or copies. Never report a first-install date.
+        For each row give one useful dated clue, or null if the evidence does not support one. Copy the date exactly from that row. Use evidenceGuide to see each kind's source and the kinds of events it can reflect. Dates may come from updates, reinstallations or copies. Never report a first-install date.
 
         Reply with a single JSON object, with no Markdown or extra text. The only fields are requestId (copy exactly) and findings (an array with one entry for every id, each exactly once). Each entry has exactly id, method, date, basis and gap. Use the row id. Use the method as above, with "Unknown" when unknown. For date use "YYYY-MM-DD" or null. For basis use the evidence kind for that exact date. With null date and a known method, use the evidence kind that supports the method. With null date and Unknown method, use "None". For gap use "None" when both method and date are supplied, "Method" when only method is unknown, "Date" when only date is null, or "MethodAndDate" when both are missing. Do not add explanations or fields.
         """;
 
     public static bool Eligible(StorageBaseline state, AgentChoice agent)
     {
-        string? variantId = agent switch
-        {
-            AgentChoice.Codex => "v04",
-            AgentChoice.ClaudeCode => "v06",
-            _ => null
-        };
+        string? variantId = StorageKnowledge.AgentVariant(agent);
         return variantId is not null && state.Usage?.GetValueOrDefault(variantId) == ToolUse.InUse &&
             state.Inventory is { } inventory && StorageSnapshot.ValidInventory(inventory) &&
             inventory.Rows.Any(row => row.VariantId == variantId);
@@ -34,8 +29,8 @@ public static class StorageReview
 
     public static StorageBaseline SetUse(StorageBaseline state, string variantId, ToolUse use)
     {
-        if (!CanEdit(state) || !Enum.IsDefined(use) || StorageSnapshot.Catalogue(variantId) is null ||
-            state.Inventory?.Rows?.Any(row => row?.VariantId == variantId) != true ||
+        if (!CanEdit(state) || !Enum.IsDefined(use) || state.Inventory is not { } inventory ||
+            !StorageSnapshot.ValidInventory(inventory) || !inventory.Rows.Any(row => row.VariantId == variantId) ||
             state.Usage is null || state.Usage.GetValueOrDefault(variantId) == use)
             return state;
 
@@ -70,9 +65,11 @@ public static class StorageReview
     {
         if (!AwaitingReply(state)) return "";
 
-        var installations = state.Inventory!.Rows.Select(row =>
+        var inventory = state.Inventory!;
+        var knowledge = inventory.Knowledge!;
+        var installations = inventory.Rows.Select(row =>
         {
-            var variant = StorageSnapshot.Catalogue(row.VariantId)!.Value;
+            var variant = knowledge.Variant(row.VariantId)!;
             return new
             {
                 id = row.Id,
@@ -83,7 +80,14 @@ public static class StorageReview
                 evidence = row.Evidence.Select(fact => new { kind = fact.Kind, date = fact.Date })
             };
         });
-        return Instructions.ReplaceLineEndings("\n") + "\n\n" + JsonSerializer.Serialize(new { requestId = state.RequestId, installations });
+        var evidenceGuide = inventory.Rows.SelectMany(row => row.Evidence).Select(fact => fact.Kind)
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(kind =>
+            {
+                var guide = knowledge.Evidence(kind);
+                return new { kind, source = guide.Source, events = guide.Events };
+            });
+        return Instructions.ReplaceLineEndings("\n") + "\n\n" +
+            JsonSerializer.Serialize(new { requestId = state.RequestId, evidenceGuide, installations });
     }
 
     /// <summary>Records that the preview opened for this exact pending request.</summary>
@@ -283,6 +287,6 @@ public static class StorageReview
         if (hasDate)
             return row.Evidence.Any(fact => fact.Kind == finding.Basis && fact.Date == finding.Date);
 
-        return finding.Basis == (unknownMethod ? "None" : StorageSnapshot.Catalogue(row.VariantId)!.Value.MethodBasis);
+        return finding.Basis == (unknownMethod ? "None" : StorageSnapshot.NpmEvidence);
     }
 }

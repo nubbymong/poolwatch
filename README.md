@@ -218,12 +218,14 @@ signed build provenance, a record of the commit and the workflow run that built 
 
 ## Privacy
 
-The app’s only network request is the update check. If you choose to finish Storage Watch, you share an
-installation summary yourself with your chosen coding agent. [Review what it contains](docs/USER-GUIDE.md#storage-watch)
-before you send it.
+You can use Storage Watch offline to list coding tools. **Check for knowledge updates** asks GitHub for
+[reviewed detection rules](docs/knowledge-packs.md#storage-watch) when you click it. GitHub sees your IP
+address. The app sends no inventory, paths, usage answers or account details. A knowledge update never
+starts a search. To finish the one-time review, you share an installation summary yourself with your
+chosen agent. [Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you send it.
 
-The update check is on by default and easy to turn off. Once a day,
-the app asks GitHub whether a newer stable release is out:
+The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer
+stable release is out.
 
 - It sends one request for the app's latest release on GitHub, which carries the app's own version in its
   User-Agent line (`PoolWatch/1.1.2` on stable, `PoolWatch/1.2.0-beta.2` in this build). No sign-in,

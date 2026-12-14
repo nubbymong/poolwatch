@@ -34,15 +34,18 @@ internal sealed class StorageStore : IStorageStore
     private sealed record Checkpoint(int Version, StorageBaseline Baseline);
 
     private readonly AppPaths _paths;
+    private readonly Func<StorageDiscoveryBudget, StorageInstallationCatalogue?> _catalogue;
+    private StorageKnowledge? _knowledge;
     internal string? FilePath { get; }
     public bool LoadFailed { get; private set; }
 
     public StorageStore(AppPaths paths) : this(paths, Interop.CurrentUser()?.Value) { }
 
     // Tests supply a fictional account identity. The original identity is never written to disk.
-    internal StorageStore(AppPaths paths, string? account)
+    internal StorageStore(AppPaths paths, string? account, Func<StorageDiscoveryBudget, StorageInstallationCatalogue?>? catalogue = null)
     {
         _paths = paths;
+        _catalogue = catalogue ?? (budget => StorageCatalogueUpdates.LoadActive(paths, budget));
         if (account is not { Length: > 0 and <= 256 }) return;
 
         byte[] key = SHA256.HashData(Encoding.UTF8.GetBytes("PoolWatch Storage Watch account\n" + account));
@@ -53,7 +56,7 @@ internal sealed class StorageStore : IStorageStore
     {
         lock (Gate)
         {
-            var state = ReadCheckpoint(out bool failed);
+            var state = ReadCheckpoint(null, out bool failed);
             LoadFailed = failed;
             return state ?? new StorageBaseline();
         }
@@ -67,7 +70,8 @@ internal sealed class StorageStore : IStorageStore
         {
             // A failed load returned a blank flow. Preserve the previous checkpoint until a fresh load succeeds.
             if (LoadFailed) return false;
-            var previous = ReadCheckpoint(out bool readFailed);
+            var currentKnowledge = state.Inventory?.Knowledge ?? state.Environment?.Knowledge;
+            var previous = ReadCheckpoint(currentKnowledge, out bool readFailed);
             if (readFailed) return false;
 
             // A delayed save from a second window must not undo a completed baseline.
@@ -92,6 +96,7 @@ internal sealed class StorageStore : IStorageStore
                 NoWaitOpen.FailIfOpenWouldWait(_paths.Guard.CheckReal(file));
                 File.Move(_paths.Guard.CheckReal(temporary), _paths.Guard.CheckReal(file), overwrite: true);
                 created = null;
+                _knowledge = currentKnowledge ?? _knowledge;
                 return true;
             }
             catch (Exception error) when (FileOrJsonError(error))
@@ -109,7 +114,7 @@ internal sealed class StorageStore : IStorageStore
         }
     }
 
-    private StorageBaseline? ReadCheckpoint(out bool failed)
+    private StorageBaseline? ReadCheckpoint(StorageKnowledge? currentKnowledge, out bool failed)
     {
         failed = false;
         if (FilePath is not string file) return Refused(out failed);
@@ -145,9 +150,20 @@ internal sealed class StorageStore : IStorageStore
             if (DuplicateFields(document.RootElement)) return Refused(out failed);
 
             var checkpoint = document.RootElement.Deserialize<Checkpoint>(JsonOptions);
-            return checkpoint is { Version: Version, Baseline: { } state } && StorageReview.IsValid(state)
-                ? state
-                : Refused(out failed);
+            if (checkpoint is not { Version: Version, Baseline: { } state }) return Refused(out failed);
+            if (state.Inventory is not null || state.Environment is not null)
+            {
+                var knowledge = currentKnowledge ?? _knowledge ?? _catalogue(new StorageDiscoveryBudget(default))?.Knowledge;
+                state = state with
+                {
+                    Inventory = state.Inventory is { } inventory ? inventory with { Knowledge = knowledge } : null,
+                    Environment = state.Environment is { } environment ? environment with { Knowledge = knowledge } : null
+                };
+                if (!StorageReview.IsValid(state)) return Refused(out failed);
+                _knowledge = knowledge;
+                return state;
+            }
+            return StorageReview.IsValid(state) ? state : Refused(out failed);
         }
         catch (Exception error) when (FileOrJsonError(error))
         {

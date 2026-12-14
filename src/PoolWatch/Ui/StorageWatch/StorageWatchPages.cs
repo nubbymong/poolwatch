@@ -22,11 +22,16 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         (SetupIcon.Doc, "Reports and history", "Look back at memory trends and review incident reports."),
     ];
 
-    private static readonly Profile[] Profiles =
-    [
-        new(AgentChoice.Codex, "Codex CLI (GPT-6.2 Sol, Max)"),
-        new(AgentChoice.ClaudeCode, "Claude Code CLI (Claude Sonnet 5.5, Max)"),
-    ];
+    private static IEnumerable<Profile> EligibleProfiles(StorageBaseline state)
+    {
+        if (state.Inventory?.Knowledge is not { } knowledge) yield break;
+        foreach (var agent in new[] { AgentChoice.Codex, AgentChoice.ClaudeCode })
+        {
+            if (!StorageReview.Eligible(state, agent) || knowledge.Recommendation(agent) is not { } choice) continue;
+            string name = agent == AgentChoice.Codex ? "Codex CLI" : "Claude Code CLI";
+            yield return new Profile(agent, $"{name} ({choice.Model}, {choice.Effort})");
+        }
+    }
 
     public Page Build(StorageWizardSession session, Action preview, Action viewFindings, Action<Action> editAgent)
     {
@@ -290,7 +295,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             discard.Click += (_, _) => session.Consent(false);
             return null;
         }
-        var available = Profiles.Where(p => StorageReview.Eligible(session.State, p.Agent)).ToArray();
+        var available = EligibleProfiles(session.State).ToArray();
         if (available.Length == 0)
         {
             Note(page, SetupIcon.Info, "No supported agent is selected for current use",

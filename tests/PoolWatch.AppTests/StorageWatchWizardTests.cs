@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using PoolWatch.Core.Storage;
+using PoolWatch.Engine;
 using PoolWatch.Engine.Storage;
 using PoolWatch.Ui.StorageWatch;
 
@@ -10,16 +11,39 @@ namespace PoolWatch.AppTests;
 public class StorageWatchWizardTests
 {
     private static readonly DateTime ConfirmedUtc = new(2026, 12, 14, 9, 30, 0, DateTimeKind.Utc);
+    private static readonly StorageKnowledge Knowledge = StorageInstallationCatalogue.Parse(File.ReadAllBytes(
+        Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath)))!.Knowledge;
     private static readonly StorageEnvironment EnvironmentFacts = new(
         [new("Q:", "Work drive", "ReFS"), new("R:", "Local disk", "NTFS")],
-        [new("Example Linux", "WSL 2", "Unknown")], Partial: true);
+        [new("Example Linux", "WSL 2", "Unknown")], Partial: true) { Knowledge = Knowledge };
     private static readonly InstallationInventory Installations = new(
     [
         new("i001", "v04", "Codex", "Command line", "npm", "Q:", MethodEvidence.Likely, [new("GlobalPackage", null)]),
         new("i002", "v05", "Claude", "Desktop app", "Unknown", "R:", MethodEvidence.Unknown,
             [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 4, 3)),
                 new("TargetCreated", new DateOnly(2025, 3, 2))]),
-    ], Partial: true);
+    ], Partial: true) { Knowledge = Knowledge };
+
+    [Fact]
+    public void AgentChoiceDisplaysTheModelsFromTheSelectedCatalogue()
+    {
+        byte[] deployed = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var json = System.Text.Json.Nodes.JsonNode.Parse(deployed)!;
+        foreach (var entry in json["agentRecommendations"]!.AsArray())
+        {
+            var recommendation = entry!.AsObject();
+            recommendation["model"] = "Example Model";
+            recommendation["effort"] = "High";
+        }
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(JsonSerializer.SerializeToUtf8Bytes(json)));
+        var state = ForAgent() with { Inventory = Installations with { Knowledge = catalogue.Knowledge } };
+        using var flow = new StorageWizardSession(new Discovery(), new Store(state), upgrade: true);
+        using var form = new StorageWatchForm(flow);
+        var chooser = Assert.Single(Children(form).OfType<ComboBox>(), c => c.AccessibleName == "Coding agent and model");
+        Assert.Equal("Codex CLI (Example Model, High)", chooser.Items[1]?.ToString());
+        Assert.Equal(2, chooser.Items.Count);
+    }
 
     [Fact]
     public async Task OnlyNextOnTheTwoPreflightsStartsDiscovery()
@@ -100,7 +124,7 @@ public class StorageWatchWizardTests
         Assert.Same(Installations, flow.State.Inventory);
         Assert.Equal(ToolUse.InUse, flow.State.Usage["v04"]);
 
-        discovery.NextInventory = new InstallationInventory([Installations.Rows[1]], Partial: false);
+        discovery.NextInventory = Installations with { Rows = [Installations.Rows[1]], Partial = false };
         await flow.CheckAgainAsync();
         Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
         Assert.Single(flow.State.Inventory!.Rows);
@@ -299,10 +323,10 @@ public class StorageWatchWizardTests
     [InlineData(1.5f, 1024, 552)]
     public void AOneCopyTimelineFitsItsWrappedHeaderAndRow(float textScale, int width, int height)
     {
-        var single = Installations.Rows[1] with { Evidence = [new("PackageDate", new DateOnly(2025, 4, 3))] };
+        var single = Installations.Rows[1] with { Evidence = [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 4, 3))] };
         var snapshot = At(StorageStep.Review) with
         {
-            Inventory = new InstallationInventory([single], Partial: false),
+            Inventory = Installations with { Rows = [single], Partial = false },
             Findings = [new AgentFinding(single.Id, "Unknown", new DateOnly(2025, 4, 3), "PackageDate", "Method")],
         };
         using var session = new StorageWizardSession(new Discovery(), new Store(snapshot), upgrade: true);
@@ -312,6 +336,37 @@ public class StorageWatchWizardTests
         var row = Assert.Single(table.Rows.Cast<DataGridViewRow>());
         Assert.True(table.Height >= table.ColumnHeadersHeight + row.Height + 2);
         Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+    }
+
+    [Theory]
+    [InlineData(StorageStep.Invitation)]
+    [InlineData(StorageStep.Confirmed)]
+    public void KnowledgeUpdateControlIsAvailableWithoutStartingAReadOrConnection(StorageStep step)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "pw-storage-update-form-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new AppPaths(root, outDir: null, secure: false);
+            int handlersCreated = 0;
+            var updates = new StorageCatalogueUpdates(paths, () =>
+            {
+                handlersCreated++;
+                throw new InvalidOperationException("Unexpected HTTP activity.");
+            }, _ => true);
+            var discovery = new Discovery();
+            using var flow = new StorageWizardSession(discovery, new Store(At(step)), upgrade: true);
+            using var form = new StorageWatchForm(flow, text: 1.5f, updates: updates);
+            form.FitTo(new Rectangle(0, 0, 1024, 552));
+
+            var controls = Children(form).Where(WindowFitTests.OwnVisible).ToArray();
+            Assert.Single(controls.OfType<Button>(), c => c.Text == "Check for knowledge updates");
+            Assert.Contains(controls, c => c.Text.StartsWith("Storage knowledge ", StringComparison.Ordinal) &&
+                c.Text.Contains("send no PC data", StringComparison.Ordinal));
+            Assert.Equal(0, handlersCreated);
+            Assert.Empty(discovery.Calls);
+            Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Theory]

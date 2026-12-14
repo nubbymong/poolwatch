@@ -1,0 +1,263 @@
+{
+  "format": 1,
+  "reviewed": "2026-12-14",
+  "purpose": "Research leads only. The app reads installation-catalogue.json for detection.",
+  "sources": [
+    {
+      "id": "acp",
+      "url": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
+      "selection": "agents[].id",
+      "candidates": [
+        "agoragentic-acp",
+        "amp-acp",
+        "antigravity-acp",
+        "auggie",
+        "autohand",
+        "bob",
+        "claude-acp",
+        "cline",
+        "codebuddy-code",
+        "codex-acp",
+        "cortex-code",
+        "corust-agent",
+        "crow-cli",
+        "cursor",
+        "deepagents",
+        "devin",
+        "dimcode",
+        "dirac",
+        "factory-droid",
+        "fast-agent",
+        "gemini",
+        "github-copilot-cli",
+        "gitlab-duo",
+        "glm-acp-agent",
+        "goose",
+        "grok-build",
+        "harn",
+        "junie",
+        "kilo",
+        "kimchi",
+        "kimi",
+        "kimi-code",
+        "kiro",
+        "minimax-code",
+        "minion-code",
+        "mistral-vibe",
+        "muse-code",
+        "nova",
+        "opencode",
+        "opencode-v2",
+        "pi-acp",
+        "poolside",
+        "qoder",
+        "qwen-code",
+        "sigit",
+        "stakpak",
+        "vtcode"
+      ]
+    },
+    {
+      "id": "skills",
+      "url": "https://github.com/vercel-labs/skills/blob/b14127fc07f7be45a240cc8b3ba0b4fe807707b7/src/agents/definitions.ts",
+      "selection": "Literal displayName entries, including the generic Universal entry",
+      "candidates": [
+        "AdaL",
+        "AiderDesk",
+        "Amp",
+        "Antigravity",
+        "Antigravity CLI",
+        "AstrBot",
+        "Augment",
+        "Autohand Code CLI",
+        "Claude Code",
+        "Cline",
+        "Code Studio",
+        "CodeArts Agent",
+        "CodeBuddy",
+        "Codemaker",
+        "Codex",
+        "Command Code",
+        "Continue",
+        "Cortex Code",
+        "Crush",
+        "Cursor",
+        "Deep Agents",
+        "Devin for Terminal",
+        "Dexto",
+        "Droid",
+        "Eve",
+        "Firebender",
+        "ForgeCode",
+        "Gemini CLI",
+        "GitHub Copilot",
+        "Goose",
+        "Grok Build",
+        "Hermes Agent",
+        "IBM Bob",
+        "Jazz",
+        "Junie",
+        "Kilo Code",
+        "Kimchi",
+        "Kimi Code CLI",
+        "Kiro CLI",
+        "Kode",
+        "Lingma",
+        "Loaf",
+        "MCPJam",
+        "MiniMax Code",
+        "Mistral Vibe",
+        "Moxby",
+        "Mux",
+        "Neovate",
+        "Ona",
+        "OpenClaw",
+        "OpenCode",
+        "OpenHands",
+        "Pi",
+        "Pochi",
+        "Posit Assistant",
+        "PromptScript",
+        "Qoder",
+        "Qoder CN",
+        "Qwen Code",
+        "Reasonix",
+        "Replit",
+        "Roo Code",
+        "Rovo Dev",
+        "Sarvam Code",
+        "Tabnine CLI",
+        "Terramind",
+        "Tinycloud",
+        "Trae",
+        "Trae CN",
+        "Universal",
+        "Warp",
+        "Windsurf",
+        "ZCode",
+        "Zed",
+        "Zencoder",
+        "Zenflow",
+        "fx",
+        "iFlow CLI",
+        "inference.sh"
+      ]
+    }
+  ],
+  "evidencePriority": [
+    {
+      "rank": 1,
+      "source": "Vendor installation instructions, installer source or release metadata",
+      "use": "Product, variant, supported channels and expected layout"
+    },
+    {
+      "rank": 2,
+      "source": "Publisher package manifest and Windows registration semantics",
+      "use": "Exact package identity, target, architecture and meaning of dates"
+    },
+    {
+      "rank": 3,
+      "source": "Maintained packaging projects, including WinGet",
+      "use": "Cross-check alternate installers and historical names against a specific version"
+    },
+    {
+      "rank": 4,
+      "source": "Vendor support replies and public issues",
+      "use": "Find layout changes, false positives and counterexamples. Corroborate before enabling a rule."
+    },
+    {
+      "rank": 5,
+      "source": "Agent directories and integration registries",
+      "use": "Find candidates. A directory entry, adapter or settings folder cannot establish an installation."
+    }
+  ],
+  "examples": [
+    {
+      "acp": "github-copilot-cli",
+      "skills": "GitHub Copilot",
+      "variants": [
+        "v07",
+        "v13"
+      ],
+      "distinction": "GitHub Copilot CLI and GitHub Copilot desktop have separate targets. Neither entry covers Microsoft Copilot or editor extensions."
+    },
+    {
+      "acp": "qwen-code",
+      "skills": "Qwen Code",
+      "variants": [
+        "v14"
+      ],
+      "distinction": "The npm package and standalone CLI can coexist. A generic Node installation identifies neither."
+    },
+    {
+      "acp": null,
+      "skills": "Hermes Agent",
+      "variants": [
+        "v17",
+        "v18"
+      ],
+      "distinction": "The desktop package is separate from a native command-line installation. A Linux installation is outside this check."
+    },
+    {
+      "acp": null,
+      "skills": "OpenClaw",
+      "variants": [
+        "v15",
+        "v16"
+      ],
+      "distinction": "Windows Hub and the CLI are independent. A configured gateway does not prove either is installed locally."
+    },
+    {
+      "acp": "codex-acp",
+      "skills": "Codex",
+      "variants": [
+        "v04"
+      ],
+      "distinction": "The ACP adapter cannot stand in for the Codex CLI."
+    },
+    {
+      "acp": "claude-acp",
+      "skills": "Claude Code",
+      "variants": [
+        "v06"
+      ],
+      "distinction": "An SDK adapter cannot establish a Claude Code installation."
+    }
+  ],
+  "environment": [
+    {
+      "subject": "WSL registrations",
+      "url": "https://learn.microsoft.com/en-us/windows/wsl/basic-commands",
+      "limit": "Read registrations only. No Linux startup, filesystem guess or distribution inventory."
+    },
+    {
+      "subject": "Windows volume metadata",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getvolumeinformationw",
+      "limit": "An observed file system applies to that volume. Separate letters need not be separate disks."
+    }
+  ],
+  "timeline": [
+    {
+      "subject": "Windows installer servicing",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key"
+    },
+    {
+      "subject": "Registry key metadata",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regqueryinfokeyw"
+    },
+    {
+      "subject": "File times",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/sysinfo/file-times"
+    }
+  ],
+  "agentRecommendations": [
+    {
+      "variant": "v04",
+      "url": "https://developers.openai.com/codex/config-reference/"
+    },
+    {
+      "variant": "v06",
+      "url": "https://code.claude.com/docs/en/model-config"
+    }
+  ]
+}

@@ -219,7 +219,7 @@ internal sealed class MainForm : Form
             () => _actions.Guarded(this, "Open Storage Watch", _context.Shell.ShowStorageWatch), S);
         _updateNotice.Margin = new Padding(S(10), S(5), S(8), 0);
         _updateNotice.LinkClicked += (_, _) => _actions.Guarded(this, "Open the release page", () => { if (_shownUpdate is { } r) UiActions.OpenWebPage(r.PageUrl); });
-        _tips.SetToolTip(_updateNotice, "Opens the release's page on GitHub in your browser. AI Dev Companion never downloads or installs anything itself.");
+        _tips.SetToolTip(_updateNotice, "Opens the release page on GitHub in your browser. You choose whether to download and install the app update.");
         _footer.Controls.Add(_changesIcon, 0, 0);
         _footer.Controls.Add(_activeChanges, 1, 0);
         _footer.Controls.Add(_changesCount, 2, 0);

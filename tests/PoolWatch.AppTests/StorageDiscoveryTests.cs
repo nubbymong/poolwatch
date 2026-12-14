@@ -76,6 +76,76 @@ public sealed class StorageDiscoveryTests
     }
 
     [Fact]
+    public async Task MoreThanFortyHistoricalVariantsDoNotAddAnySourceQueries()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath);
+        var document = JsonNode.Parse(File.ReadAllText(path))!;
+        for (int i = 100; i <= 150; i++)
+        {
+            document["variants"]!.AsArray().Add(JsonNode.Parse($$$"""
+                {"id":"v{{{i}}}","brand":"Example","product":"Example Tool {{{i}}}","label":"Command line"}
+                """));
+            document["rules"]!.AsArray().Add(JsonNode.Parse($$$"""
+                {"kind":"nativeTarget","variant":"v{{{i}}}","identity":"localAppData","method":"Unknown",
+                 "target":"ExampleTool{{{i}}}\\example.exe","retired":true,"sources":["https://example.invalid/install"]}
+                """));
+        }
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+        Assert.Equal("Example Tool 100", catalogue.Knowledge.Variant("v100")!.Product);
+        var baselineReads = new Reads { LocalAppData = @"F:\ExampleLocal" };
+        var historyReads = new Reads { LocalAppData = baselineReads.LocalAppData };
+        await Discovery(baselineReads).ReadInstallationsAsync(default);
+        var withHistory = new WindowsStorageDiscovery(historyReads, _ => catalogue, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        await withHistory.ReadInstallationsAsync(default);
+
+        Assert.Equal(baselineReads.InstallQueries, historyReads.InstallQueries);
+        Assert.Equal(baselineReads.FileQueries.ToArray(), historyReads.FileQueries.ToArray());
+    }
+
+    [Fact]
+    public async Task RetiredRulesKeepHistoryWithoutQueryingTheirSources()
+    {
+        var document = JsonNode.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath)))!;
+        foreach (var rule in document["rules"]!.AsArray()) rule!["retired"] = true;
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+
+        var reads = new Reads();
+        var discovery = new WindowsStorageDiscovery(reads, _ => catalogue, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        var result = await discovery.ReadInstallationsAsync(default);
+
+        Assert.Empty(result.Rows);
+        Assert.False(result.Partial);
+        Assert.Equal(0, reads.InstallQueries);
+        Assert.Empty(reads.FileQueries);
+    }
+
+    [Theory]
+    [InlineData(64, false)]
+    [InlineData(192, true)]
+    public async Task AFirmManifestLimitCanBeRaisedForOneKnownPackage(int limitKiB, bool detected)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath);
+        var document = JsonNode.Parse(File.ReadAllText(path))!;
+        var rule = document["rules"]!.AsArray().Single(item => (string?)item!["identity"] == "@openai/codex")!;
+        rule["manifestKiB"] = limitKiB;
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+
+        const string prefix = @"E:\LargeNpm";
+        var reads = new Reads { Prefixes = [prefix] };
+        reads.Manifest(prefix, "@openai/codex", """{"name":"@openai/codex","bin":{"codex":"main.js"}}""" + new string(' ', 155 * 1024));
+        reads.File(prefix + @"\node_modules\@openai\codex\main.js");
+        var discovery = new WindowsStorageDiscovery(reads, _ => catalogue, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        var result = await discovery.ReadInstallationsAsync(default);
+
+        Assert.Equal(detected, result.Rows.Any(row => row.VariantId == "v04"));
+        Assert.Equal(!detected, result.Partial);
+    }
+
+    [Fact]
     public async Task ManifestIdentityAndInstalledTargetAreBothRequired()
     {
         var reads = new Reads { Prefixes = [@"E:\ExampleGlobal"] };
@@ -360,7 +430,7 @@ public sealed class StorageDiscoveryTests
             deployed.Replace("\"format\": 1", "\"format\": 1, \"format\": 1", StringComparison.Ordinal),
             deployed.Replace("\"method\": \"Unknown\"", "\"method\": \"Microsoft Store\"", StringComparison.Ordinal),
             deployed.Replace("app\\\\ChatGPT.exe", "..\\\\ChatGPT.exe", StringComparison.Ordinal),
-            deployed.Replace("\"product\": \"Codex\"", "\"product\": \"Example\"", StringComparison.Ordinal),
+            deployed.Replace("\"product\": \"Codex\"", "\"product\": \"Example:/Path\"", StringComparison.Ordinal),
             deployed.Replace("https://", "http://", StringComparison.Ordinal)
         ];
         foreach (string text in invalid) Assert.Null(StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(text)));
@@ -516,17 +586,27 @@ public sealed class StorageDiscoveryTests
             return Prefixes;
         }
 
-        public string? KnownFolder(string key) => key switch
+        public string? KnownFolder(string key)
         {
-            "userProfile" => Profile,
-            "localAppData" => LocalAppData,
-            _ => null
-        };
+            InstallQueries++;
+            return key switch
+            {
+                "userProfile" => Profile,
+                "localAppData" => LocalAppData,
+                _ => null
+            };
+        }
 
         public StorageDiscoveryFile? FileAt(string path, StorageDiscoveryBudget budget, int maxBytes = 0)
         {
             FileQueries.Add(path);
-            return _files.GetValueOrDefault(path);
+            var file = _files.GetValueOrDefault(path);
+            if (file?.Content is { } bytes && bytes.Length > maxBytes)
+            {
+                budget.Incomplete();
+                return null;
+            }
+            return file;
         }
 
         public void Manifest(string prefix, string identity, string contents) =>

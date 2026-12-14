@@ -4,10 +4,16 @@ namespace PoolWatch.Core.Storage;
 
 public enum MethodEvidence { Unknown, Likely, Confirmed }
 
-public sealed record StorageEnvironment(DriveFact[] Drives, LinuxFact[] Linux, bool Partial);
+public sealed record StorageEnvironment(DriveFact[] Drives, LinuxFact[] Linux, bool Partial)
+{
+    [JsonIgnore] public StorageKnowledge? Knowledge { get; init; }
+}
 public sealed record DriveFact(string Drive, string Label, string FileSystem);
 public sealed record LinuxFact(string Name, string Type, string FileSystem);
-public sealed record InstallationInventory(Installation[] Rows, bool Partial);
+public sealed record InstallationInventory(Installation[] Rows, bool Partial)
+{
+    [JsonIgnore] public StorageKnowledge? Knowledge { get; init; }
+}
 public sealed record Installation(string Id, string VariantId, string Product, string Variant, string Method, string Drive,
     MethodEvidence Confidence, TimelineFact[] Evidence);
 public sealed record TimelineFact(string Kind, DateOnly? Date);

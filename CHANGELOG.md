@@ -9,7 +9,8 @@ Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 - **Storage Watch** helps you identify installed coding apps and command-line tools. You can pause setup
   and return to the same step. To finish, review the installation evidence once in your own coding tool
   and confirm the list and timeline. The app does not monitor new installations or remove files.
-
+- **Check for knowledge updates** in Storage Watch lets you get new detection rules without installing
+  another version of the app. GitHub receives no details about your PC.
 - The violet key in the installer header has even spacing around it at each display scale.
 
 ## 1.2.0-beta.1 - 2026-12-13

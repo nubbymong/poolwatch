@@ -11,11 +11,11 @@ public sealed class StorageAgentEvidenceTests
 
         Keep a Confirmed method. For a Likely method, repeat it only if the evidence supports it as a clue, or use "Unknown". Keep an Unknown method as "Unknown". A package format, registration or matching name alone does not identify how a tool was acquired. Do not infer a method from another row.
 
-        For each row give one useful dated clue, or null if the evidence does not support one. Copy the date exactly from that row. WindowsEntry and RegistrationDate can indicate an entry or service event. WindowsPackage and PackageDate can indicate package registration or servicing. GlobalPackage describes an observed global package record. TargetCreated is a file-system timestamp. Dates may come from updates, reinstallations or copies. Never report a first-install date.
+        For each row give one useful dated clue, or null if the evidence does not support one. Copy the date exactly from that row. Use evidenceGuide to see each kind's source and the kinds of events it can reflect. Dates may come from updates, reinstallations or copies. Never report a first-install date.
 
         Reply with a single JSON object, with no Markdown or extra text. The only fields are requestId (copy exactly) and findings (an array with one entry for every id, each exactly once). Each entry has exactly id, method, date, basis and gap. Use the row id. Use the method as above, with "Unknown" when unknown. For date use "YYYY-MM-DD" or null. For basis use the evidence kind for that exact date. With null date and a known method, use the evidence kind that supports the method. With null date and Unknown method, use "None". For gap use "None" when both method and date are supplied, "Method" when only method is unknown, "Date" when only date is null, or "MethodAndDate" when both are missing. Do not add explanations or fields.
 
-        {"requestId":"f1445af905d8499aa59f55276a642110","installations":[{"id":"i001","product":"ChatGPT","variant":"Desktop app","method":"Unknown","confidence":"Unknown","evidence":[{"kind":"WindowsPackage","date":null},{"kind":"PackageDate","date":"2025-10-18"}]},{"id":"i002","product":"Codex","variant":"Command line","method":"npm","confidence":"Confirmed","evidence":[{"kind":"GlobalPackage","date":null},{"kind":"TargetCreated","date":"2025-11-02"}]},{"id":"i003","product":"Claude","variant":"Desktop app","method":"Unknown","confidence":"Unknown","evidence":[{"kind":"WindowsPackage","date":null}]},{"id":"i004","product":"Claude Code","variant":"Command line","method":"npm","confidence":"Likely","evidence":[{"kind":"GlobalPackage","date":null}]}]}
+        {"requestId":"f1445af905d8499aa59f55276a642110","evidenceGuide":[{"kind":"GlobalPackage","source":"globalPackageManifest","events":["packageRecord"]},{"kind":"PackageDate","source":"packageRegistration","events":["registration","servicing"]},{"kind":"TargetCreated","source":"fileMetadata","events":["creation","copy","update"]},{"kind":"WindowsPackage","source":"packageRegistration","events":["registration","servicing"]}],"installations":[{"id":"i001","product":"ChatGPT","variant":"Desktop app","method":"Unknown","confidence":"Unknown","evidence":[{"kind":"WindowsPackage","date":null},{"kind":"PackageDate","date":"2025-10-18"}]},{"id":"i002","product":"Codex","variant":"Command line","method":"npm","confidence":"Confirmed","evidence":[{"kind":"GlobalPackage","date":null},{"kind":"TargetCreated","date":"2025-11-02"}]},{"id":"i003","product":"Claude","variant":"Desktop app","method":"Unknown","confidence":"Unknown","evidence":[{"kind":"WindowsPackage","date":null}]},{"id":"i004","product":"Claude Code","variant":"Command line","method":"npm","confidence":"Likely","evidence":[{"kind":"GlobalPackage","date":null}]}]}
         """;
 
     private const string SyntheticResponse = """
@@ -27,10 +27,25 @@ public sealed class StorageAgentEvidenceTests
         ]}
         """;
 
+    private static readonly StorageKnowledge Knowledge = new(
+    [
+        new("v01", "ChatGPT", "Desktop app", new HashSet<string>(["WindowsPackage", "PackageDate"], StringComparer.Ordinal)),
+        new("v04", "Codex", "Command line", new HashSet<string>(["GlobalPackage", "TargetCreated"], StringComparer.Ordinal)),
+        new("v05", "Claude", "Desktop app", new HashSet<string>(["WindowsPackage", "PackageDate"], StringComparer.Ordinal)),
+        new("v06", "Claude Code", "Command line", new HashSet<string>(["GlobalPackage", "TargetCreated"], StringComparer.Ordinal)),
+    ],
+    [
+        new("WindowsPackage", "packageRegistration", ["registration", "servicing"]),
+        new("GlobalPackage", "globalPackageManifest", ["packageRecord"]),
+        new("PackageDate", "packageRegistration", ["registration", "servicing"]),
+        new("TargetCreated", "fileMetadata", ["creation", "copy", "update"]),
+    ],
+    [new(2, "WSL 2")], []);
+
     private static StorageBaseline Snapshot() => new()
     {
         Step = StorageStep.AgentCheck,
-        Environment = new([new("Q:", "Fixture private volume", "NTFS")], [new("Fixture private distro", "WSL 2", "ext4")], true),
+        Environment = new([new("Q:", "Fixture private volume", "NTFS")], [new("Fixture private distro", "WSL 2", "ext4")], true) { Knowledge = Knowledge },
         Inventory = new([
             new("i001", "v01", "ChatGPT", "Desktop app", "Unknown", "Q:", MethodEvidence.Unknown,
                 [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 10, 18))]),
@@ -40,7 +55,7 @@ public sealed class StorageAgentEvidenceTests
                 [new("WindowsPackage", null)]),
             new("i004", "v06", "Claude Code", "Command line", "npm", "Q:", MethodEvidence.Likely,
                 [new("GlobalPackage", null)])
-        ], true),
+        ], true) { Knowledge = Knowledge },
         Usage = new() { ["v04"] = ToolUse.InUse, ["v06"] = ToolUse.NotInUse },
         Agent = AgentChoice.Codex
     };
@@ -67,6 +82,19 @@ public sealed class StorageAgentEvidenceTests
     }
 
     [Fact]
+    public void AReviewCanRetainALikelyPackageMethodWithoutInventingADate()
+    {
+        var state = PreviewedGrant();
+        string reply = Response(state).Replace(
+            """{"id":"i004","method":"Unknown","date":null,"basis":"None","gap":"MethodAndDate"}""",
+            """{"id":"i004","method":"npm","date":null,"basis":"GlobalPackage","gap":"Date"}""",
+            StringComparison.Ordinal);
+        Assert.True(StorageReview.TryRead(state, reply, out var findings, out var error), error);
+        var finding = Assert.Single(findings, row => row.Id == "i004");
+        Assert.Equal(new AgentFinding("i004", "npm", null, "GlobalPackage", "Date"), finding);
+    }
+
+    [Fact]
     public void AReplyRequiresThePreviewForThatExactGrant()
     {
         var state = StorageReview.Consent(Snapshot(), true);
@@ -87,7 +115,12 @@ public sealed class StorageAgentEvidenceTests
     public void CompleteMethodsStillRequireTimelineReview()
     {
         var state = Snapshot();
-        var onlyCodex = state with { Inventory = new([state.Inventory!.Rows[1]], false), Usage = new() { ["v04"] = ToolUse.InUse } };
+        var inventory = state.Inventory!;
+        var onlyCodex = state with
+        {
+            Inventory = inventory with { Rows = [inventory.Rows[1]], Partial = false },
+            Usage = new() { ["v04"] = ToolUse.InUse }
+        };
         var granted = StorageReview.Consent(onlyCodex, true);
         Assert.NotEmpty(StorageReview.BuildPrompt(granted));
         granted = StorageReview.MarkPreviewed(granted, granted.RequestId);
@@ -261,9 +294,12 @@ public sealed class StorageAgentEvidenceTests
     public void NoncatalogueDisplayDataCannotEnterThePrompt()
     {
         var state = Snapshot();
-        var rows = state.Inventory!.Rows.ToArray();
+        var inventory = state.Inventory!;
+        var rows = inventory.Rows.ToArray();
         rows[0] = rows[0] with { Product = "Fixture custom product" };
-        var changed = state with { Inventory = new(rows, true) };
-        Assert.DoesNotContain("Fixture custom product", StorageReview.BuildPrompt(StorageReview.Consent(changed, true)), StringComparison.Ordinal);
+        var changed = state with { Inventory = inventory with { Rows = rows } };
+        var consent = StorageReview.Consent(changed, true);
+        Assert.False(consent.PlanConfirmed);
+        Assert.Empty(StorageReview.BuildPrompt(consent));
     }
 }

@@ -89,7 +89,7 @@ public sealed class SystemClockScanTests
         ("UiSnapshot.cs", "r.Error is null && r.TimeUtc >= from", "the clears marked in that shown window, by the time of day they are shown at"),
         ("UiSnapshot.cs", "var cutoff = now - span;",
             "the start of the graph's shown window over samples stamped with the system time (found through another method's local named alike)"),
-        ("StorageSnapshot.cs", "(evidence.Date is DateOnly date && (date < EarliestDate || date > latestDate)))",
+        ("StorageSnapshot.cs", "(evidence.Date is DateOnly date && (!CanHaveDate(evidence.Kind) || date < EarliestDate || date > latestDate)))",
             "the current UTC calendar date is the latest permitted date in an installation timeline clue"),
         ("PoolChart.cs", "DateTime t1 = _points.Count > 0 ? _points[^1].TimeUtc : DateTime.UtcNow, t0 = t1 - _span;",
             "the graph's shown window, drawn over points stamped with the system time"),

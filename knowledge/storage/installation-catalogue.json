@@ -1,6 +1,60 @@
 {
   "format": 1,
-  "revision": "2026-12-14.1",
+  "revision": "2026-12-14.2",
+  "wslVersions": [
+    {
+      "version": 1,
+      "label": "WSL 1"
+    },
+    {
+      "version": 2,
+      "label": "WSL 2"
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "WindowsEntry",
+      "source": "uninstallEntry",
+      "events": ["registration", "servicing"]
+    },
+    {
+      "kind": "WindowsPackage",
+      "source": "packageRegistration",
+      "events": ["registration", "servicing"]
+    },
+    {
+      "kind": "GlobalPackage",
+      "source": "globalPackageManifest",
+      "events": ["packageRecord"]
+    },
+    {
+      "kind": "RegistrationDate",
+      "source": "uninstallEntry",
+      "events": ["registration", "servicing"]
+    },
+    {
+      "kind": "PackageDate",
+      "source": "packageRegistration",
+      "events": ["registration", "servicing"]
+    },
+    {
+      "kind": "TargetCreated",
+      "source": "fileMetadata",
+      "events": ["creation", "copy", "update"]
+    }
+  ],
+  "agentRecommendations": [
+    {
+      "variant": "v04",
+      "model": "GPT-6.2 Sol",
+      "effort": "Max"
+    },
+    {
+      "variant": "v06",
+      "model": "Claude Sonnet 5.5",
+      "effort": "Max"
+    }
+  ],
   "variants": [
     {
       "id": "v01",
@@ -43,6 +97,60 @@
       "brand": "Google",
       "product": "Antigravity",
       "label": "IDE"
+    },
+    {
+      "id": "v13",
+      "brand": "GitHub",
+      "product": "GitHub Copilot",
+      "label": "Desktop app"
+    },
+    {
+      "id": "v14",
+      "brand": "Qwen",
+      "product": "Qwen Code",
+      "label": "Command line"
+    },
+    {
+      "id": "v15",
+      "brand": "OpenClaw Foundation",
+      "product": "OpenClaw",
+      "label": "Windows Hub"
+    },
+    {
+      "id": "v16",
+      "brand": "OpenClaw Foundation",
+      "product": "OpenClaw",
+      "label": "Command line"
+    },
+    {
+      "id": "v17",
+      "brand": "Nous Research",
+      "product": "Hermes Agent",
+      "label": "Desktop app"
+    },
+    {
+      "id": "v18",
+      "brand": "Nous Research",
+      "product": "Hermes Agent",
+      "label": "Command line"
+    },
+    {
+      "id": "v19",
+      "brand": "Google",
+      "product": "Gemini CLI",
+      "label": "Command line"
+    },
+    {
+      "id": "v20",
+      "brand": "Anysphere",
+      "product": "Cursor",
+      "label": "IDE"
+    },
+    {
+      "id": "v21",
+      "brand": "Cline",
+      "product": "Cline",
+      "label": "Command line"
     }
   ],
   "rules": [
@@ -126,8 +234,46 @@
       "command": "copilot",
       "sources": [
         "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli",
+        "https://github.com/github/copilot-sdk/issues/1849",
         "https://docs.npmjs.com/cli/v11/configuring-npm/folders/",
         "https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#bin"
+      ]
+    },
+    {
+      "kind": "windowsEntry",
+      "variant": "v07",
+      "identity": "Copilot CLI",
+      "method": "Unknown",
+      "issuers": ["GitHub, Inc."],
+      "target": "copilot.exe",
+      "sources": [
+        "https://github.com/microsoft/winget-pkgs/blob/master/manifests/g/GitHub/Copilot/v1.0.9/GitHub.Copilot.installer.yaml",
+        "https://github.com/microsoft/winget-pkgs/blob/master/manifests/g/GitHub/Copilot/v1.0.9/GitHub.Copilot.locale.en-US.yaml",
+        "https://github.com/microsoft/winget-cli/blob/master/src/AppInstallerCLICore/PortableInstaller.cpp"
+      ]
+    },
+    {
+      "kind": "windowsEntry",
+      "variant": "v07",
+      "identity": "GitHub Copilot CLI",
+      "method": "Unknown",
+      "issuers": ["GitHub, Inc."],
+      "target": "copilot.exe",
+      "sources": [
+        "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/GitHub/Copilot/1.0.125/GitHub.Copilot.installer.yaml",
+        "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/GitHub/Copilot/1.0.125/GitHub.Copilot.locale.en-US.yaml",
+        "https://github.com/microsoft/winget-cli/blob/master/src/AppInstallerCLICore/PortableInstaller.cpp"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v07",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "GitHubCopilotCLI\\copilot.exe",
+      "sources": [
+        "https://github.com/microsoft/vscode/blob/main/copilot_shim/REQUIREMENTS.md",
+        "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/GitHub/Copilot/1.0.125/GitHub.Copilot.installer.yaml"
       ]
     },
     {
@@ -169,6 +315,136 @@
         "https://winget.tech/app/antigravity-ide",
         "https://discuss.ai.google.dev/t/antigravity-2-0-installer-breaks-existing-ide-install/145665",
         "https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v13",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "Programs\\GitHub Copilot\\github.exe",
+      "sources": [
+        "https://github.com/github/app",
+        "https://github.com/github/app/issues/5398",
+        "https://github.com/github/app/issues/3874"
+      ]
+    },
+    {
+      "kind": "globalPackage",
+      "variant": "v14",
+      "identity": "@qwen-code/qwen-code",
+      "method": "npm",
+      "command": "qwen",
+      "sources": [
+        "https://qwenlm.github.io/qwen-code-docs/en/users/quickstart/",
+        "https://github.com/QwenLM/qwen-code/blob/v0.29.9/scripts/prepare-package.js",
+        "https://docs.npmjs.com/cli/v11/configuring-npm/folders/"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v14",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "qwen-code\\bin\\qwen.cmd",
+      "requiredTarget": "qwen-code\\qwen-code\\lib\\cli-entry.js",
+      "sources": [
+        "https://github.com/QwenLM/qwen-code/blob/main/scripts/installation/INSTALLATION_GUIDE.md",
+        "https://github.com/QwenLM/qwen-code/blob/v0.29.9/scripts/installation/install-qwen-standalone.bat",
+        "https://github.com/QwenLM/qwen-code/blob/v0.29.9/scripts/create-standalone-package.js"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v15",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "OpenClawTray\\OpenClaw.Tray.WinUI.exe",
+      "sources": [
+        "https://docs.openclaw.ai/platforms/windows",
+        "https://github.com/openclaw/openclaw-windows-node/blob/main/installer.iss"
+      ]
+    },
+    {
+      "kind": "windowsPackage",
+      "variant": "v15",
+      "identity": "OpenClawFoundation.OpenClaw_rfcbke2p71se2",
+      "method": "Unknown",
+      "target": "OpenClaw.Tray.WinUI.exe",
+      "sources": [
+        "https://github.com/openclaw/openclaw-windows-node/blob/main/src/OpenClaw.Tray.WinUI/Package.appxmanifest",
+        "https://github.com/openclaw/openclaw-windows-node/issues/2361"
+      ]
+    },
+    {
+      "kind": "globalPackage",
+      "variant": "v16",
+      "identity": "openclaw",
+      "method": "npm",
+      "command": "openclaw",
+      "manifestKiB": 192,
+      "sources": [
+        "https://docs.openclaw.ai/install",
+        "https://github.com/openclaw/openclaw/blob/v2026.12.10/package.json",
+        "https://docs.npmjs.com/cli/v11/configuring-npm/folders/"
+      ]
+    },
+    {
+      "kind": "windowsPackage",
+      "variant": "v17",
+      "identity": "NousResearchInc.HermesAgent_sznbd6dv1j3v4",
+      "method": "Unknown",
+      "target": "app\\Hermes Agent.exe",
+      "sources": [
+        "https://hermesagent.com/docs/getting-started/installation",
+        "https://github.com/NousResearch/hermes-agent/issues/166430"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v18",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "hermes\\bin\\hermes.exe",
+      "sources": [
+        "https://hermesagent.com/docs/getting-started/installation",
+        "https://github.com/NousResearch/hermes-agent/blob/main/scripts/install.ps1",
+        "https://github.com/NousResearch/hermes-agent/blob/main/hermes_cli/_launchers.py"
+      ]
+    },
+    {
+      "kind": "globalPackage",
+      "variant": "v19",
+      "identity": "@google/gemini-cli",
+      "method": "npm",
+      "command": "gemini",
+      "sources": [
+        "https://geminicli.com/docs/changelogs/latest/",
+        "https://github.com/google-gemini/gemini-cli/blob/v0.73.0/package.json",
+        "https://docs.npmjs.com/cli/v11/configuring-npm/folders/"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v20",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "Programs\\cursor\\Cursor.exe",
+      "sources": [
+        "https://cursor.com/download",
+        "https://forum.cursor.com/t/error-extension-host-timeout/178616"
+      ]
+    },
+    {
+      "kind": "globalPackage",
+      "variant": "v21",
+      "identity": "cline",
+      "method": "npm",
+      "command": "cline",
+      "sources": [
+        "https://github.com/cline/cline/blob/main/docs/getting-started/installing-cline.mdx",
+        "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md",
+        "https://docs.npmjs.com/cli/v11/configuring-npm/folders/"
       ]
     }
   ]

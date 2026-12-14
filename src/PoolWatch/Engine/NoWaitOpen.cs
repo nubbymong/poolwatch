@@ -32,6 +32,11 @@ internal static class NoWaitOpen
     public static FileStream Open(string path, FileMode mode, FileAccess access, FileShare share, bool appendOnly = false) =>
         OpenStream(path, mode, access, share, appendOnly, bufferSize: 4096);
 
+    /// <summary>Opens a file in a guarded folder for handle-based checks and bounded reads, without following a link at the file.</summary>
+    internal static SafeFileHandle OpenToReadNoFollow(string path) =>
+        OpenHandle(path, FILE_OPEN, FILE_GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+            FILE_NON_DIRECTORY_FILE | NoFollow.FILE_FLAG_OPEN_REPARSE_POINT);
+
     /// <summary>
     /// <see cref="Open"/>, with no buffer in the stream: each write goes to Windows as it is made, so a write that fails
     /// leaves nothing behind that a later flush or close would write. The daily CSV files are opened so, as each of their
@@ -200,7 +205,7 @@ internal static class NoWaitOpen
 
     private const int STATUS_SUCCESS = 0;
     /// <summary>The open completed at once instead of waiting for another program (<see cref="StatusGivenUp"/>).</summary>
-    private const int STATUS_OPLOCK_BREAK_IN_PROGRESS = 0x00000108, StatusGivenUp = STATUS_OPLOCK_BREAK_IN_PROGRESS;
+    internal const int StatusGivenUp = 0x00000108; // STATUS_OPLOCK_BREAK_IN_PROGRESS
     private const int STATUS_OBJECT_NAME_COLLISION = unchecked((int)0xC0000035);
 
     private const uint FILE_READ_DATA = 0x1, FILE_WRITE_DATA = 0x2, FILE_APPEND_DATA = 0x4, FILE_READ_EA = 0x8, FILE_WRITE_EA = 0x10,
@@ -215,8 +220,8 @@ internal static class NoWaitOpen
 
     // CreateOptions. FILE_COMPLETE_IF_OPLOCKED (GiveUpRatherThanWait in the code) is the one that makes the open give
     // up rather than wait.
-    private const uint FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40, FILE_COMPLETE_IF_OPLOCKED = 0x100,
-        GiveUpRatherThanWait = FILE_COMPLETE_IF_OPLOCKED;
+    private const uint FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40;
+    internal const uint GiveUpRatherThanWait = 0x100; // FILE_COMPLETE_IF_OPLOCKED
     private const uint FILE_ATTRIBUTE_NORMAL = 0x80, OBJ_CASE_INSENSITIVE = 0x40;
 
     private const int ErrorFileNotFound = 2, ErrorPathNotFound = 3, ErrorAccessDenied = 5, ErrorFileExists = 80;
