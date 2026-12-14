@@ -21,9 +21,11 @@ leave setup and return to Storage Watch later. Your memory rules stay in effect 
    method is known. Choose an active, supported command-line tool and check the model and effort in your own
    session. Review the request before you send it. Your provider can count it against your allowance.
    If you cannot use a supported agent, save your progress and continue using Memory Watch.
-5. **Confirm the inventory and timeline.** Paste the agent’s response back into Storage Watch. Compare the
-   suggestions with the original evidence before confirming. A repair, update or file copy can explain a
-   recent date for an old installation. An unknown date is a valid result.
+5. **Confirm the inventory and timeline.** Paste the agent’s response into Storage Watch. If you paused
+   after sending the request, reopen Storage Watch and paste the original answer. You do not need to send
+   it again. Changing your answers or agent invalidates that request.
+   Compare the suggestions with the original evidence before confirming. A repair, update or file copy can
+   explain a recent date for an old installation. An unknown date is a valid result.
 
 The request contains a random review identifier, each copy’s short reference, product and variant,
 the installation method and how certain it is, and the types and dates of the evidence. It leaves out
@@ -161,8 +163,10 @@ The window opens in the view you chose in setup, and later in the view you used 
   and a report about an incident the app captured. Then cards for parts of the app you may not have found yet
   (Pool causes, trimming background services, and **Mark** for a slow moment). **Hide** keeps a suggestion away for 30
   days, and a feature card for good.
-- **The footer**: **Active changes** with how many changes are in effect, the **Advanced view** switch and, while a
-  newer version is out, a line that says so.
+- **The footer** gives you **Memory Watch** and **Storage Watch** in both views. Choose **Storage Watch**
+  to start setup, resume it or see a confirmed inventory. **Memory Watch** brings you back to your usual
+  dashboard. The footer also shows **Active changes** with its count, the **Advanced view** switch and
+  any notice of a newer version.
 
 ### Advanced view
 

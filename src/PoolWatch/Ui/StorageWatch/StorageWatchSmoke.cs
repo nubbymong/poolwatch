@@ -40,9 +40,7 @@ internal static class StorageWatchSmoke
 
             if (step == StorageStep.AgentCheck)
             {
-                string prompt = session.PreviewPrompt();
-                if (prompt.Length == 0) throw new InvalidOperationException("The example has no agent request.");
-                using var preview = form.PreviewWindow(prompt);
+                using var preview = form.PreviewWindow() ?? throw new InvalidOperationException("The example has no agent request.");
                 preview.Show(form);
                 shot(preview, "11-storage-13-request-preview.png");
                 preview.Close();

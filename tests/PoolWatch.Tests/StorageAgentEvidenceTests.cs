@@ -3,7 +3,7 @@ using PoolWatch.Core.Storage;
 
 namespace PoolWatch.Tests;
 
-public sealed class StorageReviewTests
+public sealed class StorageAgentEvidenceTests
 {
     private const string SyntheticId = "f1445af905d8499aa59f55276a642110";
     private const string SyntheticPrompt = """
@@ -45,7 +45,11 @@ public sealed class StorageReviewTests
         Agent = AgentChoice.Codex
     };
 
-    private static StorageBaseline Grant() => StorageReview.Consent(Snapshot(), true);
+    private static StorageBaseline PreviewedGrant()
+    {
+        var state = StorageReview.Consent(Snapshot(), true);
+        return StorageReview.MarkPreviewed(state, state.RequestId);
+    }
 
     private static string Response(StorageBaseline state) =>
         SyntheticResponse.Replace(SyntheticId, state.RequestId, StringComparison.Ordinal);
@@ -53,7 +57,7 @@ public sealed class StorageReviewTests
     [Fact]
     public void PromptFixtureIncludesEveryTimelineAndOnlyAllowlistedFacts()
     {
-        var state = Grant();
+        var state = StorageReview.Consent(Snapshot(), true);
         Assert.NotEmpty(state.RequestId);
         string prompt = StorageReview.BuildPrompt(state).ReplaceLineEndings("\n");
         Assert.Equal(SyntheticPrompt.Replace(SyntheticId, state.RequestId, StringComparison.Ordinal).ReplaceLineEndings("\n"), prompt);
@@ -63,12 +67,30 @@ public sealed class StorageReviewTests
     }
 
     [Fact]
+    public void AReplyRequiresThePreviewForThatExactGrant()
+    {
+        var state = StorageReview.Consent(Snapshot(), true);
+        Assert.NotEmpty(StorageReview.BuildPrompt(state));
+        Assert.False(StorageReview.TryRead(state, Response(state), out _, out _));
+        Assert.Same(state, StorageReview.MarkPreviewed(state, SyntheticId));
+
+        var previewed = StorageReview.MarkPreviewed(state, state.RequestId);
+        Assert.True(StorageReview.TryRead(previewed, Response(state), out var findings, out var error), error);
+        Assert.Equal(4, findings.Length);
+        Assert.False(StorageReview.IsValid(previewed with { PreviewedRequestId = SyntheticId }));
+        var unpreviewedReview = state with { Step = StorageStep.Review, Findings = findings };
+        Assert.False(StorageReview.IsValid(unpreviewedReview));
+        Assert.Same(unpreviewedReview, StorageReview.Confirm(unpreviewedReview, DateTime.UtcNow));
+    }
+
+    [Fact]
     public void CompleteMethodsStillRequireTimelineReview()
     {
         var state = Snapshot();
         var onlyCodex = state with { Inventory = new([state.Inventory!.Rows[1]], false), Usage = new() { ["v04"] = ToolUse.InUse } };
         var granted = StorageReview.Consent(onlyCodex, true);
         Assert.NotEmpty(StorageReview.BuildPrompt(granted));
+        granted = StorageReview.MarkPreviewed(granted, granted.RequestId);
 
         string reply = $$"""
             {"requestId":"{{granted.RequestId}}","findings":[{"id":"i002","method":"npm","date":null,"basis":"GlobalPackage","gap":"Date"}]}
@@ -101,13 +123,14 @@ public sealed class StorageReviewTests
     [Fact]
     public void ChangingUseOrAgentClearsAnAcceptedAnswerAndConsent()
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         Assert.True(StorageReview.TryRead(state, Response(state), out var findings, out var error), error);
         var reviewed = state with { Step = StorageStep.Review, Findings = findings };
 
         var edited = StorageReview.SetUse(reviewed, "v06", ToolUse.InUse);
         Assert.False(edited.PlanConfirmed);
         Assert.Empty(edited.RequestId);
+        Assert.Empty(edited.PreviewedRequestId);
         Assert.Empty(edited.Findings);
         edited = StorageReview.SelectAgent(edited, AgentChoice.ClaudeCode);
         var renewed = StorageReview.Consent(edited, true);
@@ -118,7 +141,7 @@ public sealed class StorageReviewTests
     [Fact]
     public void AChangedSnapshotInvalidatesThePreviouslyGrantedRequest()
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         var inventory = state.Inventory!;
         var changed = state with { Inventory = inventory with { Partial = !inventory.Partial } };
 
@@ -129,16 +152,37 @@ public sealed class StorageReviewTests
     [Fact]
     public void ASecondGrantInvalidatesTheOldResponse()
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         var renewed = StorageReview.Consent(state, true);
         Assert.NotEqual(state.RequestId, renewed.RequestId);
+        Assert.Empty(renewed.PreviewedRequestId);
         Assert.False(StorageReview.TryRead(renewed, Response(state), out _, out _));
+    }
+
+    [Fact]
+    public void ChangingTheAgentOrRevokingConsentClearsThePreview()
+    {
+        var old = Snapshot();
+        var both = StorageReview.SetUse(old, "v06", ToolUse.InUse);
+        var granted = StorageReview.Consent(both, true);
+        var previewed = StorageReview.MarkPreviewed(granted, granted.RequestId);
+
+        foreach (var changed in new[]
+        {
+            StorageReview.SelectAgent(previewed, AgentChoice.ClaudeCode),
+            StorageReview.Consent(previewed, false),
+        })
+        {
+            Assert.Empty(changed.PreviewedRequestId);
+            var replacement = StorageReview.Consent(changed, true);
+            Assert.False(StorageReview.TryRead(replacement, Response(replacement), out _, out _));
+        }
     }
 
     [Fact]
     public void PartialInventoryAndUnknownFindingsCanBeReviewedAndConfirmed()
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         DateTime now = new(2026, 12, 14, 10, 15, 0, DateTimeKind.Utc);
         Assert.Same(state, StorageReview.Confirm(state, now));
 
@@ -160,7 +204,7 @@ public sealed class StorageReviewTests
     [Fact]
     public void ConfirmationChecksFindingsAgain()
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         Assert.True(StorageReview.TryRead(state, Response(state), out var findings, out var error), error);
         findings[1] = findings[1] with { Date = new DateOnly(2025, 11, 3) };
         var reviewed = state with { Findings = findings, Step = StorageStep.Review };
@@ -183,7 +227,7 @@ public sealed class StorageReviewTests
     [InlineData("\"npm\"", "\"Unknown\"")]
     public void InvalidRepliesAreRejectedAsAWhole(string original, string replacement)
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         string answer = Response(state).Replace(original, replacement, StringComparison.Ordinal);
 
         Assert.False(StorageReview.TryRead(state, answer, out var findings, out var error));
@@ -195,7 +239,7 @@ public sealed class StorageReviewTests
     [Fact]
     public void ShortAndOverlongRepliesAreRejected()
     {
-        var state = Grant();
+        var state = PreviewedGrant();
         string missingRows = JsonSerializer.Serialize(new { requestId = state.RequestId, findings = Array.Empty<AgentFinding>() });
         Assert.False(StorageReview.TryRead(state, missingRows, out _, out _));
         Assert.False(StorageReview.TryRead(state, new string(' ', 100_000) + Response(state), out _, out _));

@@ -13,7 +13,6 @@ internal sealed class StorageWizardSession : IDisposable
     private readonly Func<DateTime> _utcNow;
     private readonly CancellationTokenSource _stop = new();
     private StorageBaseline _saved;
-    private string _previewedRequestId = "";
     private bool _disposed;
 
     public StorageWizardSession(IStorageDiscovery discovery, IStorageStore store, bool upgrade, Func<DateTime>? utcNow = null)
@@ -37,7 +36,7 @@ internal sealed class StorageWizardSession : IDisposable
         State.RequestId.Length > 0 && State.Findings.Length == 0 && StorageReview.Eligible(State, State.Agent);
     public bool NeedsResponse => State.Step == StorageStep.AgentCheck && State.Findings.Length == 0;
     public bool CanAdvance => !Busy && State.Step != StorageStep.Confirmed &&
-        (!NeedsResponse || (CanPreview && _previewedRequestId == State.RequestId));
+        (!NeedsResponse || (CanPreview && State.PreviewedRequestId == State.RequestId));
     public event Action? Changed;
 
     public bool Back()
@@ -62,14 +61,11 @@ internal sealed class StorageWizardSession : IDisposable
         if (!_disposed && State.Step == StorageStep.AgentCheck) Update(StorageReview.Consent(State, confirmed));
     }
 
-    public string PreviewPrompt()
+    public string PreviewPrompt() => !_disposed && CanPreview ? StorageReview.BuildPrompt(State) : "";
+
+    public void RequestPreviewShown(string requestId)
     {
-        if (_disposed || !CanPreview) return "";
-        string prompt = StorageReview.BuildPrompt(State);
-        if (prompt.Length == 0) return "";
-        _previewedRequestId = State.RequestId;
-        Changed?.Invoke();
-        return prompt;
+        if (!_disposed) Update(StorageReview.MarkPreviewed(State, requestId));
     }
 
     public async Task NextAsync(string response = "")
@@ -195,7 +191,6 @@ internal sealed class StorageWizardSession : IDisposable
 
     private void Commit(StorageBaseline state)
     {
-        if (state.RequestId != State.RequestId) _previewedRequestId = "";
         State = state;
         Warn(Save() ? "" : _store.LoadFailed ? Unreadable : SaveError);
     }

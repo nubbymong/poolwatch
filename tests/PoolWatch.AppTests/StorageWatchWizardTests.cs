@@ -147,7 +147,7 @@ public class StorageWatchWizardTests
         Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
         Assert.Empty(flow.State.Findings);
 
-        string prompt = flow.PreviewPrompt();
+        string prompt = Preview(flow);
         Assert.Contains(requestId, prompt, StringComparison.Ordinal);
         Assert.Contains("i001", prompt, StringComparison.Ordinal);
         Assert.Contains("i002", prompt, StringComparison.Ordinal);
@@ -179,13 +179,14 @@ public class StorageWatchWizardTests
         flow.SelectAgent(AgentChoice.Codex);
         flow.Consent(true);
         var old = flow.State.RequestId;
-        Assert.NotEmpty(flow.PreviewPrompt());
+        Preview(flow);
         Assert.True(flow.Back());
         flow.SetUse("v04", ToolUse.Unsure);
         await flow.NextAsync();
         Assert.False(flow.CanPreview);
         Assert.False(flow.State.PlanConfirmed);
         Assert.Empty(flow.State.RequestId);
+        Assert.Empty(flow.State.PreviewedRequestId);
 
         Assert.True(flow.Back());
         flow.SetUse("v04", ToolUse.InUse);
@@ -193,10 +194,46 @@ public class StorageWatchWizardTests
         flow.SelectAgent(AgentChoice.Codex);
         flow.Consent(true);
         Assert.NotEqual(old, flow.State.RequestId);
-        Assert.NotEmpty(flow.PreviewPrompt());
+        Preview(flow);
         await flow.NextAsync(Reply(old));
         Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
         Assert.Empty(flow.State.Findings);
+    }
+
+    [Fact]
+    public async Task ReopeningTheAgentStepEnablesTheOriginalReplyInTheForm()
+    {
+        var store = new Store(ForAgent());
+        var discovery = new Discovery();
+        string id;
+        using (var opening = new StorageWizardSession(discovery, store, upgrade: true))
+        {
+            opening.SelectAgent(AgentChoice.Codex);
+            opening.Consent(true);
+            id = opening.State.RequestId;
+            using var openingForm = new StorageWatchForm(opening);
+            using var preview = openingForm.PreviewWindow();
+            Assert.NotNull(preview);
+            var request = Assert.Single(Children(preview).OfType<TextBox>());
+            Assert.Contains(id, request.Text, StringComparison.Ordinal);
+            Assert.False(opening.CanAdvance);
+
+            // Exercise the real event subscription while keeping the preview off the desktop.
+            typeof(Form).GetMethod("OnShown", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(preview, [EventArgs.Empty]);
+            Assert.True(opening.CanAdvance);
+            Assert.True(opening.SaveForLater());
+        }
+
+        using var reopened = new StorageWizardSession(discovery, store, upgrade: true);
+        using var form = new StorageWatchForm(reopened);
+        var reply = Assert.Single(Children(form).OfType<TextBox>(), control => control.AccessibleName == "Agent response");
+        Assert.True(reply.Enabled);
+        Assert.Contains(Children(form), control => control.Text.Contains("Paste the original answer here", StringComparison.Ordinal));
+        Assert.Equal(id, reopened.State.RequestId);
+        await reopened.NextAsync(Reply(id));
+
+        Assert.Equal(StorageStep.Review, reopened.State.Step);
+        Assert.Empty(discovery.Calls);
     }
 
     [Fact]
@@ -207,7 +244,7 @@ public class StorageWatchWizardTests
         {
             first.SelectAgent(AgentChoice.Codex);
             first.Consent(true);
-            first.PreviewPrompt();
+            Preview(first);
             await first.NextAsync(Reply(first.State.RequestId));
             Assert.True(first.SaveForLater());
         }
@@ -233,14 +270,14 @@ public class StorageWatchWizardTests
         using var session = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
         session.SelectAgent(AgentChoice.Codex);
         session.Consent(true);
-        session.PreviewPrompt();
+        Preview(session);
         await session.NextAsync(Reply(session.State.RequestId));
         Assert.Equal(StorageStep.Review, session.State.Step);
 
         using var form = new StorageWatchForm(session);
         var table = Assert.Single(Children(form).OfType<StorageTable>(), c => c.AccessibleName == "Dated installation evidence");
         var rows = table.Rows.Cast<DataGridViewRow>().ToArray();
-        Assert.Equal(["2 Mar 2025", "3 Apr 2025", "Undated"], rows.Select(r => (string)r.Cells[0].Value));
+        Assert.Equal(["2 Mar 2025", "3 Apr 2025", "Undated"], rows.Select(r => Assert.IsType<string>(r.Cells[0].Value)));
         Assert.Equal("Windows package record", rows[1].Cells[2].Value);
         Assert.Equal("Unknown", rows[0].Cells[3].Value);
     }
@@ -297,7 +334,7 @@ public class StorageWatchWizardTests
                     session.SelectAgent(AgentChoice.Codex);
                     session.Consent(true);
                     Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
-                    session.PreviewPrompt();
+                    Preview(session);
                     await session.NextAsync(Reply(session.State.RequestId));
                     break;
                 case StorageStep.Confirmed:
@@ -340,6 +377,14 @@ public class StorageWatchWizardTests
     {
         Usage = new Dictionary<string, ToolUse> { ["v04"] = ToolUse.InUse, ["v05"] = ToolUse.NotInUse },
     };
+
+    private static string Preview(StorageWizardSession session)
+    {
+        string prompt = session.PreviewPrompt();
+        Assert.NotEmpty(prompt);
+        session.RequestPreviewShown(session.State.RequestId);
+        return prompt;
+    }
 
     private static string Reply(string requestId, bool omitInactive = false)
     {

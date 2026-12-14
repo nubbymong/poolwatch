@@ -6,7 +6,7 @@ namespace PoolWatch.Ui.StorageWatch;
 
 internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
 {
-    internal sealed record AgentFields(ComboBox Choice, CheckBox Consent, SetupButton Preview, TextBox Response);
+    internal sealed record AgentFields(ComboBox Choice, CheckBox Consent, SetupButton Preview, TextBox Response, TextBlock ResponseHelp);
     internal sealed record Page(StorageColumn Content, StorageHeading Heading, AgentFields? Agent, SetupButton? CheckAgain);
     private sealed record Profile(AgentChoice Agent, string Text)
     {
@@ -322,13 +322,15 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         var request = ActionButton(page, "Preview request");
         request.Click += (_, _) => preview();
         Subhead(page, "Paste the agent’s response");
+        var responseHelp = Text("", fonts.Body);
+        page.Controls.Add(responseHelp);
         var response = new TextBox
         {
             AccessibleName = "Agent response", Font = fonts.Body, Multiline = true, ScrollBars = ScrollBars.Vertical, WordWrap = true,
             MinimumSize = new Size(0, scale.S(80)), MaxLength = 16 * 1024 + 1, Margin = Padding.Empty,
         };
         page.Controls.Add(response);
-        return new(choices, consent, request, response);
+        return new(choices, consent, request, response, responseHelp);
     }
 
     public StorageColumn CurrentFindings(StorageBaseline state)

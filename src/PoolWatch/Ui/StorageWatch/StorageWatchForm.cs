@@ -127,7 +127,11 @@ internal sealed class StorageWatchForm : Form
                 agent.Consent.Enabled = state.Agent != AgentChoice.None;
                 agent.Consent.Checked = state.PlanConfirmed;
                 agent.Preview.Enabled = _session.CanPreview;
-                agent.Response.Enabled = _session.CanAdvance;
+                bool readyForResponse = _session.CanAdvance;
+                agent.Response.Enabled = readyForResponse;
+                agent.ResponseHelp.Text = readyForResponse
+                    ? "Already sent this request? Paste the original answer here. You don’t need to send it again."
+                    : "Preview the request first. You can save your progress and return with the answer later.";
                 if (agent.Response.Text != _draftResponse) agent.Response.Text = _draftResponse;
             }
             finally { _settingAgent = false; }
@@ -347,16 +351,20 @@ internal sealed class StorageWatchForm : Form
 
     private void ShowPreview()
     {
-        string prompt = _session.PreviewPrompt();
-        if (prompt.Length == 0) return;
-        using var preview = PreviewWindow(prompt);
+        using var preview = PreviewWindow();
+        if (preview is null) return;
         preview.ShowDialog(this);
         _page?.Agent?.Response.Focus();
     }
 
-    internal Form PreviewWindow(string prompt)
+    internal Form? PreviewWindow()
     {
+        string prompt = _session.PreviewPrompt();
+        if (prompt.Length == 0) return null;
+        string requestId = _session.State.RequestId;
+        bool previouslyPreviewed = _session.State.PreviewedRequestId == requestId;
         var window = Auxiliary("Proposed agent request", out var actions);
+        window.Shown += (_, _) => _session.RequestPreviewShown(requestId);
         var request = new TextBox
         {
             Text = prompt.ReplaceLineEndings(Environment.NewLine), AccessibleName = "Exact proposed agent request",
@@ -365,7 +373,9 @@ internal sealed class StorageWatchForm : Form
         };
         var help = new Label
         {
-            Text = "Open a fresh session in the chosen agent and paste this exact request. Leave file access and commands off.",
+            Text = previouslyPreviewed
+                ? "Already sent it? Paste the original answer in Storage Watch. If you’re sending it now, use a fresh session without file access or commands."
+                : "Open a fresh session in the chosen agent and paste this exact request. Leave file access and commands off.",
             AutoSize = false, Height = _scale.S(58), Dock = DockStyle.Top, Padding = new Padding(0, 0, 0, _scale.S(8)),
         };
         var copy = new Button { Text = "Copy request", AutoSize = true };
@@ -374,7 +384,9 @@ internal sealed class StorageWatchForm : Form
             try
             {
                 Clipboard.SetText(prompt);
-                help.Text = "Request copied. Send it in your chosen agent and bring its response back here.";
+                help.Text = previouslyPreviewed
+                    ? "Request copied. If you already sent it, paste the original answer in Storage Watch."
+                    : "Request copied. Send it in your chosen agent and bring its response back here.";
             }
             catch (ExternalException)
             {

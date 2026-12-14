@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Storage;
+using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.AppTests;
 
@@ -30,7 +31,7 @@ public sealed class StorageStoreTests : IDisposable
     {
         string setup = Path.Combine(_paths.DataRoot, "setup.json");
         File.WriteAllText(setup, """{"fixture":true}""");
-        var draft = GrantedSnapshot();
+        var draft = PreviewedSnapshot();
 
         Assert.True(_store.Save(draft));
         var resumed = new StorageStore(_paths, Account).Load();
@@ -54,9 +55,35 @@ public sealed class StorageStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task APreviewedRequestAcceptsItsOriginalReplyAfterReopeningTheStore()
+    {
+        var grant = GrantedSnapshot();
+        Assert.True(_store.Save(grant));
+        string reply = Reply(grant);
+        using (var opening = new StorageWizardSession(new NoDiscovery(), _store, upgrade: true))
+        {
+            Assert.Contains(grant.RequestId, opening.PreviewPrompt(), StringComparison.Ordinal);
+            opening.RequestPreviewShown(grant.RequestId);
+            Assert.True(opening.SaveForLater());
+        }
+
+        var reopenedStore = new StorageStore(_paths, Account);
+        using var reopened = new StorageWizardSession(new NoDiscovery(), reopenedStore, upgrade: true);
+        Assert.Equal(StorageStep.AgentCheck, reopened.State.Step);
+        Assert.Equal(grant.RequestId, reopened.State.RequestId);
+        Assert.True(reopened.CanAdvance);
+        await reopened.NextAsync(reply);
+
+        Assert.Equal(StorageStep.Review, reopened.State.Step);
+        Assert.Equal(new DateOnly(2025, 8, 8), Assert.Single(reopened.State.Findings).Date);
+        Assert.Null(reopened.State.ConfirmedUtc);
+        Assert.Equal(StorageStep.Review, reopenedStore.Load().Step);
+    }
+
+    [Fact]
     public void ABackStepRetainsVerifiedFindingsForTheSameSnapshot()
     {
-        var granted = GrantedSnapshot();
+        var granted = PreviewedSnapshot();
         Assert.True(StorageReview.TryRead(granted, Reply(granted), out var findings, out var error), error);
         var earlier = granted with { Step = StorageStep.FindApps, Findings = findings };
         Assert.True(_store.Save(earlier));
@@ -162,7 +189,7 @@ public sealed class StorageStoreTests : IDisposable
     [Fact]
     public void PersistenceRevalidatesTheMethodAndDateBeforeRestoringCompletion()
     {
-        var granted = GrantedSnapshot();
+        var granted = PreviewedSnapshot();
         Assert.True(StorageReview.TryRead(granted, Reply(granted), out var findings, out var error), error);
         var confirmed = StorageReview.Confirm(granted with { Findings = findings, Step = StorageStep.Review }, DateTime.UtcNow);
         Assert.True(_store.Save(confirmed));
@@ -171,6 +198,22 @@ public sealed class StorageStoreTests : IDisposable
         File.WriteAllText(BaselineFile, saved.ToJsonString());
 
         Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+    }
+
+    [Fact]
+    public void PersistenceRequiresTheMatchingPreviewForAcceptedFindings()
+    {
+        var grant = PreviewedSnapshot();
+        Assert.True(StorageReview.TryRead(grant, Reply(grant), out var findings, out var error), error);
+        var review = grant with { Step = StorageStep.Review, Findings = findings };
+        Assert.False(_store.Save(review with { PreviewedRequestId = "" }));
+        Assert.True(_store.Save(review));
+
+        var saved = JsonNode.Parse(File.ReadAllText(BaselineFile))!;
+        saved["baseline"]!["previewedRequestId"] = "";
+        File.WriteAllText(BaselineFile, saved.ToJsonString());
+        Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+        Assert.True(_store.LoadFailed);
     }
 
     [Fact]
@@ -201,7 +244,19 @@ public sealed class StorageStoreTests : IDisposable
         Usage = new() { ["v04"] = ToolUse.InUse }
     }, true);
 
+    private static StorageBaseline PreviewedSnapshot()
+    {
+        var grant = GrantedSnapshot();
+        return StorageReview.MarkPreviewed(grant, grant.RequestId);
+    }
+
     private static string Reply(StorageBaseline state) => $$"""
         {"requestId":"{{state.RequestId}}","findings":[{"id":"i001","method":"npm","date":"2025-08-08","basis":"TargetCreated","gap":"None"}]}
         """;
+
+    private sealed class NoDiscovery : IStorageDiscovery
+    {
+        public Task<StorageEnvironment> ReadEnvironmentAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<InstallationInventory> ReadInstallationsAsync(CancellationToken token) => throw new NotSupportedException();
+    }
 }

@@ -44,6 +44,7 @@ public sealed record StorageBaseline
     [JsonRequired] public bool PlanConfirmed { get; init; }
     [JsonRequired] public string RequestId { get; init; } = "";
     [JsonRequired] public string RequestFingerprint { get; init; } = "";
+    public string PreviewedRequestId { get; init; } = "";
     [JsonRequired] public AgentFinding[] Findings { get; init; } = [];
     [JsonRequired] public DateTime? ConfirmedUtc { get; init; }
 }

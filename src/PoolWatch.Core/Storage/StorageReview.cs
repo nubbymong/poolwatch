@@ -62,7 +62,7 @@ public static class StorageReview
         if (state.Step != StorageStep.AgentCheck || !StorageSnapshot.ValidInputs(state) || !Eligible(state, state.Agent))
             return ClearGrant(state);
 
-        var granted = state with { PlanConfirmed = true, RequestId = Guid.NewGuid().ToString("N"), Findings = [] };
+        var granted = state with { PlanConfirmed = true, RequestId = Guid.NewGuid().ToString("N"), PreviewedRequestId = "", Findings = [] };
         return granted with { RequestFingerprint = Fingerprint(granted) };
     }
 
@@ -86,6 +86,12 @@ public static class StorageReview
         return Instructions.ReplaceLineEndings("\n") + "\n\n" + JsonSerializer.Serialize(new { requestId = state.RequestId, installations });
     }
 
+    /// <summary>Records that the preview opened for this exact pending request.</summary>
+    public static StorageBaseline MarkPreviewed(StorageBaseline state, string requestId) =>
+        requestId == state.RequestId && requestId != state.PreviewedRequestId && AwaitingReply(state)
+            ? state with { PreviewedRequestId = requestId }
+            : state;
+
     public static bool TryRead(StorageBaseline state, string json, out AgentFinding[] findings, out string error)
     {
         findings = [];
@@ -93,6 +99,11 @@ public static class StorageReview
         if (!AwaitingReply(state))
         {
             error = "There is no current request waiting for an answer.";
+            return false;
+        }
+        if (state.PreviewedRequestId != state.RequestId)
+        {
+            error = "Preview this request before pasting its answer.";
             return false;
         }
         if (json is null || json.Length == 0) return false;
@@ -151,15 +162,19 @@ public static class StorageReview
     /// <summary>Checks the local checkpoint, including the current grant and all findings, again on save and load.</summary>
     public static bool IsValid(StorageBaseline state)
     {
-        if (!StorageSnapshot.ValidInputs(state) || state.Findings is null || state.RequestId is null ||
+        if (!StorageSnapshot.ValidInputs(state) || state.Findings is null || state.RequestId is null || state.PreviewedRequestId is null ||
             state.RequestFingerprint is null || (state.Agent != AgentChoice.None && !Eligible(state, state.Agent)))
             return false;
 
         if (!state.PlanConfirmed)
             return (int)state.Step <= (int)StorageStep.AgentCheck && state.RequestId.Length == 0 &&
-                state.RequestFingerprint.Length == 0 && state.Findings.Length == 0 && state.ConfirmedUtc is null;
+                state.RequestFingerprint.Length == 0 && state.PreviewedRequestId.Length == 0 &&
+                state.Findings.Length == 0 && state.ConfirmedUtc is null;
 
         if (state.Agent == AgentChoice.None || !IsRequestId(state.RequestId) || state.RequestFingerprint != Fingerprint(state))
+            return false;
+
+        if ((state.PreviewedRequestId.Length != 0 || state.Findings.Length != 0) && state.PreviewedRequestId != state.RequestId)
             return false;
 
         if (state.Step == StorageStep.Confirmed ? !IsCompletionTime(state.ConfirmedUtc) : state.ConfirmedUtc is not null)
@@ -181,6 +196,7 @@ public static class StorageReview
         PlanConfirmed = false,
         RequestId = "",
         RequestFingerprint = "",
+        PreviewedRequestId = "",
         Findings = []
     };
 
