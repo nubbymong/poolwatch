@@ -73,8 +73,7 @@ public class StorageWatchWizardTests
         {
             await flow.CheckAgainAsync();
             Assert.Same(nextCatalogue.Knowledge, flow.State.Inventory!.Knowledge);
-            await flow.NextAsync();
-            await flow.NextAsync();
+            Assert.True(flow.OpenAgentReview());
         }
 
         using var form = new StorageWatchForm(flow);
@@ -171,7 +170,7 @@ public class StorageWatchWizardTests
     }
 
     [Fact]
-    public async Task LocalResultsReturnToAgentCheckWithoutRestoringConsent()
+    public async Task UseLocalResultsResumesInstalledAppsWithoutRestoringConsent()
     {
         var discovery = new Discovery();
         var store = new Store(ForAgent());
@@ -181,7 +180,7 @@ public class StorageWatchWizardTests
             opening.Consent(true);
             Preview(opening);
             opening.ReviewLocally();
-            Assert.Equal(StorageStep.Review, opening.State.Step);
+            Assert.Equal(StorageStep.InstalledApps, opening.State.Step);
             Assert.True(opening.SaveForLater());
         }
 
@@ -191,8 +190,11 @@ public class StorageWatchWizardTests
             Inventory = store.Value.Inventory! with { Knowledge = laterCatalogue.Knowledge },
         });
         using var resumed = new StorageWizardSession(discovery, reloaded, upgrade: true);
+        Assert.Equal(StorageStep.InstalledApps, resumed.State.Step);
         Assert.True(resumed.Back());
-        Assert.Equal(StorageStep.AgentCheck, resumed.State.Step);
+        Assert.Equal(StorageStep.FindApps, resumed.State.Step);
+        await resumed.NextAsync();
+        Assert.True(resumed.OpenAgentReview());
         Assert.False(resumed.State.PlanConfirmed);
         Assert.Empty(resumed.State.RequestId);
         Assert.Empty(resumed.PreviewPrompt());
@@ -331,46 +333,50 @@ public class StorageWatchWizardTests
     [Fact]
     public async Task ASecondSupersededAnswerRequiresConsentBeforeReplacingTheFirst()
     {
+        var discovery = new Discovery();
         var store = new Store(ForAgent());
-        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
-        await AcceptAnswer();
-        Assert.True(session.Back());
-        Assert.True(session.Back());
-        session.SetUse("v05", ToolUse.Unsure);
+        using var session = new StorageWizardSession(discovery, store, upgrade: true);
+        await AcceptAnswerAndReturnToPreflight();
+        discovery.NextInventory = Installations with { ObservationRevision = "2037-03-15.2" };
+        await session.CheckAgainAsync();
         var earlier = Assert.IsType<SupersededStorageReview>(session.State.SupersededReview);
-        Assert.Equal(StorageReviewChange.UsageChanged, earlier.Reason);
+        Assert.Equal(StorageReviewChange.InventoryRechecked, earlier.Reason);
 
         Assert.True(session.OpenAgentReview());
-        await AcceptAnswer();
+        await AcceptAnswerAndReturnToPreflight();
         var newer = session.State.RequestId;
-        Assert.True(session.Back());
-        Assert.True(session.Back());
         int questions = 0;
         bool discard = false;
         using var form = new StorageWatchForm(session, confirmDiscard: _ => { questions++; return discard; });
 
-        session.SetUse("v05", ToolUse.InUse);
+        discovery.NextInventory = Installations with { ObservationRevision = "2037-03-15.3" };
+        await session.CheckAgainAsync();
         Assert.Equal(1, questions);
-        Assert.Equal(ToolUse.Unsure, session.State.Usage["v05"]);
+        Assert.Equal(StorageStep.FindApps, session.State.Step);
         Assert.Same(earlier, session.State.SupersededReview);
         Assert.Equal(newer, session.State.RequestId);
 
         discard = true;
-        session.SetUse("v05", ToolUse.InUse);
+        await session.CheckAgainAsync();
         Assert.Equal(2, questions);
-        Assert.Equal(ToolUse.InUse, session.State.Usage["v05"]);
+        Assert.Equal(StorageStep.InstalledApps, session.State.Step);
         Assert.Equal(newer, session.State.SupersededReview?.RequestId);
         Assert.Empty(session.State.RequestId);
         Assert.Empty(session.State.Findings);
         Assert.True(StorageReview.IsValid(store.Value));
 
-        async Task AcceptAnswer()
+        async Task AcceptAnswerAndReturnToPreflight()
         {
             session.SelectAgent(AgentChoice.Codex);
             session.Consent(true);
             Preview(session);
             await session.NextAsync(Reply(session.State.RequestId));
             Assert.Equal(StorageStep.Review, session.State.Step);
+            foreach (var step in new[] { StorageStep.AgentCheck, StorageStep.InstalledApps, StorageStep.FindApps })
+            {
+                Assert.True(session.Back());
+                Assert.Equal(step, session.State.Step);
+            }
         }
     }
 
@@ -387,22 +393,25 @@ public class StorageWatchWizardTests
         }), upgrade: true);
         using var form = new StorageWatchForm(session);
         AssertRail("Check drives and Linux");
+        Assert.Contains(Children(form), c => c.Text == "Next");
         await session.NextAsync();
         AssertRail("Drive and Linux results");
         await session.NextAsync();
         AssertRail("Check coding apps");
+        Assert.Contains(Children(form), c => c.Text == "Next");
         await session.NextAsync();
         AssertRail("Installed app results");
-        await session.NextAsync();
+        Assert.Equal(!empty, Children(form).Any(c => c.Text == "Review by copy and paste"));
         if (!empty)
         {
-            AssertRail("Current use");
-            session.SetUse("v04", ToolUse.InUse);
-            Assert.True(session.OpenAgentReview());
-            AssertRail("Optional agent review", agent: true);
+            Click(Assert.Single(Children(form), c => c.Text == "Review by copy and paste"));
+            AssertRail("Review by copy and paste", agent: true);
             session.ReviewLocally();
+            AssertRail("Installed app results");
         }
-        AssertRail("Setup summary", agent: !empty);
+        Assert.Contains(Children(form), c => c.Text == "Confirm");
+        await session.NextAsync();
+        AssertRail("Setup confirmed");
         Assert.Empty(discovery.Calls);
 
         void AssertRail(string current, bool agent = false)
@@ -411,8 +420,8 @@ public class StorageWatchWizardTests
             var labels = Children(rail).Where(c => !string.IsNullOrWhiteSpace(c.Text)).ToArray();
             var active = Assert.Single(labels, c => c.AccessibleDescription?.StartsWith("Current step.", StringComparison.Ordinal) == true);
             Assert.Equal($"Current step. {current}", active.AccessibleDescription);
-            Assert.Equal(!empty, labels.Any(c => c.Text == "Current use"));
-            Assert.Equal(agent, labels.Any(c => c.Text == "Optional agent review"));
+            Assert.DoesNotContain(labels, c => c.Text == "Current use");
+            Assert.Equal(agent, labels.Any(c => c.Text == "Review by copy and paste"));
             Assert.DoesNotContain(labels, c => c.Text is "Welcome" or "Our purpose" or "App overview");
         }
     }
@@ -433,7 +442,7 @@ public class StorageWatchWizardTests
             request = session.State.RequestId;
             fingerprint = session.State.RequestFingerprint;
             await session.NextAsync(Reply(request));
-            foreach (var step in new[] { StorageStep.AgentCheck, StorageStep.CurrentUse, StorageStep.InstalledApps, StorageStep.FindApps })
+            foreach (var step in new[] { StorageStep.AgentCheck, StorageStep.InstalledApps, StorageStep.FindApps })
             {
                 Assert.True(session.Back());
                 Assert.Equal(step, session.State.Step);
@@ -456,8 +465,6 @@ public class StorageWatchWizardTests
         Assert.Empty(resumed.State.RequestId);
         Assert.Empty(resumed.State.Findings);
         Assert.False(resumed.State.PlanConfirmed);
-        await resumed.NextAsync();
-        await resumed.NextAsync();
         await resumed.NextAsync();
         Assert.Equal(StorageStep.Confirmed, resumed.State.Step);
         Assert.Same(earlier, resumed.State.SupersededReview);
@@ -557,22 +564,21 @@ public class StorageWatchWizardTests
     public async Task AUserWithoutAnEligibleAgentCanSaveAndConfirmTheLocalReview()
     {
         var discovery = new Discovery();
-        var store = new Store(At(StorageStep.CurrentUse));
+        var desktopOnly = Installations with { Rows = [Installations.Rows[1]] };
+        var store = new Store(At(StorageStep.InstalledApps) with { Inventory = desktopOnly });
         using var first = new StorageWizardSession(discovery, store, upgrade: false);
+        using var form = new StorageWatchForm(first);
+        Assert.DoesNotContain(Children(form), c => c.Text == "Review by copy and paste");
         Assert.Empty(first.State.Usage);
-        first.SetUse("v05", ToolUse.InUse);
-        await first.NextAsync();
-        Assert.Equal(StorageStep.Review, first.State.Step);
         Assert.False(first.CanPreview);
         Assert.False(first.CanOpenAgentReview);
-        Assert.True(first.CanAdvance);
+        Assert.False(first.OpenAgentReview());
         Assert.True(first.SaveForLater());
 
         using var resumed = new StorageWizardSession(discovery, store, upgrade: false);
-        Assert.Equal(StorageStep.Review, resumed.State.Step);
-        Assert.Equal(ToolUse.InUse, resumed.State.Usage["v05"]);
+        Assert.Equal(StorageStep.InstalledApps, resumed.State.Step);
         Assert.True(resumed.State.Inventory!.Partial);
-        Assert.Equal(2, resumed.State.Inventory.Rows.Length);
+        Assert.Single(resumed.State.Inventory.Rows);
         Assert.Null(resumed.State.ConfirmedUtc);
         await resumed.NextAsync();
         Assert.Equal(StorageStep.Confirmed, store.Value.Step);
@@ -581,19 +587,113 @@ public class StorageWatchWizardTests
         Assert.Empty(discovery.Calls);
     }
 
+    [Theory]
+    [InlineData(StorageStep.CurrentUse, false)]
+    [InlineData(StorageStep.CurrentUse, true)]
+    [InlineData(StorageStep.Review, false)]
+    [InlineData(StorageStep.Review, true)]
+    public async Task AResumedLocalCheckpointNeverShowsCurrentUseOrDuplicateReview(StorageStep step, bool hasTrail)
+    {
+        StorageStep[] throughApps = [StorageStep.Invitation, StorageStep.Environment, StorageStep.EnvironmentFacts,
+            StorageStep.FindApps, StorageStep.InstalledApps];
+        var original = ForAgent() with
+        {
+            Step = step,
+            Trail = !hasTrail ? null : step == StorageStep.Review ? [.. throughApps, StorageStep.CurrentUse] : throughApps,
+        };
+        Assert.True(StorageReview.IsValid(original));
+        var store = new Store(original);
+        var discovery = new Discovery();
+        using var session = new StorageWizardSession(discovery, store, upgrade: true);
+        using var form = new StorageWatchForm(session);
+
+        Assert.Equal(StorageStep.InstalledApps, session.State.Step);
+        Assert.Equal(ToolUse.InUse, session.State.Usage["v04"]);
+        Assert.DoesNotContain(session.Visits, visit => visit == StorageStep.CurrentUse);
+        Assert.DoesNotContain(Children(form), c => c.Text == "Current use");
+        Assert.True(session.SaveForLater());
+        Assert.Equal(StorageStep.InstalledApps, store.Value.Step);
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        Assert.True(resumed.Back());
+        Assert.Equal(StorageStep.FindApps, resumed.State.Step);
+        await resumed.NextAsync();
+        await resumed.NextAsync();
+        Assert.Equal(StorageStep.Confirmed, resumed.State.Step);
+        Assert.DoesNotContain(resumed.Visits, visit => visit is StorageStep.CurrentUse or StorageStep.Review);
+        Assert.Empty(discovery.Calls);
+    }
+
     [Fact]
-    public async Task EmptyInventoryGoesStraightToLocalReview()
+    public void AProviderWithoutARecommendationCannotStartARequest()
+    {
+        var cli = new Installation("i003", "v06", "Claude Code", "Command line", "Unknown", "Q:", MethodEvidence.Unknown, []);
+        var knowledge = new StorageKnowledge([Knowledge.Variant("v04")!, Knowledge.Variant("v06")!], [], [],
+            [Knowledge.Recommendation(AgentChoice.ClaudeCode)!]);
+        var state = At(StorageStep.InstalledApps) with
+        {
+            Inventory = new InstallationInventory([Installations.Rows[0], cli], Partial: false) { Knowledge = knowledge },
+        };
+        using var session = new StorageWizardSession(new Discovery(), new Store(state), upgrade: true);
+        Assert.True(session.OpenAgentReview());
+        using var form = new StorageWatchForm(session);
+        var chooser = Assert.Single(Children(form).OfType<ComboBox>());
+        chooser.SelectedIndex = 1;
+        Assert.Equal(AgentChoice.Codex, session.State.Agent);
+        Assert.False(Assert.Single(Children(form).OfType<CheckBox>()).Enabled);
+        Assert.Contains(Children(form), c => c.Text.Contains("No model is recommended", StringComparison.Ordinal));
+        session.Consent(true);
+        Assert.False(session.State.PlanConfirmed);
+        Assert.False(session.CanPreview);
+        Assert.False(session.CanAdvance);
+        Assert.Empty(session.State.RequestId);
+    }
+
+    [Fact]
+    public async Task ConfirmLocalResultsKeepsTheAcceptedAnswerUntilTheOwnerChoosesDiscardAndSaveSucceeds()
+    {
+        var store = new Store(ForAgent());
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true, () => ConfirmedUtc);
+        session.SelectAgent(AgentChoice.Codex);
+        session.Consent(true);
+        Preview(session);
+        await session.NextAsync(Reply(session.State.RequestId));
+        Assert.True(session.Back());
+        Assert.True(session.Back());
+        var saved = store.Value;
+        int questions = 0;
+        bool discard = false;
+        using var form = new StorageWatchForm(session, confirmDiscard: _ => { questions++; return discard; });
+
+        await session.NextAsync();
+        Assert.Equal(1, questions);
+        Assert.Equal(saved, session.State);
+        Assert.Equal(saved, store.Value);
+        discard = true;
+        store.AllowSave = false;
+        await session.NextAsync();
+        Assert.Equal(saved, session.State);
+        Assert.Equal(saved, store.Value);
+        Assert.NotEmpty(session.Error);
+
+        store.AllowSave = true;
+        await session.NextAsync();
+        Assert.Equal(3, questions);
+        Assert.Equal(StorageStep.Confirmed, store.Value.Step);
+        Assert.Equal(ConfirmedUtc, store.Value.ConfirmedUtc);
+        Assert.False(store.Value.PlanConfirmed);
+        Assert.Empty(store.Value.Findings);
+    }
+
+    [Fact]
+    public async Task EmptyInventoryCanConfirmInOneAction()
     {
         var empty = At(StorageStep.InstalledApps) with { Inventory = Installations with { Rows = [] } };
         var store = new Store(empty);
         var discovery = new Discovery();
         using var session = new StorageWizardSession(discovery, store, upgrade: true);
 
-        await session.NextAsync();
-        Assert.Equal(StorageStep.Review, session.State.Step);
-        Assert.True(session.Back());
-        Assert.Equal(StorageStep.InstalledApps, session.State.Step);
-        await session.NextAsync();
+        Assert.False(session.CanOpenAgentReview());
         await session.NextAsync();
 
         Assert.Equal(StorageStep.Confirmed, store.Value.Step);
@@ -617,7 +717,7 @@ public class StorageWatchWizardTests
         using var form = new StorageWatchForm(session, confirmDiscard: _ => true);
         Click(Assert.Single(Children(form), c => c.Text == "Use local results"));
 
-        Assert.Equal(StorageStep.Review, store.Value.Step);
+        Assert.Equal(StorageStep.InstalledApps, store.Value.Step);
         Assert.Equal(AgentChoice.None, store.Value.Agent);
         Assert.False(store.Value.PlanConfirmed);
         Assert.Empty(store.Value.RequestId);
@@ -649,22 +749,20 @@ public class StorageWatchWizardTests
         var agentReview = session.State;
 
         Assert.True(session.Back());
-        Assert.True(session.Back());
         Assert.Equal(StorageStep.InstalledApps, session.State.Step);
-        using var form = new StorageWatchForm(session);
-        Assert.DoesNotContain(Children(form), control => control.Text == "Review results");
+        Assert.True(session.SaveForLater());
+        using var resumed = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        using var form = new StorageWatchForm(resumed);
+        Assert.DoesNotContain(Children(form), control => control.Text == "Current use");
+        Assert.Equal(agentReview with { Step = StorageStep.InstalledApps, Trail = resumed.State.Trail }, store.Value);
 
-        session.ReviewLocally();
-        Assert.Equal(agentReview with { Step = StorageStep.InstalledApps, Trail = session.State.Trail }, store.Value);
-
-        await session.NextAsync();
-        Assert.Equal(StorageStep.CurrentUse, session.State.Step);
-        await session.NextAsync();
-        Assert.Equal(agentReview with { Trail = session.State.Trail }, session.State);
-        await session.NextAsync(accepted ? "" : reply);
-        Assert.Equal(StorageStep.Review, session.State.Step);
-        Assert.Equal(agentReview.PreviewedRequestId, session.State.PreviewedRequestId);
-        Assert.Equal(2, session.State.Findings.Length);
+        Click(Assert.Single(Children(form), c => c.Text == "Review by copy and paste"));
+        Assert.False(resumed.OpenAgentReview());
+        Assert.Equal(agentReview with { Trail = resumed.State.Trail }, resumed.State);
+        await resumed.NextAsync(accepted ? "" : reply);
+        Assert.Equal(StorageStep.Review, resumed.State.Step);
+        Assert.Equal(agentReview.PreviewedRequestId, resumed.State.PreviewedRequestId);
+        Assert.Equal(2, resumed.State.Findings.Length);
     }
 
     [Fact]
@@ -689,8 +787,8 @@ public class StorageWatchWizardTests
         Assert.Contains("i002", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Q:", prompt, StringComparison.Ordinal);
         Assert.True(flow.Back());
-        Assert.Equal(StorageStep.CurrentUse, flow.State.Step);
-        await flow.NextAsync();
+        Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
+        Assert.True(flow.OpenAgentReview());
         Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
         Assert.Equal(requestId, flow.State.PreviewedRequestId);
         Assert.Equal(prompt, flow.PreviewPrompt());
@@ -721,24 +819,20 @@ public class StorageWatchWizardTests
     }
 
     [Fact]
-    public async Task EditingUsageRevokesConsentAndRejectsTheEarlierReply()
+    public async Task ReturningToLocalResultsRevokesConsentAndRejectsTheEarlierReply()
     {
         using var flow = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
         flow.SelectAgent(AgentChoice.Codex);
         flow.Consent(true);
         var old = flow.State.RequestId;
         Preview(flow);
-        Assert.True(flow.Back());
-        flow.SetUse("v04", ToolUse.Unsure);
-        await flow.NextAsync();
-        Assert.Equal(StorageStep.Review, flow.State.Step);
+        flow.ReviewLocally();
+        Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
         Assert.False(flow.CanPreview);
         Assert.False(flow.State.PlanConfirmed);
         Assert.Empty(flow.State.RequestId);
         Assert.Empty(flow.State.PreviewedRequestId);
 
-        Assert.True(flow.Back());
-        flow.SetUse("v04", ToolUse.InUse);
         Assert.True(flow.OpenAgentReview());
         flow.SelectAgent(AgentChoice.Codex);
         flow.Consent(true);
@@ -790,7 +884,7 @@ public class StorageWatchWizardTests
     [InlineData(true)]
     public async Task AFailedSaveDoesNotConfirmAndTheReviewCanBeRetried(bool agentReview)
     {
-        var store = new Store(agentReview ? ForAgent() : At(StorageStep.CurrentUse));
+        var store = new Store(agentReview ? ForAgent() : At(StorageStep.InstalledApps));
         using (var first = new StorageWizardSession(new Discovery(), store, upgrade: true))
         {
             if (agentReview)
@@ -800,16 +894,16 @@ public class StorageWatchWizardTests
                 Preview(first);
                 await first.NextAsync(Reply(first.State.RequestId));
             }
-            else await first.NextAsync();
             Assert.True(first.SaveForLater());
         }
 
         var discovery = new Discovery();
         using var resumed = new StorageWizardSession(discovery, store, upgrade: true, () => ConfirmedUtc);
-        Assert.Equal(StorageStep.Review, resumed.State.Step);
+        var reviewStep = agentReview ? StorageStep.Review : StorageStep.InstalledApps;
+        Assert.Equal(reviewStep, resumed.State.Step);
         store.AllowSave = false;
         await resumed.NextAsync();
-        Assert.Equal(StorageStep.Review, resumed.State.Step);
+        Assert.Equal(reviewStep, resumed.State.Step);
         Assert.Null(resumed.State.ConfirmedUtc);
         Assert.NotEmpty(resumed.Error);
 
@@ -983,7 +1077,7 @@ public class StorageWatchWizardTests
             $"At {textScale:P0}, the fitted window {form.Bounds} (client {form.ClientSize}) is outside {area}. " +
             $"The initial size was {initial} (client {initialClient}).");
 
-        foreach (var step in Enum.GetValues<StorageStep>())
+        foreach (var step in Enum.GetValues<StorageStep>().Where(step => step != StorageStep.CurrentUse))
         {
             Assert.Equal(step, session.State.Step);
             Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
@@ -992,7 +1086,7 @@ public class StorageWatchWizardTests
                 case StorageStep.Welcome:
                     Assert.True(session.OpenDetails());
                     break;
-                case StorageStep.CurrentUse:
+                case StorageStep.InstalledApps:
                     Assert.True(session.OpenAgentReview());
                     break;
                 case StorageStep.AgentCheck:
