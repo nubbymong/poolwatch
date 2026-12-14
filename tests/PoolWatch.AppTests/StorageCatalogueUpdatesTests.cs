@@ -256,6 +256,23 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task ANewerVerifiedPackReplacesACacheTheParserCanNoLongerRead()
+    {
+        byte[] unreadable = Pack(Compatible, document => document.Remove("evidence"));
+        Assert.Null(StorageInstallationCatalogue.Parse(unreadable));
+        File.WriteAllBytes(CacheFile, CacheFrame(unreadable));
+        byte[] replacement = Pack(Future);
+        var updates = Updates(ForPack(replacement));
+        Assert.NotEqual(Compatible, Current(updates));
+
+        var result = await updates.CheckAsync(default);
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, result.Outcome);
+        Assert.Equal(Future, Current(updates));
+        Assert.Single(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
     public async Task ACacheLinkIsNeverUsedOrReplaced()
     {
         string outside = Path.Combine(_root, "fixture-outside");

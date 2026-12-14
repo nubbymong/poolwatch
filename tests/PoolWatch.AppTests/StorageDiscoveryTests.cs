@@ -292,6 +292,29 @@ public sealed class StorageDiscoveryTests
         Assert.Empty(reads.FileQueries);
     }
 
+    [Theory]
+    [InlineData(@"\\example.invalid\Example Share\npm")]
+    [InlineData(@"E:\Example%Profile\npm")]
+    [InlineData("E:\\Example\u200cProfile\\npm")]
+    public async Task ARejectedNpmPrefixReportsPartialAndKeepsCopiesFromOtherPrefixes(string rejected)
+    {
+        const string available = @"F:\ExampleGlobal";
+        var reads = new Reads
+        {
+            Profile = @"E:\ExampleProfile",
+            LocalAppData = @"E:\ExampleProfile\AppData\Local",
+            Prefixes = [rejected, available]
+        };
+        reads.Manifest(available, "@openai/codex", """{"name":"@openai/codex","bin":{"codex":"main.js"}}""");
+        reads.File(available + @"\node_modules\@openai\codex\main.js");
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+
+        Assert.True(result.Partial);
+        Assert.Equal("v04", Assert.Single(result.Rows).VariantId);
+        Assert.DoesNotContain(reads.FileQueries, path => path.StartsWith(rejected, StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public async Task ConflictingManifestFieldsAndTargetsOutsideThePackageAreRejected()
     {
