@@ -99,7 +99,7 @@ public static class StorageReview
 
     /// <summary>Closes an unanswered legacy request while preserving any previously accepted result.</summary>
     public static StorageBaseline WithdrawObsoleteRequest(StorageBaseline state) =>
-        state.PlanConfirmed && state.ReviewGrant?.ProtocolVersion == LegacyProtocolVersion && state.Findings.Length == 0
+        state.PlanConfirmed && state.ReviewGrant?.ProtocolVersion == LegacyProtocolVersion && state.Findings is { Length: 0 }
             ? ClearGrant(state)
             : state;
 

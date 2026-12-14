@@ -468,6 +468,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         var row = Assert.Single(inventory.Rows, installation => installation.VariantId == "v04");
         Assert.Equal("Unknown", row.Method);
         Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+        Assert.Contains(row.Evidence, fact => fact.Kind == "GlobalPackage");
 
         var state = new StorageBaseline
         {
@@ -484,14 +485,15 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         Assert.DoesNotContain("RegistrationDate", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("GlobalPackage", prompt[(prompt.LastIndexOf('\n') + 1)..], StringComparison.Ordinal);
         var previewed = StorageReview.MarkPreviewed(consent, consent.RequestId);
-        string fabricated = System.Text.Json.JsonSerializer.Serialize(new
+        string local = System.Text.Json.JsonSerializer.Serialize(new
         {
             version = 2,
             requestId = previewed.RequestId,
-            findings = inventory.Rows.Select(item => item.Id == row.Id
-                ? new { id = item.Id, method = "npm", basis = "GlobalPackage" }
-                : new { id = item.Id, method = "Unknown", basis = "None" }),
+            findings = inventory.Rows.Select(item => new { id = item.Id, method = "Unknown", basis = "None" }),
         });
+        Assert.True(StorageReview.TryRead(previewed, local, out _, out var error), error);
+        string fabricated = local.Replace($"\"id\":\"{row.Id}\",\"method\":\"Unknown\",\"basis\":\"None\"",
+            $"\"id\":\"{row.Id}\",\"method\":\"npm\",\"basis\":\"GlobalPackage\"", StringComparison.Ordinal);
         Assert.False(StorageReview.TryRead(previewed, fabricated, out _, out _));
     }
 
