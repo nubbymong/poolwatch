@@ -26,10 +26,15 @@ Each check has a four-second wait limit. Installation results are capped at 32 c
 reader normally accepts up to 64 KiB per manifest. A rule can raise that limit to 256 KiB for a package
 known to need it. The combined content budget is 2 MiB. Incomplete results keep the observations made so far.
 
-A catalogue match is deliberately narrow. For example, a bundled command inside a desktop package does
-not count as a separate CLI installation. Custom package prefixes, older layouts, linked paths, portable
-copies and tools inside guest systems can be missed. A missing command on PATH never rules out a package.
-The check reads no project folders, search indexes, transcripts, package credentials or download history.
+A bundled command inside a desktop package does not count as a separate CLI installation. The check
+looks at the default global npm folder and the Windows account's registered `NPM_CONFIG_PREFIX`. For an
+expandable prefix, it can resolve a leading `%APPDATA%`, `%LOCALAPPDATA%` or `%USERPROFILE%` from Windows
+known folders. A rejected location or unsupported volume leaves the result partial. The check does not
+read `.npmrc` or run npm. A missing command on PATH never rules out a package.
+
+Custom prefixes, older layouts, linked paths, portable copies and guest systems can be missed even
+when every selected check finishes. Discovery reads no project folders, indexes, transcripts, package
+credentials or download history.
 
 Installation evidence has three distinct limits.
 
@@ -42,8 +47,9 @@ Installation evidence has three distinct limits.
   describes the file. The date of a Windows package record is its last registry write. None of these
   proves the first time a person installed or used the product.
 
-A review covers every installation in a snapshot. A desktop app and a command-line tool have distinct
-evidence even if they share a vendor. Current use is a separate user answer. The prompt includes a random
+A local review can be confirmed with no matching installations and no agent. Each installation has its
+own evidence, even when the vendor supplies both a desktop app and a command-line tool. Current use is
+a separate user answer. An optional agent review covers every copy. Its prompt includes a random
 request ID and limited evidence for each copy. The app does not sign in, query an account or send the request.
 The user transfers text to and from their own tool. The reply must match the pending request and cover each
 copy exactly once. Dates must agree with the supplied evidence. This check can establish consistency with the
@@ -54,11 +60,20 @@ client and plan. [Claude Code model settings](https://code.claude.com/docs/en/mo
 the selected model. The user runs the request in their own tool. The app never handles credentials or routes
 requests through the user's subscription. See [Anthropic's usage policy for Claude Code](https://code.claude.com/docs/en/legal-and-compliance).
 
+Before opening a checkpoint, Storage Watch checks that the Windows desktop shell and the app run as
+the same user. It compares the account identifiers locally. If they differ or the app cannot establish
+a match, this window cannot open saved findings or start discovery.
+
 The account-specific checkpoint goes in the protected data directory. Its filename uses a digest of the
 Windows account identifier so different accounts resume their own progress. It stores the local facts,
 answers and accepted findings. An approved request keeps its model, effort and the meanings of the
 evidence it uses. The app never saves the prompt text or the raw reply. This separates accounts for
 resuming setup. It does not prevent another administrator from reading the data.
+
+**Start again** asks first. For this account only, it moves the confirmed or unreadable checkpoint to
+a single `.previous` file, replacing the earlier backup. The app checks the file identity and the digest
+of its contents against the loaded copy before setting it aside. A file over 64 KiB, an unsafe location,
+a busy file or a changed record can prevent a restart. Closing and reopening retries the read.
 
 ## Why it needs administrator rights
 

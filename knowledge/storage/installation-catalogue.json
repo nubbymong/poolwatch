@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": "2026-12-14.2",
+  "revision": "2026-12-14.3",
   "wslVersions": [
     {
       "version": 1,
@@ -47,12 +47,12 @@
     {
       "variant": "v04",
       "model": "GPT-6.2 Sol",
-      "effort": "Max"
+      "effort": "Low"
     },
     {
       "variant": "v06",
       "model": "Claude Sonnet 5.5",
-      "effort": "Max"
+      "effort": "Low"
     }
   ],
   "variants": [

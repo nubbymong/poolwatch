@@ -12,7 +12,6 @@ internal static class StorageDiscoveryDisk
     private const uint FileReadData = 0x0001, FileTraverse = 0x0020;
     private const uint FileDirectoryFile = 0x0001, FileNonDirectoryFile = 0x0040, FileSynchronousIoNonalert = 0x0020;
     private const uint ObjCaseInsensitive = 0x00000040, ObjDontReparse = 0x00001000;
-    private const int ReparseEncountered = unchecked((int)0xc000050b);
     private const string VolumeDevicePrefix = @"\Device\HarddiskVolume";
 
     public static IEnumerable<DriveFact> FixedDrives(StorageDiscoveryBudget budget)
@@ -23,7 +22,7 @@ internal static class StorageDiscoveryDisk
             budget.Check();
             if (root.Length != 3 || !char.IsAsciiLetterUpper(root[0])) continue;
             string drive = root[..2];
-            if (FixedDevice(drive, budget) is not { } device) continue;
+            if (FixedDevice(drive, budget, DriveMapping, NativeMethods.GetDriveTypeW) is not { } device) continue;
             using var handle = Open(device + "\\", null, folder: true, read: false, budget);
             budget.Check();
             if (handle is null || !VolumeInfo(handle, drive, out var info))
@@ -36,11 +35,19 @@ internal static class StorageDiscoveryDisk
         }
     }
 
-    public static StorageDiscoveryFile? FileAt(string candidate, StorageDiscoveryBudget budget, int maxBytes, bool noWait = false)
+    public static StorageDiscoveryFile? FileAt(string candidate, StorageDiscoveryBudget budget, int maxBytes, bool noWait = false) =>
+        FileAt(candidate, budget, maxBytes, DriveMapping, NativeMethods.GetDriveTypeW, noWait);
+
+    internal static StorageDiscoveryFile? FileAt(string candidate, StorageDiscoveryBudget budget, int maxBytes,
+        Func<string, string?> driveMapping, Func<string, uint> driveType, bool noWait = false)
     {
         budget.Check();
         if (!StorageDiscoveryPath.Full(candidate, out string path) || path.Length <= 3 ||
-            FixedDevice(path[..2], budget) is not { } device) return null;
+            FixedDevice(path[..2], budget, driveMapping, driveType) is not { } device)
+        {
+            budget.Incomplete();
+            return null;
+        }
 
         SafeFileHandle? current = Open(device + "\\", null, folder: true, read: false, budget);
         try
@@ -97,21 +104,26 @@ internal static class StorageDiscoveryDisk
         finally { current?.Dispose(); }
     }
 
-    private static unsafe string? FixedDevice(string drive, StorageDiscoveryBudget budget)
+    private static string? FixedDevice(string drive, StorageDiscoveryBudget budget, Func<string, string?> driveMapping,
+        Func<string, uint> driveType)
     {
         budget.Check();
+        if (driveMapping(drive) is not { } device || !IsVolumeDevice(device)) return null;
+
+        // Resolve the drive letter in the DOS map only once. All subsequent opens use the checked local volume,
+        // including if the drive letter is repointed after this read.
+        budget.Check();
+        return driveType(@"\\?\GLOBALROOT" + device + "\\") == DriveFixed ? device : null;
+    }
+
+    private static unsafe string? DriveMapping(string drive)
+    {
         char* mapping = stackalloc char[512];
         int length = NativeMethods.QueryDosDeviceW(drive, mapping, 512);
         if (length <= 0 || length > 512) return null;
         var names = new ReadOnlySpan<char>(mapping, length);
         int end = names.IndexOf('\0');
-        if (end <= 0 || !IsVolumeDevice(names[..end])) return null;
-
-        // Resolve the drive letter in the DOS map only once. All subsequent opens use the checked local volume,
-        // including if the drive letter is repointed after this read.
-        string device = new(names[..end]);
-        budget.Check();
-        return NativeMethods.GetDriveTypeW(@"\\?\GLOBALROOT" + device + "\\") == DriveFixed ? device : null;
+        return end > 0 ? new(names[..end]) : null;
     }
 
     internal static bool IsVolumeDevice(ReadOnlySpan<char> name)
@@ -157,7 +169,7 @@ internal static class StorageDiscoveryDisk
                     if (use) return handle;
                 }
                 int error = status < 0 ? RtlNtStatusToDosError(status) : 0;
-                if (status != ReparseEncountered && error is not (NoFollow.ERROR_FILE_NOT_FOUND or NoFollow.ERROR_PATH_NOT_FOUND))
+                if (error is not (NoFollow.ERROR_FILE_NOT_FOUND or NoFollow.ERROR_PATH_NOT_FOUND))
                     budget.Incomplete();
                 return null;
             }

@@ -7,7 +7,8 @@ namespace PoolWatch.Ui.StorageWatch;
 internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
 {
     internal sealed record AgentFields(ComboBox Choice, CheckBox Consent, SetupButton Preview, TextBox Response, TextBlock ResponseHelp);
-    internal sealed record Page(StorageColumn Content, StorageHeading Heading, AgentFields? Agent, SetupButton? CheckAgain);
+    internal sealed record Page(StorageColumn Content, StorageHeading Heading, AgentFields? Agent, SetupButton? CheckAgain,
+        SetupButton? AgentReview = null);
     private sealed record Profile(AgentChoice Agent, string Text)
     {
         public override string ToString() => Text;
@@ -35,51 +36,73 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
     public Page Build(StorageWizardSession session, Action preview, Action viewFindings, Action<Action> editAgent)
     {
         var state = session.State;
-        string title = state.Step switch
+        string title = session.AccountUnavailable ? "Storage Watch unavailable" :
+            session.LoadFailed ? "Saved setup unavailable" : state.Step switch
         {
             StorageStep.Welcome => session.Upgrade ? "PoolWatch is now AI Dev Companion" : "Welcome to AI Dev Companion",
             StorageStep.Purpose => "Maintaining the perfect environment for agentic coding",
-            StorageStep.Memory => "How coding agents affect your drives",
-            StorageStep.Drives => "Where the work builds up",
+            StorageStep.DriveProblem => "How coding agents affect your drives",
+            StorageStep.DriveActivity => "Where the work builds up",
             StorageStep.Causes => "What’s safe to delete?",
             StorageStep.Overview => "How the app is organised",
             StorageStep.Invitation => "Set up Storage Watch",
-            StorageStep.Environment => "Your coding environment",
-            StorageStep.EnvironmentFacts => "What we found",
-            StorageStep.FindApps => "Finding your coding apps",
+            StorageStep.Environment => "Check your environment",
+            StorageStep.EnvironmentFacts => "Drives and file systems",
+            StorageStep.FindApps => "Check coding apps",
             StorageStep.InstalledApps => "Installed coding apps",
             StorageStep.CurrentUse => "Which coding tools do you still use?",
-            StorageStep.AgentCheck => "One-time installation review",
-            StorageStep.Review => "Review your Storage Watch baseline",
-            _ => "Your Storage Watch baseline",
+            StorageStep.AgentCheck => "Optional agent review",
+            StorageStep.Review => "Review your results",
+            _ => "Storage Watch baseline",
         };
         var heading = new StorageHeading { Text = title, Font = fonts.Hero, ForeColor = SetupTheme.Ink, Margin = Padding.Empty };
         var page = Column(12, 34, 28, 34, 20);
         page.Controls.Add(heading);
+        if (session.AccountUnavailable)
+        {
+            Body(page, "Storage Watch needs the same Windows account as your desktop. No setup data was opened.");
+            return new(page, heading, null, null);
+        }
+        if (session.LoadFailed)
+        {
+            string recovery = session.CanStartAgain ? " Start again sets the saved setup aside." : "";
+            Body(page, "Close and reopen Storage Watch to retry loading your setup." + recovery);
+            return new(page, heading, null, null);
+        }
+
+        if (state.Step is StorageStep.Purpose or StorageStep.DriveProblem or StorageStep.DriveActivity or StorageStep.Causes or StorageStep.Overview)
+            Link(page, "Skip to setup", session.SkipToSetup);
+
         AgentFields? fields = null;
         SetupButton? checkAgain = null;
+        SetupButton? agentReview = null;
         switch (state.Step)
         {
-            case StorageStep.Welcome: Welcome(page, session.Upgrade); break;
+            case StorageStep.Welcome:
+                Welcome(page, session.Upgrade);
+                Link(page, "Read more", () => session.OpenDetails());
+                break;
             case StorageStep.Purpose: Purpose(page, session.Upgrade); break;
-            case StorageStep.Memory: DriveProblem(page); break;
-            case StorageStep.Drives: DriveCauses(page); break;
+            case StorageStep.DriveProblem: DriveProblem(page); break;
+            case StorageStep.DriveActivity: DriveActivity(page); break;
             case StorageStep.Causes: Cleanup(page); break;
             case StorageStep.Overview: Overview(page); break;
             case StorageStep.Invitation: Invitation(page); break;
             case StorageStep.Environment: EnvironmentPreflight(page); break;
             case StorageStep.EnvironmentFacts: EnvironmentResults(page, state.Environment); break;
             case StorageStep.FindApps: InstallationPreflight(page); break;
-            case StorageStep.InstalledApps: Inventory(page, state.Inventory); break;
-            case StorageStep.CurrentUse: CurrentUse(page, session); break;
+            case StorageStep.InstalledApps:
+                Inventory(page, state.Inventory);
+                if (state.Inventory is { Rows.Length: > 0 }) Link(page, "Review results", session.ReviewLocally);
+                break;
+            case StorageStep.CurrentUse: agentReview = CurrentUse(page, session); break;
             case StorageStep.AgentCheck: fields = AgentCheck(page, session, preview, viewFindings, editAgent); break;
             case StorageStep.Review:
-                Lead(page, "Review the installation records and the agent’s suggestions. Confirm when you’re ready to save this baseline.");
+                Body(page, state.PlanConfirmed ? "Local records and the agent’s selections." : "Results from local checks.");
                 Findings(page, state);
                 break;
             case StorageStep.Confirmed:
-                Lead(page, "Your installation inventory and dated clues are saved on this PC.");
-                Note(page, SetupIcon.Info, "Storage Watch monitoring is off", "This is a snapshot of what the checks found.");
+                Body(page, "Saved on this PC as a one-time snapshot.");
                 Findings(page, state);
                 break;
         }
@@ -91,7 +114,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             checkAgain = ActionButton(page, "Check again");
             checkAgain.Click += async (_, _) => await session.CheckAgainAsync();
         }
-        return new(page, heading, fields, checkAgain);
+        return new(page, heading, fields, checkAgain, agentReview);
     }
 
     private void Welcome(StorageColumn page, bool upgrade)
@@ -146,7 +169,6 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         Route("Cached files", "Second drive");
         page.Controls.Add(diagram);
         Body(page, "As files build up, it gets harder to tell which ones your projects still need.");
-        Body(page, "Our goal is to limit temporary files, spread work across drives and help them last longer.");
 
         void Route(string files, string drive)
         {
@@ -157,7 +179,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         }
     }
 
-    private void DriveCauses(StorageColumn page)
+    private void DriveActivity(StorageColumn page)
     {
         Lead(page, "Coding agents leave different kinds of files as you work.");
         Detail(page, SetupIcon.Folder, "Temporary files build up", "Tools save and remove temporary files in different ways.");
@@ -190,26 +212,22 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         var storage = Column(10, 12, 12, 12, 12);
         storage.BackColor = SetupTheme.AccentSoft;
         Section(storage, SetupIcon.Drive, "Storage Watch");
-        Body(storage, "See where your coding tools are installed and how they got there.");
-        Subhead(storage, "Storage Watch is off.");
-        Body(storage, "Next, you can start setup or leave it for later.");
+        Body(storage, "See the drives and installation clues for your coding tools.");
+        Body(storage, "You can set up a baseline or come back later.");
         branches.Controls.AddRange([memory, storage]);
         page.Controls.Add(branches);
     }
 
     private void Invitation(StorageColumn page)
     {
-        Lead(page, "The first checks can run while you code. How long they take depends on your PC.");
-        Detail(page, SetupIcon.Drive, "First, build a picture of this PC", "Review its drives, file systems and installed coding tools.");
-        Detail(page, SetupIcon.Activity, "Later, ongoing monitoring and actions", "Longer checks can wait. We’ll explain them before they run.");
-        Note(page, SetupIcon.Info, "Storage Watch stays off.", "These first checks only read existing information.");
+        Lead(page, "Create a one-time baseline of your drives, file systems and installed coding tools.");
+        Body(page, "Setup reads existing records while you work. Checking for knowledge updates contacts GitHub without sending PC data.");
     }
 
     private void EnvironmentPreflight(StorageColumn page)
     {
-        Lead(page, "Next, AI Dev Companion will read local Windows drive details, file systems and any existing Linux on Windows records.");
-        Detail(page, SetupIcon.List, "Read existing records", "You can leave your apps open during this check. It reads records without searching or indexing files.");
-        Note(page, SetupIcon.Info, null, "This beta leaves Hyper-V and VMware virtual machines and containers outside the check.");
+        Body(page, "Reads existing Windows drive, file system and Linux on Windows (WSL) records. You can keep your apps open.");
+        Body(page, "Hyper-V and VMware virtual machines and containers are outside this check.");
     }
 
     private void EnvironmentResults(StorageColumn page, StorageEnvironment? environment)
@@ -223,8 +241,8 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
 
         Section(page, SetupIcon.Layers, "Linux on Windows");
         if (environment is { Linux.Length: > 0 })
-            Table(page, "Linux on Windows", [("Distribution", 50), ("Type", 23), ("File system", 27)],
-                environment.Linux.Select(row => new[] { Known(row.Name), Known(row.Type), Known(row.FileSystem) }));
+            Table(page, "Linux on Windows", [("Distribution", 70), ("Type", 30)],
+                environment.Linux.Select(row => new[] { Known(row.Name), Known(row.Type) }));
         else
             Body(page, "No Linux on Windows records were found.");
 
@@ -235,10 +253,8 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
 
     private void InstallationPreflight(StorageColumn page)
     {
-        Lead(page, "Next, AI Dev Companion checks Windows installation records and known locations for desktop apps and command-line tools.");
-        Detail(page, SetupIcon.List, "How apps are identified", "The catalogue matches package names, publishers and files to known tools. You’ll see the install drive and any evidence of how each copy was installed.");
-        Detail(page, SetupIcon.Windows, "Your coding apps can stay open", "This local check needs no new permissions. It won’t search entire drives, open projects or start any tools.");
-        Note(page, SetupIcon.Info, null, "Some custom or portable installs can be missed.");
+        Body(page, "Checks Windows installation records and known locations for desktop apps and command-line tools.");
+        Body(page, "You can keep your apps open. The check skips projects and whole-drive searches. It may miss custom or portable installs.");
     }
 
     private void Inventory(StorageColumn page, InstallationInventory? inventory, bool canRetry = true)
@@ -256,13 +272,13 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         Body(page, "Tools in Linux weren’t checked. Some custom or portable installs can be missed.");
         if (inventory is null or { Partial: true })
             Body(page, canRetry
-                ? "Some sources could not be checked. You can check again from Finding your coding apps."
-                : "The baseline contains the records available when you ran the check.");
+                ? "Some sources could not be checked. Return to Check coding apps to retry."
+                : "Some sources could not be checked.");
     }
 
-    private void CurrentUse(StorageColumn page, StorageWizardSession session)
+    private SetupButton? CurrentUse(StorageColumn page, StorageWizardSession session)
     {
-        Lead(page, "Include tools you use occasionally or for free. Your answers are optional and are about your use today.");
+        Body(page, "Optional. Include tools you use today, even occasionally.");
         foreach (var row in (session.State.Inventory?.Rows ?? []).DistinctBy(row => row.VariantId))
         {
             string name = $"{row.Product} · {row.Variant}";
@@ -279,27 +295,31 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             line.Controls.AddRange([Text(name, fonts.Bold), picker]);
             page.Controls.Add(line);
         }
-        if (session.State.Inventory is not { Rows.Length: > 0 }) Body(page, "You can continue without answering this step.");
+        var codex = StorageKnowledge.AgentVariant(AgentChoice.Codex);
+        var claude = StorageKnowledge.AgentVariant(AgentChoice.ClaudeCode);
+        if (session.State.Inventory?.Rows.Any(row => row.VariantId == codex || row.VariantId == claude) != true) return null;
+
+        Body(page, "Mark Codex CLI or Claude Code CLI In use to enable the optional agent review.");
+        var agent = ActionButton(page, "Agent review");
+        agent.Click += (_, _) => session.OpenAgentReview();
+        return agent;
     }
 
     private AgentFields? AgentCheck(StorageColumn page, StorageWizardSession session, Action preview, Action viewFindings, Action<Action> editAgent)
     {
-        Lead(page, "To finish setup, run one check in your own coding agent. It reviews dates and methods for every installation, even when the method is already known.");
-        var facts = ActionButton(page, "View current findings");
-        facts.Click += (_, _) => viewFindings();
+        Link(page, "Use local results", session.ReviewLocally);
+        Link(page, "View evidence", viewFindings);
         if (session.State.Findings.Length > 0)
         {
-            Note(page, SetupIcon.Check, "Your response is ready to review", "Select Next to review the suggestions and the records they are based on.");
-            var discard = ActionButton(page, "Clear agent response");
+            Body(page, "Response accepted. Choose Next to review it.");
+            var discard = ActionButton(page, "Clear response");
             discard.Click += (_, _) => session.Consent(false);
             return null;
         }
         var available = EligibleProfiles(session.State).ToArray();
         if (available.Length == 0)
         {
-            Note(page, SetupIcon.Info, "No supported agent is selected for current use",
-                "The check requires Codex or Claude Code command line marked In use. You can save for later and keep your findings.");
-            Body(page, "If you’ve installed a supported coding tool since this check, return to Finding your coding apps and check again.");
+            Body(page, "Agent review requires Codex CLI or Claude Code CLI marked In use.");
             return null;
         }
 
@@ -313,7 +333,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             if (choices.SelectedItem is Profile profile) editAgent(() => session.SelectAgent(profile.Agent));
         };
         page.Controls.Add(choices);
-        Body(page, "You send the request yourself. It can count against your plan usage.");
+        Body(page, "Send the request yourself. It can count against your plan usage.");
         var consent = new CheckBox
         {
             Text = "I have access and agree to use my plan.",
@@ -349,32 +369,39 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         var inventory = state.Inventory;
         Section(page, SetupIcon.Layers, "Installation inventory");
         Inventory(page, inventory, canRetry: state.Step != StorageStep.Confirmed);
-        Section(page, SetupIcon.Clock, "Installation timeline");
-        Body(page, "Dates are clues from existing records. They can come from updates, registrations or copies. The first installation date is unknown.");
         if (inventory is not { Rows.Length: > 0 }) return;
+        Section(page, SetupIcon.Clock, "Installation timeline");
+        Body(page, "Dates may reflect updates, registrations or copies. First-install dates are unknown.");
         var names = DisplayNames(inventory.Rows);
         string ForRow(Installation row) => $"{names[row.Id]} · {row.Variant}";
-        var agent = state.Findings.ToDictionary(row => row.Id, StringComparer.Ordinal);
+        var agent = state.PlanConfirmed && state.Findings.Length > 0
+            ? state.Findings.ToDictionary(row => row.Id, StringComparer.Ordinal)
+            : null;
+        (string, int)[] columns = agent is null
+            ? [("Date", 24), ("Installation", 38), ("Local evidence", 38)]
+            : [("Date", 20), ("Installation", 27), ("Local evidence", 31), ("Agent choice", 22)];
         var timeline = inventory.Rows.SelectMany(row =>
                 row.Evidence.Where(e => e.Date is not null).DefaultIfEmpty().Select(fact => (Row: row, Fact: fact)))
             .OrderBy(entry => entry.Fact is null)
             .ThenBy(entry => entry.Fact?.Date)
             .ThenBy(entry => entry.Row.Id, StringComparer.Ordinal);
-        Table(page, "Dated installation evidence", [("Date", 20), ("Installation", 27), ("Local evidence", 31), ("Agent review", 22)],
-            timeline.Select(entry =>
-            {
-                var clue = entry.Fact;
-                agent.TryGetValue(entry.Row.Id, out var suggestion);
-                string review = suggestion is null ? "Awaiting review" : suggestion.Date is null ? "Unknown" :
-                    clue is not null && suggestion.Date == clue.Date && suggestion.Basis == clue.Kind ? "Agent cited this clue" : "";
-                return new[] { clue?.Date?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Undated",
-                    ForRow(entry.Row), Basis(clue?.Kind), review };
-            }));
-        if (agent.Count > 0)
+        Table(page, "Dated installation evidence", columns, timeline.Select(entry =>
+        {
+            var clue = entry.Fact;
+            string[] local = [clue?.Date?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Undated",
+                ForRow(entry.Row), Basis(clue?.Kind)];
+            if (agent is null) return local;
+
+            var suggestion = agent[entry.Row.Id];
+            string review = suggestion.Date is null ? "Unknown" :
+                clue is not null && suggestion.Date == clue.Date && suggestion.Basis == clue.Kind ? "Selected" : "";
+            return [.. local, review];
+        }));
+        if (agent is not null)
         {
             Section(page, SetupIcon.List, "Agent’s method review");
-            Table(page, "Agent installation method review", [("Installation", 34), ("Suggested method", 30), ("Agent left open", 36)],
-                inventory.Rows.Where(row => agent.ContainsKey(row.Id)).Select(row =>
+            Table(page, "Agent installation method review", [("Installation", 34), ("Suggested method", 30), ("Still unknown", 36)],
+                inventory.Rows.Select(row =>
                 {
                     var finding = agent[row.Id];
                     string gap = finding.Gap switch
@@ -427,6 +454,13 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
     private void Subhead(StorageColumn page, string text) => page.Controls.Add(Text(text, fonts.Card));
     private StorageColumn Column(int gap, int l = 0, int t = 0, int r = 0, int b = 0) =>
         new(scale.S(gap)) { Margin = Padding.Empty, Padding = new Padding(scale.S(l), scale.S(t), scale.S(r), scale.S(b)) };
+
+    private void Link(StorageColumn page, string text, Action click)
+    {
+        var link = new LinkText { Text = text, Font = fonts.Body, ForeColor = SetupTheme.Accent, Margin = Padding.Empty };
+        link.Click += (_, _) => click();
+        page.Controls.Add(link);
+    }
 
     private void Section(StorageColumn page, SetupIcon icon, string title) => page.Controls.Add(IconRow(icon, title, ""));
 

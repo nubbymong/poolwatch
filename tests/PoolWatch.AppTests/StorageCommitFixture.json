@@ -1,0 +1,29 @@
+[
+  {
+    "sha": "0a2167014a309e3e709747aee60dd36ab4ca0c10",
+    "commit": {
+      "message": "CASE_MESSAGE",
+      "tree": {
+        "sha": "0fc7f54109d3b72744b1362245b355731dc4352b"
+      },
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nZmljdHVyZQ==\n-----END PGP SIGNATURE-----",
+        "payload": "tree 0fc7f54109d3b72744b1362245b355731dc4352b\nparent 2a5fbca9d3464c330bdd4e3a4c5b96d8efe76ea7\nauthor Example Author <> 1765700000 +0000\ncommitter Example Author <> 1765700000 +0000\n\nCASE_MESSAGE\n",
+        "verified_at": "2026-12-14T10:57:00Z"
+      }
+    },
+    "author": {
+      "id": 192402368
+    },
+    "committer": {
+      "id": 192402368
+    },
+    "parents": [
+      {
+        "sha": "2a5fbca9d3464c330bdd4e3a4c5b96d8efe76ea7"
+      }
+    ]
+  }
+]

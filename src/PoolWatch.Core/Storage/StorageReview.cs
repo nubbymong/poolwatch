@@ -186,10 +186,13 @@ public static class StorageReview
             state.RequestFingerprint is null || (state.Agent != AgentChoice.None && !Eligible(state, state.Agent)))
             return false;
 
+        if (state.Step == StorageStep.Confirmed ? !IsCompletionTime(state.ConfirmedUtc) : state.ConfirmedUtc is not null)
+            return false;
+
         if (!state.PlanConfirmed)
-            return (int)state.Step <= (int)StorageStep.AgentCheck && state.RequestId.Length == 0 &&
+            return (state.Step < StorageStep.Review || state.Agent == AgentChoice.None) && state.RequestId.Length == 0 &&
                 state.RequestFingerprint.Length == 0 && state.PreviewedRequestId.Length == 0 &&
-                state.ReviewGrant is null && state.Findings.Length == 0 && state.ConfirmedUtc is null;
+                state.ReviewGrant is null && state.Findings.Length == 0;
 
         if (state.Agent == AgentChoice.None || !IsRequestId(state.RequestId) ||
             !ValidGrant(state, state.ReviewGrant) || state.RequestFingerprint != Fingerprint(state))
@@ -198,10 +201,7 @@ public static class StorageReview
         if ((state.PreviewedRequestId.Length != 0 || state.Findings.Length != 0) && state.PreviewedRequestId != state.RequestId)
             return false;
 
-        if (state.Step == StorageStep.Confirmed ? !IsCompletionTime(state.ConfirmedUtc) : state.ConfirmedUtc is not null)
-            return false;
-
-        return ((int)state.Step <= (int)StorageStep.AgentCheck && state.Findings.Length == 0) ||
+        return (state.Step < StorageStep.Review && state.Findings.Length == 0) ||
             ValidFindings(state.Inventory!.Rows, state.Findings);
     }
 

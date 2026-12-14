@@ -37,6 +37,11 @@ internal static class NoWaitOpen
         OpenHandle(path, FILE_OPEN, FILE_GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
             FILE_NON_DIRECTORY_FILE | NoFollow.FILE_FLAG_OPEN_REPARSE_POINT);
 
+    /// <summary>Opens the entry itself exclusively for a checked read and rename, giving up an open that would wait.</summary>
+    internal static SafeFileHandle OpenForReadAndRenameNoFollow(string path) =>
+        OpenHandle(path, FILE_OPEN, FILE_GENERIC_READ | DELETE, 0,
+            FILE_NON_DIRECTORY_FILE | NoFollow.FILE_FLAG_OPEN_REPARSE_POINT);
+
     /// <summary>
     /// <see cref="Open"/>, with no buffer in the stream: each write goes to Windows as it is made, so a write that fails
     /// leaves nothing behind that a later flush or close would write. The daily CSV files are opened so, as each of their

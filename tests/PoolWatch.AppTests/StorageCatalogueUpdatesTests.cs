@@ -44,7 +44,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
 
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(CancellationToken.None)).Outcome);
         Assert.Equal(Compatible, Current(updates));
-        Assert.Equal(CacheFrame(pack), File.ReadAllBytes(CacheFile));
+        AssertSavedPack(pack);
         Assert.Equal(new[] { (PointerUrl, Raw), (ApprovalUrl, Json), (PackUrl, Raw) }, handler.Requests);
         Assert.Single(Directory.GetFiles(_paths.DataRoot));
     }
@@ -54,13 +54,14 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     {
         byte[] pack = Pack(Compatible);
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
         string existingState = Path.Combine(_paths.DataRoot, "storage-baseline-example.json");
         File.WriteAllText(existingState, "existing baseline fixture");
         var offline = Updates(new FakeHttp(_ => throw new HttpRequestException("offline fixture")));
 
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await offline.CheckAsync(default)).Outcome);
         Assert.Equal(Compatible, Current(offline));
-        Assert.Equal(CacheFrame(pack), File.ReadAllBytes(CacheFile));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
         Assert.Equal("existing baseline fixture", File.ReadAllText(existingState));
         Assert.Equal(2, Directory.GetFiles(_paths.DataRoot).Length);
     }
@@ -95,7 +96,6 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
 
     [Theory]
     [InlineData("author")]
-    [InlineData("committer")]
     [InlineData("sha")]
     [InlineData("list")]
     [InlineData("verified")]
@@ -110,6 +110,36 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(handler).CheckAsync(default)).Outcome);
         Assert.Equal(new[] { (PointerUrl, Raw), (ApprovalUrl, Json) }, handler.Requests);
         Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Theory]
+    [InlineData("committer")]
+    [InlineData("web-flow")]
+    public async Task AnOwnerAuthoredCommitWithADifferentCommitterCannotApproveAnUpdate(string committer)
+    {
+        var handler = ForPack(Pack(Compatible), committer);
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(handler).CheckAsync(default)).Outcome);
+        Assert.Equal(new[] { (PointerUrl, Raw), (ApprovalUrl, Json) }, handler.Requests);
+        Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task PointerErrorsKeepTheLastGoodPack(HttpStatusCode status)
+    {
+        byte[] pack = Pack(Compatible);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
+        var handler = new FakeHttp(_ => new HttpResponseMessage(status));
+        var updates = Updates(handler);
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await updates.CheckAsync(default)).Outcome);
+        Assert.Equal((PointerUrl, Raw), Assert.Single(handler.Requests));
+        Assert.Equal(Compatible, Current(updates));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
     }
 
     [Fact]
@@ -134,6 +164,52 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(handler).CheckAsync(default)).Outcome);
         Assert.Equal((PointerUrl, Raw), Assert.Single(handler.Requests));
         Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Theory]
+    [InlineData(ApprovalUrl, 64 * 1024)]
+    [InlineData(PackUrl, 128 * 1024)]
+    public async Task AnOversizedDeclaredBodyIsRejectedEvenWhenTheActualBodyWouldFit(string endpoint, int limit)
+    {
+        var handler = ForPack(Pack(Compatible), content: (url, bytes) =>
+        {
+            var body = new ByteArrayContent(bytes);
+            if (url == endpoint) body.Headers.ContentLength = limit + 1;
+            return body;
+        });
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(handler).CheckAsync(default)).Outcome);
+        Assert.Equal(endpoint, handler.Requests[^1].Url);
+        Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Theory]
+    [InlineData(ApprovalUrl, 64 * 1024, 0)]
+    [InlineData(ApprovalUrl, 64 * 1024, 1)]
+    [InlineData(PackUrl, 128 * 1024, 0)]
+    [InlineData(PackUrl, 128 * 1024, 1)]
+    public async Task AnUndeclaredResponseLengthIsBoundedByTheBytesRead(string endpoint, int limit, int extra)
+    {
+        byte[] pack = Pack(Compatible);
+        if (endpoint == PackUrl) pack = PadBody(pack, limit + extra);
+        var handler = ForPack(pack, content: (url, bytes) => url == endpoint
+            ? new StreamContent(new UnknownLengthStream(url == ApprovalUrl ? PadBody(bytes, limit + extra) : bytes))
+            : new ByteArrayContent(bytes));
+        var updates = Updates(handler);
+
+        var result = await updates.CheckAsync(default);
+
+        if (extra == 0)
+        {
+            Assert.Equal(StorageCatalogueUpdateOutcome.Installed, result.Outcome);
+            Assert.Equal(Compatible, Current(updates));
+        }
+        else
+        {
+            Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, result.Outcome);
+            Assert.Equal(endpoint, handler.Requests[^1].Url);
+            Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+        }
     }
 
     [Fact]
@@ -161,14 +237,51 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     {
         byte[] pack = Pack(Compatible);
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
         byte[] alternative = [..Pack(revision), (byte)' '];
 
         var result = await Updates(ForPack(alternative)).CheckAsync(default);
         Assert.Equal(revision == Compatible ? StorageCatalogueUpdateOutcome.Current : StorageCatalogueUpdateOutcome.Unavailable,
             result.Outcome);
         Assert.Equal(Compatible, result.Revision);
-        Assert.Equal(CacheFrame(pack), File.ReadAllBytes(CacheFile));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
         Assert.Single(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
+    public async Task AnApprovedPackCanCarryOptionalMetadata()
+    {
+        byte[] pack = Pack(Compatible, document =>
+            document["metadata"] = JsonNode.Parse("""{"publishedBy":{"team":"Example Team"},"labels":["example"]}"""));
+        var updates = Updates(ForPack(pack));
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(default)).Outcome);
+        Assert.Equal(Compatible, Current(updates));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MetadataDoesNotMakeUnknownCatalogueOrRuleFieldsValid(bool insideRule)
+    {
+        byte[] pack = Pack(Compatible, document =>
+        {
+            document["metadata"] = new JsonObject();
+            var settings = insideRule ? document["rules"]![0]!.AsObject() : document;
+            settings["newReaderOption"] = true;
+        });
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
+    public async Task MetadataMustBeAnObjectWhenPresent()
+    {
+        byte[] pack = Pack(Compatible, document => document["metadata"] = "Example text");
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        Assert.Empty(Directory.GetFiles(_paths.DataRoot));
     }
 
     [Fact]
@@ -176,6 +289,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     {
         byte[] pack = Pack(Compatible);
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
         byte[] changed = Pack(Future, change: document =>
         {
             var variant = document["variants"]!.AsArray().First(node => (string?)node!["id"] == "v01")!;
@@ -186,7 +300,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
 
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await updates.CheckAsync(default)).Outcome);
         Assert.Equal(Compatible, Current(updates));
-        Assert.Equal(CacheFrame(pack), File.ReadAllBytes(CacheFile));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
     }
 
     [Fact]
@@ -205,7 +319,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
 
         var updates = Updates(ForPack(changed));
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(default)).Outcome);
-        Assert.Equal(CacheFrame(changed), File.ReadAllBytes(CacheFile));
+        AssertSavedPack(changed);
 
         var discovery = new WindowsStorageDiscovery(new UpdatedPackReads(), updates.Current,
             new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
@@ -230,7 +344,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     [Fact]
     public async Task AnUnprotectedCacheIsNeverUsedOrReplaced()
     {
-        File.WriteAllBytes(CacheFile, CacheFrame(Pack(Compatible)));
+        File.WriteAllBytes(CacheFile, LegacyFrame(Pack(Compatible)));
         byte[] old = File.ReadAllBytes(CacheFile);
         var handler = ForPack(Pack(Future));
         var updates = Updates(handler, entry => NoFollow.Query(entry).Attributes.HasFlag(FileAttributes.Directory));
@@ -260,7 +374,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     {
         byte[] unreadable = Pack(Compatible, document => document.Remove("evidence"));
         Assert.Null(StorageInstallationCatalogue.Parse(unreadable));
-        File.WriteAllBytes(CacheFile, CacheFrame(unreadable));
+        File.WriteAllBytes(CacheFile, LegacyFrame(unreadable));
         byte[] replacement = Pack(Future);
         var updates = Updates(ForPack(replacement));
         Assert.NotEqual(Compatible, Current(updates));
@@ -270,6 +384,72 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, result.Outcome);
         Assert.Equal(Future, Current(updates));
         Assert.Single(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
+    public async Task AnUnreadableLegacyFrameStillPreventsReuseOfItsRevision()
+    {
+        byte[] unreadable = LegacyFrame(Pack(Compatible, document => document.Remove("evidence")));
+        File.WriteAllBytes(CacheFile, unreadable);
+        var handler = ForPack(Pack(Compatible));
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(handler).CheckAsync(default)).Outcome);
+        Assert.Equal((PackUrl, Raw), handler.Requests[^1]);
+        Assert.Equal(unreadable, File.ReadAllBytes(CacheFile));
+    }
+
+    [Fact]
+    public async Task ACacheOlderThanTheBundledPackCanBeReplacedByANewerApproval()
+    {
+        File.WriteAllBytes(CacheFile, LegacyFrame(Pack(Older)));
+        var updates = Updates(ForPack(Pack(Compatible)));
+        Assert.NotEqual(Older, Current(updates));
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(default)).Outcome);
+        Assert.Equal(Compatible, Current(updates));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADamagedCacheBodyOnlyYieldsToARevisionAboveItsAcceptedFloor(bool oversized)
+    {
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed,
+            (await Updates(ForPack(Pack(Compatible))).CheckAsync(default)).Outcome);
+        byte[] damaged = File.ReadAllBytes(CacheFile);
+        if (oversized) damaged = [.. damaged, .. new byte[128 * 1024]];
+        else damaged[^1] = 0;
+        File.WriteAllBytes(CacheFile, damaged);
+
+        foreach (string rejected in new[] { "2037-03-15.2", Compatible })
+        {
+            var handler = ForPack(Pack(rejected));
+            var updates = Updates(handler);
+            Assert.NotEqual(Compatible, Current(updates));
+            Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await updates.CheckAsync(default)).Outcome);
+            Assert.Equal((PackUrl, Raw), handler.Requests[^1]);
+            Assert.Equal(damaged, File.ReadAllBytes(CacheFile));
+        }
+
+        var recovery = Updates(ForPack(Pack(Future)));
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await recovery.CheckAsync(default)).Outcome);
+        Assert.Equal(Future, Current(recovery));
+        Assert.Single(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
+    public async Task ACacheWithAnInvalidHeaderCannotBeReplaced()
+    {
+        byte[] pack = Pack(Compatible);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
+        byte[] damaged = File.ReadAllBytes(CacheFile);
+        damaged[damaged.Length - pack.Length - 1] ^= 1;
+        File.WriteAllBytes(CacheFile, damaged);
+        var handler = ForPack(Pack(Future));
+
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(handler).CheckAsync(default)).Outcome);
+        Assert.Empty(handler.Requests);
+        Assert.Equal(damaged, File.ReadAllBytes(CacheFile));
     }
 
     [Fact]
@@ -297,9 +477,10 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     {
         byte[] existing = Pack(Compatible);
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(existing)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
         using var hold = File.Open(CacheFile, FileMode.Open, FileAccess.Read, FileShare.Read);
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(ForPack(Pack(Future))).CheckAsync(default)).Outcome);
-        Assert.Equal(CacheFrame(existing), File.ReadAllBytes(CacheFile));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
         Assert.Single(Directory.GetFiles(_paths.DataRoot));
     }
 
@@ -325,7 +506,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         finally { release.SetResult(); }
 
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await late).Outcome);
-        Assert.Equal(CacheFrame(newer), File.ReadAllBytes(CacheFile));
+        AssertSavedPack(newer);
     }
 
     [Fact]
@@ -358,7 +539,13 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
 
     private static string? Current(StorageCatalogueUpdates updates) => updates.Current(new StorageDiscoveryBudget(default))?.Revision;
 
-    private static byte[] CacheFrame(byte[] pack) => [.. SHA256.HashData(pack), .. pack];
+    private void AssertSavedPack(byte[] pack)
+    {
+        byte[] frame = File.ReadAllBytes(CacheFile);
+        Assert.Equal(pack, frame[^pack.Length..]);
+    }
+
+    private static byte[] LegacyFrame(byte[] pack) => [.. SHA256.HashData(pack), .. pack];
 
     private static byte[] Pack(string revision, Action<JsonObject>? change = null)
     {
@@ -370,41 +557,60 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     private static FakeHttp ForPack(byte[] approved, string? invalid = null, byte[]? served = null,
-        Func<CancellationToken, Task>? beforePack = null)
+        Func<CancellationToken, Task>? beforePack = null, Func<string, byte[], HttpContent>? content = null)
     {
         string digest = Convert.ToHexStringLower(SHA256.HashData(approved));
         string message = "Approve AI Dev Companion storage knowledge " + digest;
-        string payload = "tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n" +
-            "author Example Approver <> 1765700000 +0000\n" +
-            "committer Example Approver <> 1765700000 +0000\n\n" + message + "\n";
-        var commit = new JsonObject
+        var response = JsonNode.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "StorageCommitFixture.json")))!.AsArray();
+        var entry = response[0]!.AsObject();
+        var commit = entry["commit"]!.AsObject();
+        var verification = commit["verification"]!.AsObject();
+        entry["sha"] = Sha;
+        commit["message"] = message;
+        string payload = verification["payload"]!.GetValue<string>().Replace("CASE_MESSAGE", message, StringComparison.Ordinal);
+        verification["payload"] = payload;
+
+        switch (invalid)
         {
-            ["sha"] = invalid == "sha" ? new string('b', 40) : Sha,
-            ["author"] = new JsonObject { ["id"] = invalid == "author" ? 1001 : 192402368 },
-            ["committer"] = new JsonObject { ["id"] = invalid == "committer" ? 1002 : 192402368 },
-            ["commit"] = new JsonObject
+            case "author": entry["author"]!["id"] = 1001; break;
+            case "committer": entry["committer"]!["id"] = 1002; break;
+            case "web-flow":
+                entry["committer"]!["id"] = 1003;
+                verification["payload"] = payload.Replace("committer Example Author <>",
+                    "committer Example Web Flow <>", StringComparison.Ordinal);
+                break;
+            case "sha": entry["sha"] = new string('b', 40); break;
+            case "list": response.Add(entry.DeepClone()); break;
+            case "verified": verification["verified"] = false; break;
+            case "reason": verification["reason"] = "expired_key"; break;
+            case "signature":
+                verification["signature"] = "-----BEGIN SSH SIGNATURE-----\nZmljdHVyZQ==\n-----END SSH SIGNATURE-----\n";
+                break;
+            case "message": commit["message"] = message + "\nMore text"; break;
+            case "payload": verification["payload"] = payload.Replace(digest, new string('a', 64), StringComparison.Ordinal); break;
+        }
+        return new FakeHttp(url =>
+        {
+            byte[] body = url switch
             {
-                ["message"] = invalid == "message" ? message + "\nMore text" : message,
-                ["verification"] = new JsonObject
-                {
-                    ["verified"] = invalid != "verified",
-                    ["reason"] = invalid == "reason" ? "expired_key" : "valid",
-                    ["signature"] = invalid == "signature"
-                        ? "-----BEGIN SSH SIGNATURE-----\nZmljdHVyZQ==\n-----END SSH SIGNATURE-----\n"
-                        : "-----BEGIN PGP SIGNATURE-----\n\nZmljdHVyZQ==\n-----END PGP SIGNATURE-----\n",
-                    ["payload"] = invalid == "payload" ? payload.Replace(digest, new string('a', 64), StringComparison.Ordinal) : payload,
-                },
-            },
-        };
-        var response = new JsonArray(commit);
-        if (invalid == "list") response.Add(commit.DeepClone());
-        return new FakeHttp(url => url switch
-        {
-            PointerUrl => Bytes(Encoding.UTF8.GetBytes("{\"commit\":\"" + Sha + "\"}")),
-            ApprovalUrl => Bytes(Encoding.UTF8.GetBytes(response.ToJsonString())),
-            PackUrl => Bytes(served ?? approved),
-            _ => throw new InvalidOperationException("Unexpected URL"),
+                PointerUrl => Encoding.UTF8.GetBytes("{\"commit\":\"" + Sha + "\"}"),
+                ApprovalUrl => Encoding.UTF8.GetBytes(response.ToJsonString()),
+                PackUrl => served ?? approved,
+                _ => throw new InvalidOperationException("Unexpected URL"),
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = content?.Invoke(url, body) ?? new ByteArrayContent(body),
+            };
         }, beforePack);
+    }
+
+    private static byte[] PadBody(byte[] bytes, int length)
+    {
+        byte[] padded = new byte[length];
+        bytes.CopyTo(padded, 0);
+        padded.AsSpan(bytes.Length).Fill((byte)' ');
+        return padded;
     }
 
     private static HttpResponseMessage Bytes(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };

@@ -3,11 +3,11 @@ using PoolWatch.Engine.Storage;
 
 namespace PoolWatch.Ui.StorageWatch;
 
-/// <summary>The saved Storage Watch walkthrough. Only Next on a preflight can start a discovery read.</summary>
+/// <summary>The saved Storage Watch walkthrough. Discovery reads require an explicit action on a preflight.</summary>
 internal sealed class StorageWizardSession : IDisposable
 {
-    private const string SaveError = "Your progress could not be saved. Try again or close to return to your last saved step.";
-    private const string Unreadable = "AI Dev Companion couldn’t read your saved setup. Close Storage Watch and reopen it to try again. New progress can’t be saved in this window.";
+    private const string SaveError = "Your progress could not be saved. Try again before closing Storage Watch.";
+    private const string Unreadable = "Your saved setup could not be read. Close Storage Watch and reopen it to try again, or choose Start again.";
     private readonly IStorageDiscovery _discovery;
     private readonly IStorageStore _store;
     private readonly Func<DateTime> _utcNow;
@@ -21,51 +21,114 @@ internal sealed class StorageWizardSession : IDisposable
         _store = store;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         Upgrade = upgrade;
-        State = _saved = store.Load();
-        if (store.LoadFailed) Error = Unreadable;
+        State = _saved = AccountUnavailable ? new StorageBaseline() : store.Load();
     }
 
     public StorageBaseline State { get; private set; }
     public string Error { get; private set; } = "";
     public bool Upgrade { get; }
     public bool Busy { get; private set; }
-    public bool CanBack => !Busy && State.Step is not (StorageStep.Welcome or StorageStep.Confirmed);
-    public bool CanCheckAgain => !Busy && (State.Step == StorageStep.Environment && State.Environment is not null ||
+    public bool AccountUnavailable => _store.AccountUnavailable;
+    public bool LoadFailed => _store.LoadFailed;
+    private bool Blocked => AccountUnavailable || LoadFailed;
+    public bool CanBack => !Blocked && !Busy && State.Step is not (StorageStep.Welcome or StorageStep.Confirmed);
+    public bool CanCheckAgain => !Blocked && !Busy && (State.Step == StorageStep.Environment && State.Environment is not null ||
         State.Step == StorageStep.FindApps && State.Inventory is not null);
-    public bool CanPreview => State.Step == StorageStep.AgentCheck && State.PlanConfirmed &&
+    public bool CanStartAgain => !AccountUnavailable && !Busy && (State.Step == StorageStep.Confirmed || LoadFailed) && _store.CanStartAgain;
+    public bool CanOpenAgentReview => !Blocked && !Busy && State.Step == StorageStep.CurrentUse &&
+        (StorageReview.Eligible(State, AgentChoice.Codex) || StorageReview.Eligible(State, AgentChoice.ClaudeCode));
+    public bool CanPreview => !Blocked && State.Step == StorageStep.AgentCheck && State.PlanConfirmed &&
         State.RequestId.Length > 0 && State.Findings.Length == 0 && StorageReview.Eligible(State, State.Agent);
     public bool NeedsResponse => State.Step == StorageStep.AgentCheck && State.Findings.Length == 0;
-    public bool CanAdvance => !Busy && State.Step != StorageStep.Confirmed &&
+    public bool CanAdvance => !Blocked && !Busy && State.Step != StorageStep.Confirmed &&
         (!NeedsResponse || (CanPreview && State.PreviewedRequestId == State.RequestId));
     public event Action? Changed;
 
     public bool Back()
     {
         if (_disposed || !CanBack) return false;
-        Commit(State with { Step = State.Step - 1 });
+        GoTo(State.Step switch
+        {
+            StorageStep.Purpose or StorageStep.Invitation => StorageStep.Welcome,
+            StorageStep.DriveProblem => StorageStep.Purpose,
+            StorageStep.DriveActivity => StorageStep.DriveProblem,
+            StorageStep.Causes => StorageStep.DriveActivity,
+            StorageStep.Overview => StorageStep.Causes,
+            StorageStep.Environment => StorageStep.Invitation,
+            StorageStep.EnvironmentFacts => StorageStep.Environment,
+            StorageStep.FindApps => StorageStep.EnvironmentFacts,
+            StorageStep.InstalledApps => StorageStep.FindApps,
+            StorageStep.CurrentUse => StorageStep.InstalledApps,
+            StorageStep.AgentCheck => StorageStep.CurrentUse,
+            StorageStep.Review when State.PlanConfirmed => StorageStep.AgentCheck,
+            StorageStep.Review when State.Inventory is { Rows.Length: 0 } => StorageStep.InstalledApps,
+            _ => StorageStep.CurrentUse,
+        });
+        return true;
+    }
+
+    public bool OpenDetails()
+    {
+        if (_disposed || Blocked || State.Step != StorageStep.Welcome) return false;
+        GoTo(StorageStep.Purpose);
+        return true;
+    }
+
+    public void SkipToSetup()
+    {
+        if (!_disposed && !Blocked && State.Step is StorageStep.Purpose or StorageStep.DriveProblem or StorageStep.DriveActivity or
+            StorageStep.Causes or StorageStep.Overview)
+            GoTo(StorageStep.Invitation);
+    }
+
+    public bool OpenAgentReview()
+    {
+        if (_disposed || !CanOpenAgentReview) return false;
+        GoTo(StorageStep.AgentCheck);
+        return true;
+    }
+
+    public void ReviewLocally()
+    {
+        if (_disposed || Blocked || Busy || State.Step is not (StorageStep.InstalledApps or StorageStep.CurrentUse or StorageStep.AgentCheck)) return;
+        Commit(StorageReview.Consent(State, false) with { Step = StorageStep.Review, Agent = AgentChoice.None });
+    }
+
+    public bool StartAgain(Func<bool> confirm)
+    {
+        if (_disposed || !CanStartAgain || !confirm()) return false;
+        if (_disposed || !CanStartAgain) return false;
+        if (!_store.TryStartAgain())
+        {
+            Warn("Couldn’t start again. Try again or close Storage Watch.");
+            return false;
+        }
+        _saved = new StorageBaseline();
+        State = new StorageBaseline { Step = StorageStep.Invitation };
+        Warn("");
         return true;
     }
 
     public void SetUse(string variantId, ToolUse use)
     {
-        if (!_disposed && State.Step == StorageStep.CurrentUse) Update(StorageReview.SetUse(State, variantId, use));
+        if (!_disposed && !Blocked && State.Step == StorageStep.CurrentUse) Update(StorageReview.SetUse(State, variantId, use));
     }
 
     public void SelectAgent(AgentChoice agent)
     {
-        if (!_disposed && State.Step == StorageStep.AgentCheck) Update(StorageReview.SelectAgent(State, agent));
+        if (!_disposed && !Blocked && State.Step == StorageStep.AgentCheck) Update(StorageReview.SelectAgent(State, agent));
     }
 
     public void Consent(bool confirmed)
     {
-        if (!_disposed && State.Step == StorageStep.AgentCheck) Update(StorageReview.Consent(State, confirmed));
+        if (!_disposed && !Blocked && State.Step == StorageStep.AgentCheck) Update(StorageReview.Consent(State, confirmed));
     }
 
     public string PreviewPrompt() => !_disposed && CanPreview ? StorageReview.BuildPrompt(State) : "";
 
     public void RequestPreviewShown(string requestId)
     {
-        if (!_disposed) Update(StorageReview.MarkPreviewed(State, requestId));
+        if (!_disposed && !Blocked) Update(StorageReview.MarkPreviewed(State, requestId));
     }
 
     public async Task NextAsync(string response = "")
@@ -73,6 +136,10 @@ internal sealed class StorageWizardSession : IDisposable
         if (_disposed || !CanAdvance) return;
         switch (State.Step)
         {
+            case StorageStep.InstalledApps when State.Inventory is { Rows.Length: 0 }:
+            case StorageStep.CurrentUse when !State.PlanConfirmed:
+                ReviewLocally();
+                break;
             case StorageStep.Environment when State.Environment is null:
             case StorageStep.FindApps when State.Inventory is null:
                 await ReadAsync(State.Step);
@@ -92,7 +159,7 @@ internal sealed class StorageWizardSession : IDisposable
                 var confirmed = StorageReview.Confirm(State, _utcNow());
                 if (confirmed.Step != StorageStep.Confirmed)
                 {
-                    Warn("This review needs a valid response from your chosen agent before it can be confirmed.");
+                    Warn("This baseline could not be confirmed. Go back to review the results.");
                     break;
                 }
                 // A failed write keeps Review open. The user can retry without repeating the agent check.
@@ -105,7 +172,20 @@ internal sealed class StorageWizardSession : IDisposable
                 Warn("");
                 break;
             default:
-                Commit(State with { Step = State.Step + 1 });
+                GoTo(State.Step switch
+                {
+                    StorageStep.Welcome or StorageStep.Overview => StorageStep.Invitation,
+                    StorageStep.Purpose => StorageStep.DriveProblem,
+                    StorageStep.DriveProblem => StorageStep.DriveActivity,
+                    StorageStep.DriveActivity => StorageStep.Causes,
+                    StorageStep.Causes => StorageStep.Overview,
+                    StorageStep.Invitation => StorageStep.Environment,
+                    StorageStep.Environment => StorageStep.EnvironmentFacts,
+                    StorageStep.EnvironmentFacts => StorageStep.FindApps,
+                    StorageStep.FindApps => StorageStep.InstalledApps,
+                    StorageStep.InstalledApps => StorageStep.CurrentUse,
+                    _ => StorageStep.AgentCheck,
+                });
                 break;
         }
     }
@@ -189,6 +269,8 @@ internal sealed class StorageWizardSession : IDisposable
         Commit(state);
     }
 
+    private void GoTo(StorageStep step) => Commit(State with { Step = step });
+
     private void Commit(StorageBaseline state)
     {
         State = state;
@@ -206,7 +288,7 @@ internal sealed class StorageWizardSession : IDisposable
 
     public bool SaveForLater()
     {
-        if (_disposed) return true;
+        if (_disposed || Blocked) return true;
         if (Save()) return true;
         Warn(_store.LoadFailed ? Unreadable : SaveError);
         return false;

@@ -1922,9 +1922,10 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     [Fact]
     public void AHeldEnterActsOnceAndItsRepeatsAreSwallowed()
     {
-        var processCmdKey = typeof(SetupWizardForm).GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+        var processCmdKey = typeof(Form).GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
             [typeof(Message).MakeByRefType(), typeof(Keys)])!;
         using var form = new SetupWizardForm(new FakeHost(Busy()), firstRun: true, advanced: false);
+        Assert.Same(TrayIcons.App, form.Icon);
         _ = form.Handle;
         const int keyDown = 0x100, keyUp = 0x101;
         const long fresh = 1, repeat = 1 | 1L << 30, letGo = 1 | 1L << 30 | 1L << 31; // lParam: count 1, the key was down, it goes up

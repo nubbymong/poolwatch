@@ -35,11 +35,16 @@ internal static class StorageWatchSmoke
                 session.Consent(true);
             }
 
-            var problems = form.LayoutProblems();
-            if (problems.Count > 0) throw new InvalidOperationException($"Storage Watch smoke {step}: {string.Join(" | ", problems)}");
-            shot(form, $"11-storage-{(int)step + 1:00}-{step.ToString().ToLowerInvariant()}.png");
+            TakeShot(form, ScreenshotName(step), shot);
 
-            if (step == StorageStep.AgentCheck)
+            if (step == StorageStep.Welcome)
+                session.OpenDetails();
+            else if (step == StorageStep.CurrentUse)
+            {
+                await CaptureLocal(example, session.State, shot);
+                session.OpenAgentReview();
+            }
+            else if (step == StorageStep.AgentCheck)
             {
                 using var preview = form.PreviewWindow() ?? throw new InvalidOperationException("The example has no agent request.");
                 preview.Show(form);
@@ -58,6 +63,40 @@ internal static class StorageWatchSmoke
             if (session.State.Usage.GetValueOrDefault(id) != use)
                 throw new InvalidOperationException("The current-use choice did not reach the Storage Watch session.");
         }
+    }
+
+    internal static string ScreenshotName(StorageStep step)
+    {
+        string name = step switch
+        {
+            StorageStep.DriveProblem => "memory",
+            StorageStep.DriveActivity => "drives",
+            _ => step.ToString().ToLowerInvariant(),
+        };
+        return $"11-storage-{(int)step + 1:00}-{name}.png";
+    }
+
+    private static async Task CaptureLocal(Example example, StorageBaseline starting, Action<Form, string> shot)
+    {
+        using var local = new StorageWizardSession(example, new Checkpoint(starting), upgrade: true);
+        using var form = new StorageWatchForm(local, updates: new ExampleUpdates(example.Revision), knowledgeRevision: example.Revision);
+        await local.NextAsync();
+        if (local.State.Step != StorageStep.Review || local.State.PlanConfirmed)
+            throw new InvalidOperationException($"Storage Watch smoke expected local review. {local.Error}");
+        form.Show();
+        TakeShot(form, "11-storage-local-review.png", shot);
+        await local.NextAsync();
+        if (local.State.Step != StorageStep.Confirmed || local.State.PlanConfirmed)
+            throw new InvalidOperationException($"Storage Watch smoke expected local confirmation. {local.Error}");
+        TakeShot(form, "11-storage-local-confirmed.png", shot);
+        form.Close();
+    }
+
+    private static void TakeShot(StorageWatchForm form, string file, Action<Form, string> shot)
+    {
+        var problems = form.LayoutProblems();
+        if (problems.Count > 0) throw new InvalidOperationException($"Storage Watch smoke {file}: {string.Join(" | ", problems)}");
+        shot(form, file);
     }
 
     private static string Reply(string id) => $$"""
@@ -107,9 +146,9 @@ internal static class StorageWatchSmoke
             Task.FromResult(new StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcome.Current, revision));
     }
 
-    private sealed class Checkpoint : IStorageStore
+    private sealed class Checkpoint(StorageBaseline? initial = null) : IStorageStore
     {
-        private StorageBaseline _saved = new();
+        private StorageBaseline _saved = initial ?? new StorageBaseline();
         public StorageBaseline Load() => _saved;
         public bool Save(StorageBaseline state)
         {

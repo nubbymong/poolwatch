@@ -18,8 +18,10 @@ internal sealed class StorageInstallationCatalogue
         MaxDepth = 8
     };
 
+    // The optional metadata object is reserved for information that does not affect app behaviour.
     private sealed record Document(int Format, string Revision, StorageInstallationVariant[] Variants, StorageInstallationRule[] Rules,
-        StorageWslVersion[] WslVersions, StorageEvidenceGuide[] Evidence, StorageAgentRecommendation[] AgentRecommendations);
+        StorageWslVersion[] WslVersions, StorageEvidenceGuide[] Evidence, StorageAgentRecommendation[] AgentRecommendations,
+        JsonElement Metadata = default);
 
     private readonly ILookup<string, StorageInstallationRule> _rulesByKind;
     private readonly Dictionary<string, string> _ruleBindings;
@@ -65,6 +67,7 @@ internal sealed class StorageInstallationCatalogue
         try
         {
             if (JsonSerializer.Deserialize<Document>(bytes, JsonOptions) is not { Format: 1 } data ||
+                data.Metadata.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object) ||
                 !TryVersion(data.Revision, out var version) || data.Variants is not { Length: > 0 and <= 256 } ||
                 data.Rules is not { Length: > 0 and <= 512 } ||
                 !ValidWsl(data.WslVersions) || !ValidEvidence(data.Evidence) || !ValidRecommendations(data.AgentRecommendations))
@@ -97,7 +100,7 @@ internal sealed class StorageInstallationCatalogue
 
     private static string RuleKey(StorageInstallationRule rule) => $"{rule.Kind}|{rule.Identity}|{rule.Target}";
 
-    private static bool TryVersion(string? revision, out (int DateNumber, int Sequence) version)
+    internal static bool TryVersion(string? revision, out (int DateNumber, int Sequence) version)
     {
         version = default;
         if (revision is not { Length: >= 12 and <= 21 } || revision[10] != '.' || revision[11] == '0' ||

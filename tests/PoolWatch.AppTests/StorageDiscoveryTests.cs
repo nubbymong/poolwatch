@@ -288,8 +288,10 @@ public sealed class StorageDiscoveryTests
     public async Task UnsafePathSyntaxIsNeverGivenToTheFileSource(string prefix)
     {
         var reads = new Reads { Prefixes = [prefix] };
-        Assert.Empty((await Discovery(reads).ReadInstallationsAsync(default)).Rows);
-        Assert.Empty(reads.FileQueries);
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+        Assert.Empty(result.Rows);
+        Assert.True(result.Partial);
+        Assert.DoesNotContain(reads.FileQueries, path => path.Contains(@"\node_modules\", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
@@ -313,6 +315,89 @@ public sealed class StorageDiscoveryTests
         Assert.True(result.Partial);
         Assert.Equal("v04", Assert.Single(result.Rows).VariantId);
         Assert.DoesNotContain(reads.FileQueries, path => path.StartsWith(rejected, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(@"\\example.invalid\Redirected Profile")]
+    public async Task AnUnavailableKnownFolderMakesTheInventoryPartial(string? folder)
+    {
+        var result = await Discovery(new Reads { LocalAppData = folder }).ReadInstallationsAsync(default);
+
+        Assert.Empty(result.Rows);
+        Assert.True(result.Partial);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARecognizedWindowsRegistrationWithAnUnsupportedLocationMakesTheInventoryPartial(bool packaged)
+    {
+        const string location = @"\\example.invalid\Apps";
+        var reads = new Reads();
+        if (packaged)
+            reads.Packages = [new("OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0", location)];
+        else
+            reads.Uninstall = [new("Antigravity IDE", "Google LLC", location, null)];
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+
+        Assert.Empty(result.Rows);
+        Assert.True(result.Partial);
+        Assert.DoesNotContain(reads.FileQueries, path => path.StartsWith(location, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(@"%aPpDaTa%\npm-global", Environment.SpecialFolder.ApplicationData, @"E:\Example d'Étude\Roaming", @"E:\Example d'Étude\Roaming\npm-global")]
+    [InlineData(@"%LOCALAPPDATA%\npm-global", Environment.SpecialFolder.LocalApplicationData, @"E:\ExampleLocal", @"E:\ExampleLocal\npm-global")]
+    [InlineData(@"%USERPROFILE%", Environment.SpecialFolder.UserProfile, @"E:\", @"E:\")]
+    public void NpmRegistryExpansionUsesOnlyKnownFolders(string value, Environment.SpecialFolder folder, string path, string expected)
+    {
+        var budget = new StorageDiscoveryBudget(default);
+        var prefix = WindowsStorageDiscoveryReads.ResolveNpmPrefix(value, expandable: true,
+            id => id == folder ? path : throw new InvalidOperationException("Unexpected known folder"), budget);
+
+        Assert.Equal(expected, prefix);
+        Assert.False(budget.Partial);
+    }
+
+    [Theory]
+    [InlineData(@"%APPDATA%\npm-global", false, @"E:\Example")]
+    [InlineData(@"%APPDATA%\npm-global", true, @"\\example.invalid\Redirected Roaming")]
+    [InlineData(@"%TEMP%\npm-global", true, @"E:\Example")]
+    [InlineData(@"%USERPROFILE%\..\ExampleElsewhere", true, @"E:\Example")]
+    [InlineData(@"%USERPROFILE%\%APPDATA%", true, @"E:\Example")]
+    [InlineData(@"%USERPROFILE%\npm-global", true, null)]
+    [InlineData(null, false, null)]
+    public void AnUnsupportedNpmRegistryValueIsPartial(string? value, bool expandable, string? folder)
+    {
+        var budget = new StorageDiscoveryBudget(default);
+
+        Assert.Null(WindowsStorageDiscoveryReads.ResolveNpmPrefix(value, expandable, _ => folder, budget));
+        Assert.True(budget.Partial);
+    }
+
+    [Fact]
+    public async Task DiscoveryStopsBeforeReadingSourcesWhenTheInteractiveAccountCannotBeVerified()
+    {
+        var reads = new Reads
+        {
+            Linux = [new("Example distro", 2)],
+            Packages = [new("OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0", @"E:\ExampleApp")]
+        };
+        reads.File(@"E:\ExampleApp\app\ChatGPT.exe");
+        var discovery = Discovery(reads, isInteractiveAccount: () => false);
+
+        var environment = await discovery.ReadEnvironmentAsync(default);
+        var inventory = await discovery.ReadInstallationsAsync(default);
+
+        Assert.True(environment.Partial);
+        Assert.True(inventory.Partial);
+        Assert.Empty(environment.Linux);
+        Assert.Empty(inventory.Rows);
+        Assert.Equal(0, reads.EnvironmentQueries);
+        Assert.Equal(0, reads.InstallQueries);
+        Assert.Empty(reads.FileQueries);
     }
 
     [Fact]
@@ -492,6 +577,30 @@ public sealed class StorageDiscoveryTests
     public void TheFileReaderOnlyOpensAnExactLocalVolumeDevice(string target, bool expected) =>
         Assert.Equal(expected, StorageDiscoveryDisk.IsVolumeDevice(target));
 
+    [Theory]
+    [InlineData(@"\Device\Mup\example.invalid\share", 4u)]
+    [InlineData(@"\??\E:\Example", 3u)]
+    [InlineData(@"\Device\HarddiskVolume3", 2u)]
+    [InlineData(null, 1u)]
+    public void ExactFileReadsReportUnsupportedDrivesAsPartial(string? mapping, uint driveType)
+    {
+        var budget = new StorageDiscoveryBudget(default);
+
+        Assert.Null(StorageDiscoveryDisk.FileAt(@"F:\Example\app.exe", budget, 0, _ => mapping, _ => driveType));
+        Assert.True(budget.Partial);
+    }
+
+    [Fact]
+    public void ExactFileReadsReportAnOverlongPathAsPartial()
+    {
+        string folder = new('a', 250);
+        string path = $@"F:\{folder}\{folder}\ExampleApplication\app.exe";
+        var budget = new StorageDiscoveryBudget(default);
+
+        Assert.Null(StorageDiscoveryDisk.FileAt(path, budget, 0));
+        Assert.True(budget.Partial);
+    }
+
     [Fact]
     public void ExactFileReadsRefuseIntermediateJunctionsAndOversizedContents()
     {
@@ -499,7 +608,7 @@ public sealed class StorageDiscoveryTests
         string link = Path.Combine(root, "linked");
         try
         {
-            string real = Directory.CreateDirectory(Path.Combine(root, "real")).FullName;
+            string real = Directory.CreateDirectory(Path.Combine(root, "Example d'Étude")).FullName;
             string file = Path.Combine(real, "package.json");
             File.WriteAllBytes(file, [1, 2, 3]);
             var good = new StorageDiscoveryBudget(default);
@@ -507,7 +616,9 @@ public sealed class StorageDiscoveryTests
             Assert.False(good.Partial);
 
             Links.Junction(link, real);
-            Assert.Null(StorageDiscoveryDisk.FileAt(Path.Combine(link, "package.json"), new StorageDiscoveryBudget(default), 3));
+            var redirected = new StorageDiscoveryBudget(default);
+            Assert.Null(StorageDiscoveryDisk.FileAt(Path.Combine(link, "package.json"), redirected, 3));
+            Assert.True(redirected.Partial);
             var tooSmall = new StorageDiscoveryBudget(default);
             Assert.Null(StorageDiscoveryDisk.FileAt(file, tooSmall, 2));
             Assert.True(tooSmall.Partial);
@@ -517,6 +628,29 @@ public sealed class StorageDiscoveryTests
             if (Links.DeleteLinkOnly(link)) Directory.Delete(root, recursive: true);
         }
         Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public async Task ARegisteredPackagedLayoutIsDetectedFromItsExactFileInTheTestFolder()
+    {
+        const string package = "OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0";
+        string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "storage-package-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            string location = Path.Combine(root, "WindowsApps", package);
+            string app = Directory.CreateDirectory(Path.Combine(location, "app")).FullName;
+            var reads = new Reads { Packages = [new(package, location, Clue)], DiskFixture = location };
+
+            var missing = await Discovery(reads).ReadInstallationsAsync(default);
+            Assert.Empty(missing.Rows);
+            Assert.False(missing.Partial);
+
+            File.WriteAllBytes(Path.Combine(app, "ChatGPT.exe"), [1]);
+            var present = await Discovery(reads).ReadInstallationsAsync(default);
+            Assert.Equal("v01", Assert.Single(present.Rows).VariantId);
+            Assert.False(present.Partial);
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Fact]
@@ -583,9 +717,11 @@ public sealed class StorageDiscoveryTests
             RegistryView.Registry64, "Environment", account, is64BitWindows: true));
     }
 
-    private static WindowsStorageDiscovery Discovery(Reads reads, StorageDiscoveryGate? gate = null, TimeSpan? timeout = null) =>
+    private static WindowsStorageDiscovery Discovery(Reads reads, StorageDiscoveryGate? gate = null, TimeSpan? timeout = null,
+        Func<bool>? isInteractiveAccount = null) =>
         new(reads, _ => StorageInstallationCatalogue.Parse(File.ReadAllBytes(
-            Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath))), gate ?? new StorageDiscoveryGate(), timeout ?? TimeSpan.FromSeconds(5));
+            Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath))), gate ?? new StorageDiscoveryGate(),
+            timeout ?? TimeSpan.FromSeconds(5), isInteractiveAccount);
 
     private sealed class Reads : IStorageDiscoveryReads
     {
@@ -595,8 +731,9 @@ public sealed class StorageDiscoveryTests
         public UninstallRegistration[] Uninstall = [];
         public PackagedRegistration[] Packages = [];
         public string[] Prefixes = [];
-        public string? Profile;
-        public string? LocalAppData;
+        public string? Profile = @"E:\ExampleProfile";
+        public string? LocalAppData = @"E:\ExampleProfile\AppData\Local";
+        public string? DiskFixture;
         public Func<IEnumerable<DriveFact>>? DriveSource;
         public int EnvironmentQueries;
         public int InstallQueries;
@@ -646,6 +783,8 @@ public sealed class StorageDiscoveryTests
         public StorageDiscoveryFile? FileAt(string path, StorageDiscoveryBudget budget, int maxBytes = 0)
         {
             FileQueries.Add(path);
+            if (DiskFixture is { } root && path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
+                return StorageDiscoveryDisk.FileAt(path, budget, maxBytes);
             var file = _files.GetValueOrDefault(path);
             if (file?.Content is { } bytes && bytes.Length > maxBytes)
             {

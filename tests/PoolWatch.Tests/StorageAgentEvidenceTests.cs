@@ -93,6 +93,30 @@ public sealed class StorageAgentEvidenceTests
     }
 
     [Fact]
+    public void LocalConfirmationRefusesAgentArtifactsWithoutConsent()
+    {
+        var pending = PreviewedGrant();
+        Assert.True(StorageReview.TryRead(pending, Response(pending), out var findings, out var error), error);
+        var local = Snapshot() with { Step = StorageStep.Review, Agent = AgentChoice.None };
+        DateTime now = new(2026, 12, 14, 10, 15, 0, DateTimeKind.Utc);
+
+        foreach (var mixed in new[]
+        {
+            local with { Agent = AgentChoice.Codex },
+            local with { RequestId = pending.RequestId },
+            local with { RequestFingerprint = pending.RequestFingerprint },
+            local with { PreviewedRequestId = pending.RequestId },
+            local with { ReviewGrant = pending.ReviewGrant },
+            local with { Findings = findings },
+            local with { PlanConfirmed = true },
+        })
+        {
+            Assert.Same(mixed, StorageReview.Confirm(mixed, now));
+            Assert.False(StorageReview.IsValid(mixed with { Step = StorageStep.Confirmed, ConfirmedUtc = now }));
+        }
+    }
+
+    [Fact]
     public void PromptFixtureIncludesEveryTimelineAndOnlyAllowlistedFacts()
     {
         var state = StorageReview.Consent(Snapshot(), true);

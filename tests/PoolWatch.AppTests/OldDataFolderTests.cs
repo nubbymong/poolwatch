@@ -125,6 +125,9 @@ public sealed class OldDataFolderTests
         ("src/PoolWatch/Engine/Storage/WindowsStorageDiscoveryReads.cs",
             "\"localAppData\" => Environment.SpecialFolder.LocalApplicationData,",
             "the known folder for the Codex command-line tool's documented per-user program location"),
+        ("src/PoolWatch/Engine/Storage/WindowsStorageDiscoveryReads.cs",
+            "\"LOCALAPPDATA\" => Environment.SpecialFolder.LocalApplicationData,",
+            "the known folder for a leading %LOCALAPPDATA% in the user's expandable npm prefix"),
         ("src/PoolWatch.Core/Links/LinkWords.cs", "public const string LocalVariable = \"%LOCALAPPDATA%\";",
             "the folder's variable as the AppData links window and its prompt write it: words, never a path the code opens"),
     ];

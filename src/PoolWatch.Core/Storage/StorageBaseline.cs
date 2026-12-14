@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PoolWatch.Core.Storage;
 
+// Confirmed is retained for saved evidence and grants. Local discovery only produces Unknown or Likely.
 public enum MethodEvidence { Unknown, Likely, Confirmed }
 
 public sealed record StorageEnvironment(DriveFact[] Drives, LinuxFact[] Linux, bool Partial)
@@ -20,21 +21,22 @@ public sealed record TimelineFact(string Kind, DateOnly? Date);
 
 public enum StorageStep
 {
-    Welcome,
-    Purpose,
-    Memory,
-    Drives,
-    Causes,
-    Overview,
-    Invitation,
-    Environment,
-    EnvironmentFacts,
-    FindApps,
-    InstalledApps,
-    CurrentUse,
-    AgentCheck,
-    Review,
-    Confirmed
+    // Checkpoints store these numbers.
+    Welcome = 0,
+    Purpose = 1,
+    DriveProblem = 2,
+    DriveActivity = 3,
+    Causes = 4,
+    Overview = 5,
+    Invitation = 6,
+    Environment = 7,
+    EnvironmentFacts = 8,
+    FindApps = 9,
+    InstalledApps = 10,
+    CurrentUse = 11,
+    AgentCheck = 12,
+    Review = 13,
+    Confirmed = 14
 }
 
 public enum ToolUse { Unanswered, InUse, NotInUse, Unsure }

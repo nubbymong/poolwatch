@@ -58,6 +58,16 @@ supported review tools. A pack cannot add a new way to read Windows, start a too
 review providers, change the instructions sent to an agent or supply executable commands. Those changes
 need application code and separate review.
 
+An optional top-level `metadata` object can hold descriptive information that has no effect on matching.
+Keep every behaviour field explicit. Ignoring an unfamiliar condition could otherwise make a rule match
+too many copies. A new kind of condition needs an updated reader.
+
+The compatibility tests compare the deployed file with the previous catalogue in the test fixtures
+and reload a saved setup. The first reference is the beta 2 development catalogue from commit
+`0a21670`. Beta 1 had no Storage Watch catalogue. When preparing a later version, retain compatibility
+with the last shipped catalogue and any independently published rules. Use a copy from the previous tag
+as the next reference. Keep earlier saved-data tests for formats still supported.
+
 ### Publish knowledge independently
 
 1. Edit the catalogue, increment its `YYYY-MM-DD.N` revision and add sources and tests. Use a positive
@@ -85,10 +95,14 @@ revision. This trusts GitHub's verification over HTTPS. There is no separate loc
 revocation. The parser checks the data even after verification. The entire file is limited to 128 KiB.
 There are separate limits for historical entries and active checks. Retired rules consume no discovery reads.
 
-The accepted bytes and digest are kept in `storage-knowledge.pack` in the protected data folder. The
-next check can use those rules offline. Rejected, interrupted or older updates leave the last accepted
-copy in place. The app can fall back to the bundled copy when a cache is unavailable. The cache digest
-checks integrity. The directory's Windows access controls protect it against replacement by a regular user.
+The app keeps the verified bytes in `storage-knowledge.pack` in the protected data folder. A separate
+checksum protects the header containing the accepted revision and the catalogue digest. Rejected or
+interrupted updates leave the file in place. The bundled copy is available offline.
+
+If a newer app cannot read the saved catalogue, or the body is damaged, the valid header still records
+the highest revision it accepted. A verified, compatible update above that revision can replace the file.
+If the header itself is unreadable or the path is unsafe, the app refuses replacement. The folder's
+Windows access controls protect the file from replacement by a regular user.
 
 ## Memory Watch
 

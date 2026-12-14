@@ -35,8 +35,10 @@ public class StorageWatchNavigationTests
         Assert.NotNull(files);
         Assert.Contains("11-storage-00-clean-welcome.png", files);
         Assert.Contains("11-storage-13-request-preview.png", files);
+        Assert.Contains("11-storage-local-review.png", files);
+        Assert.Contains("11-storage-local-confirmed.png", files);
         foreach (var step in Enum.GetValues<StorageStep>())
-            Assert.Contains($"11-storage-{(int)step + 1:00}-{step.ToString().ToLowerInvariant()}.png", files);
+            Assert.Contains(StorageWatchSmoke.ScreenshotName(step), files);
         foreach (string view in new[] { "$simple", "$f" })
         {
             string start = "Assert-True ((@(" + view + ".watches) -join '|') -eq 'Memory Watch|Storage Watch')";

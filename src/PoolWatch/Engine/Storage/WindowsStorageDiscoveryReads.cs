@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using PoolWatch.Core.Storage;
@@ -22,6 +23,33 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
         (RegistryHive.LocalMachine, RegistryView.Registry64),
         (RegistryHive.LocalMachine, RegistryView.Registry32)
     ];
+
+    internal static bool IsInteractiveAccount()
+    {
+        // The registered shell belongs to this desktop's sign-in, including in a remote session.
+        nint shell = GetShellWindow();
+        if (shell == 0 || GetWindowThreadProcessId(shell, out int pid) == 0 || pid <= 0) return false;
+        using var process = SafeProcess.Open(pid, NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION);
+        return process is not null && ProcessAccount(NativeMethods.GetCurrentProcess()) is { } account &&
+            account.Equals(ProcessAccount(process.Handle)) && GetShellWindow() == shell &&
+            GetWindowThreadProcessId(shell, out int currentPid) != 0 && currentPid == pid;
+    }
+
+    private static unsafe SecurityIdentifier? ProcessAccount(nint process)
+    {
+        if (!NativeMethods.OpenProcessToken(process, NativeMethods.TOKEN_QUERY, out nint token)) return null;
+        try
+        {
+            const int tokenUser = 1;
+            byte* buffer = stackalloc byte[256];
+            if (!NativeMethods.GetTokenInformation(token, tokenUser, buffer, 256, out int size) || size < nint.Size)
+                return null;
+            nint sid = *(nint*)buffer; // TOKEN_USER.User.Sid
+            return sid == 0 ? null : new SecurityIdentifier(sid);
+        }
+        catch (ArgumentException) { return null; }
+        finally { NativeMethods.CloseHandle(token); }
+    }
 
     public IEnumerable<DriveFact> FixedDrives(StorageDiscoveryBudget budget) => StorageDiscoveryDisk.FixedDrives(budget);
 
@@ -72,12 +100,39 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
     public IEnumerable<string> NpmPrefixes(StorageDiscoveryBudget budget)
     {
         budget.Check();
-        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-        if (StorageDiscoveryPath.Child(roaming, "npm", out string prefix)) yield return prefix;
+        var roaming = FolderPath(Environment.SpecialFolder.ApplicationData);
+        if (WindowsStorageDiscovery.TryChild(roaming, "npm", budget, out string prefix)) yield return prefix;
 
         using var environment = OpenRoot(RegistryHive.CurrentUser, RegistryView.Registry64, "Environment", budget);
-        if (environment is not null && Value(environment.Handle, "NPM_CONFIG_PREFIX", 512, budget) is { } overridePrefix)
-            yield return overridePrefix;
+        if (environment is null) yield break;
+        string? configured = Value(environment.Handle, "NPM_CONFIG_PREFIX", 512, budget, out uint? kind);
+        if (kind.HasValue && ResolveNpmPrefix(configured, kind == RegExpandSz, FolderPath, budget) is { } resolved)
+            yield return resolved;
+    }
+
+    internal static string? ResolveNpmPrefix(string? value, bool expandable, Func<Environment.SpecialFolder, string?> folderPath,
+        StorageDiscoveryBudget budget)
+    {
+        if (expandable && value is not null && value.StartsWith('%'))
+        {
+            int end = value.IndexOf('%', 1);
+            if (end > 0 && (end + 1 == value.Length || value[end + 1] == '\\'))
+            {
+                // Use Windows' known folders for these three leading variables. The rest of the path is literal.
+                Environment.SpecialFolder? folder = value[1..end].ToUpperInvariant() switch
+                {
+                    "APPDATA" => Environment.SpecialFolder.ApplicationData,
+                    "LOCALAPPDATA" => Environment.SpecialFolder.LocalApplicationData,
+                    "USERPROFILE" => Environment.SpecialFolder.UserProfile,
+                    _ => null
+                };
+                if (folder is { } id && StorageDiscoveryPath.Full(folderPath(id), out string root))
+                    value = end + 1 == value.Length ? root : root.TrimEnd('\\') + value[(end + 1)..];
+            }
+        }
+        if (StorageDiscoveryPath.Full(value, out string prefix)) return prefix;
+        budget.Incomplete();
+        return null;
     }
 
     public string? KnownFolder(string key)
@@ -88,8 +143,11 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
             "localAppData" => Environment.SpecialFolder.LocalApplicationData,
             _ => (Environment.SpecialFolder?)null
         };
-        return folder is { } id ? Environment.GetFolderPath(id, Environment.SpecialFolderOption.DoNotVerify) : null;
+        return folder is { } id ? FolderPath(id) : null;
     }
+
+    private static string FolderPath(Environment.SpecialFolder folder) =>
+        Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
 
     public StorageDiscoveryFile? FileAt(string path, StorageDiscoveryBudget budget, int maxBytes = 0) =>
         StorageDiscoveryDisk.FileAt(path, budget, maxBytes);
@@ -179,12 +237,16 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
         return status == Success && name.Length == 0 ? MoreData : status;
     }
 
-    private static unsafe string? Value(SafeRegistryHandle key, string name, int maxLength, StorageDiscoveryBudget budget)
+    private static string? Value(SafeRegistryHandle key, string name, int maxLength, StorageDiscoveryBudget budget) =>
+        Value(key, name, maxLength, budget, out _);
+
+    private static unsafe string? Value(SafeRegistryHandle key, string name, int maxLength, StorageDiscoveryBudget budget, out uint? kind)
     {
         budget.Check();
         char* text = stackalloc char[maxLength + 1];
         uint bytes = (uint)((maxLength + 1) * sizeof(char));
         int status = RegQueryValueExW(key, name, IntPtr.Zero, out uint type, text, ref bytes);
+        kind = status == Success ? type : null;
         if (status != Success)
         {
             if (status is not (FileNotFound or PathNotFound)) budget.Incomplete();
@@ -271,6 +333,12 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
         budget.Incomplete();
         return null;
     }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetShellWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint GetWindowThreadProcessId(nint window, out int processId);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int RegOpenKeyExW(SafeRegistryHandle key, string subkey, int options, int access, out SafeRegistryHandle opened);

@@ -215,7 +215,12 @@ public sealed class StorageCatalogueCoverageTests
         public IEnumerable<PackagedRegistration> RegisteredPackages(string family, StorageDiscoveryBudget budget) =>
             Packages.Where(package => package.FullName.StartsWith(family.Split('_')[0] + "_", StringComparison.OrdinalIgnoreCase));
         public IEnumerable<string> NpmPrefixes(StorageDiscoveryBudget budget) => Prefixes;
-        public string? KnownFolder(string key) => key == "localAppData" ? LocalAppData : null;
+        public string? KnownFolder(string key) => key switch
+        {
+            "localAppData" => LocalAppData ?? @"E:\ExampleProfile\AppData\Local",
+            "userProfile" => @"E:\ExampleProfile",
+            _ => null
+        };
         public StorageDiscoveryFile? FileAt(string path, StorageDiscoveryBudget budget, int maxBytes = 0)
         {
             var file = _files.GetValueOrDefault(path);

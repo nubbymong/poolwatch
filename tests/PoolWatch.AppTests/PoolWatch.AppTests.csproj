@@ -26,6 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Update="StorageCommitFixture.json;Fixtures/storage-2026-12-14.2.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The random input of the property tests, shared with PoolWatch.Tests. -->
     <Compile Include="..\PoolWatch.Tests\PropertyInputs.cs" Link="PropertyInputs.cs" />
   </ItemGroup>

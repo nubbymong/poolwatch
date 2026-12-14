@@ -15,7 +15,7 @@ namespace PoolWatch.Ui.Setup;
 /// window it opens over, else the one with the mouse; made again at the new scale when it moves to a monitor scaled
 /// otherwise. Created when opened, disposed when closed.
 /// </summary>
-internal sealed class SetupWizardForm : Form
+internal sealed class SetupWizardForm : WizardWindow
 {
     /// <summary>
     /// CS_NOCLOSE, which disables Close in the window menu while Windows still draws the close button. The window never has
@@ -26,10 +26,8 @@ internal sealed class SetupWizardForm : Form
     private readonly ISetupHost _host;
     /// <summary>Setup was never completed: a close the owner asks for asks first.</summary>
     private readonly bool _firstRun;
-    private readonly float _text;
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private SetupScale _scale;
     private SetupFonts? _fonts;
     private SetupWizardView? _view;
     private HowItWorksForm? _how;
@@ -41,22 +39,15 @@ internal sealed class SetupWizardForm : Form
     public SetupWizardForm(SetupContext context, bool firstRun, bool advanced, bool recordsOnly = false) : this(new SetupHost(context), firstRun, advanced, recordsOnly: recordsOnly) { }
 
     /// <param name="text">The tests: a larger text, laid out as at a higher scaling.</param>
-    internal SetupWizardForm(ISetupHost host, bool firstRun, bool advanced, float text = 1f, bool recordsOnly = false)
+    internal SetupWizardForm(ISetupHost host, bool firstRun, bool advanced, float text = 1f, bool recordsOnly = false) : base(text)
     {
         _host = host;
         _firstRun = firstRun && !recordsOnly;
-        _text = text;
         Session = new SetupSession(host, firstRun, advanced, recordsOnly: recordsOnly);
         Text = SetupText.WindowTitle;
-        // The app's icon, from where the main window takes it.
-        Icon = TrayIcons.App;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
         MinimizeBox = true;
-        StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = true;
-        BackColor = SetupTheme.Window;
-        Build();
+        RebuildView();
         Session.Changed += part =>
         {
             if (part != SetupPart.Step || !Session.Flow.Finished) return;
@@ -112,13 +103,12 @@ internal sealed class SetupWizardForm : Form
     internal SetupWizardView View => _view!;
 
     /// <summary>The view made for this window's scale (again after the window moved to a monitor scaled otherwise).</summary>
-    private void Build()
+    protected override void BuildView()
     {
         var oldView = _view;
         var oldFonts = _fonts;
-        _scale = SetupScale.For(this, _text);
-        _fonts = new SetupFonts(_scale);
-        _view = new SetupWizardView(Session, _scale, _fonts, Icon!, () => this, url => _host.OpenWebPage(this, url), () => DateTime.Now) { Dock = DockStyle.Fill };
+        _fonts = new SetupFonts(WindowScale);
+        _view = new SetupWizardView(Session, WindowScale, _fonts, Icon!, () => this, url => _host.OpenWebPage(this, url), () => DateTime.Now) { Dock = DockStyle.Fill };
         _view.HowItWorks += ShowHowItWorks;
         SuspendLayout();
         if (oldView is not null)
@@ -128,75 +118,20 @@ internal sealed class SetupWizardForm : Form
         }
         Controls.Add(_view);
         AcceptButton = _view.NextButton;
-        ClientSize = Preferred;
+        ClientSize = PreferredClient;
         ResumeLayout(true);
         oldFonts?.Dispose();
     }
 
-    private Size Preferred => new(_scale.S(SetupWindowFit.Design.Width), _scale.S(SetupWindowFit.Design.Height));
-
     /// <summary>Windows draws the close button enabled and sends its close (no CS_NOCLOSE), on the first run too.</summary>
     internal bool CloseButtonEnabled => (CreateParams.ClassStyle & CsNoClose) == 0;
-
-    private const int WmKeyDown = 0x100;
-    /// <summary>A key-down's lParam bit 30: the key was already down, so Windows is repeating a key held down.</summary>
-    private const long KeyWasDown = 1L << 30;
-
-    /// <summary>
-    /// Enter acts once per press. Windows repeats a key held down, and Enter presses Next (the form's AcceptButton) or the
-    /// control that has the focus, so a held Enter would press Next again each time its wait ends and walk through setup.
-    /// The repeats of Enter are swallowed, with or without Shift (Shift+Enter presses Next too): only a fresh press acts.
-    /// Every other key repeats as before. WinForms asks here (through the focused control's parents) before a control's own
-    /// KeyDown and before the AcceptButton; no setup control takes keys any earlier.
-    /// </summary>
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-    {
-        if (msg.Msg == WmKeyDown && (keyData & Keys.KeyCode) == Keys.Enter && ((long)msg.LParam & KeyWasDown) != 0) return true;
-        return base.ProcessCmdKey(ref msg, keyData);
-    }
-
-    /// <summary>Esc closes setup as its close button does: a setup opened again at once, the first run once the owner says yes.</summary>
-    protected override bool ProcessDialogKey(Keys keyData)
-    {
-        if (keyData == Keys.Escape)
-        {
-            Close();
-            return true;
-        }
-        return base.ProcessDialogKey(keyData);
-    }
 
     protected override async void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        // Before it is placed the window has no screen of its own: the one it opens over, else the one with the mouse.
-        FitTo(SetupWindowFit.Area(Owner?.Bounds, Cursor.Position, r => Screen.FromRectangle(r).WorkingArea, p => Screen.FromPoint(p).WorkingArea), Owner?.Bounds);
         try { await Session.LoadAsync(_stop.Token); }
         catch (Exception ex) { _host.Log("setup: the PC could not be read: " + ex.Message); }
         _ready.TrySetResult();
-    }
-
-    /// <summary>As big as the design, cut to <paramref name="area"/>, centred over <paramref name="over"/> (or the area) and inside the area.</summary>
-    internal void FitTo(Rectangle area, Rectangle? over = null)
-    {
-        ClientSize = SetupWindowFit.Client(Preferred, Size - ClientSize, area);
-        Location = SetupWindowFit.Centre(Size, area, over);
-    }
-
-    protected override void OnDpiChanged(DpiChangedEventArgs e)
-    {
-        base.OnDpiChanged(e);
-        Rescale(e.SuggestedRectangle);
-    }
-
-    /// <summary>
-    /// On a monitor scaled otherwise (<paramref name="suggested"/>: where Windows puts the window there): the view made
-    /// again at the new scale, on the same step with the same choices, then fitted to that monitor's working area.
-    /// </summary>
-    private void Rescale(Rectangle suggested)
-    {
-        Build();
-        FitTo(Screen.FromRectangle(suggested).WorkingArea, suggested);
     }
 
     /// <summary>
@@ -236,7 +171,7 @@ internal sealed class SetupWizardForm : Form
             open.Activate();
             return;
         }
-        _how = new HowItWorksForm(Session, url => _host.OpenWebPage(_how ?? (IWin32Window)this, url), _text);
+        _how = new HowItWorksForm(Session, url => _host.OpenWebPage(_how ?? (IWin32Window)this, url), TextScale);
         _how.FormClosed += (_, _) => _how = null;
         _how.Show(this);
     }

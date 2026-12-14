@@ -20,18 +20,20 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
     private readonly Func<StorageDiscoveryBudget, StorageInstallationCatalogue?> _catalogue;
     private readonly StorageDiscoveryGate _gate;
     private readonly TimeSpan _timeout;
+    private readonly Func<bool>? _isInteractiveAccount;
 
     public WindowsStorageDiscovery(AppPaths paths) :
         this(new WindowsStorageDiscoveryReads(), budget => StorageCatalogueUpdates.LoadActive(paths, budget),
-            ProcessGate, TimeSpan.FromSeconds(4)) { }
+            ProcessGate, TimeSpan.FromSeconds(4), WindowsStorageDiscoveryReads.IsInteractiveAccount) { }
 
     internal WindowsStorageDiscovery(IStorageDiscoveryReads reads, Func<StorageDiscoveryBudget, StorageInstallationCatalogue?> catalogue,
-        StorageDiscoveryGate gate, TimeSpan timeout)
+        StorageDiscoveryGate gate, TimeSpan timeout, Func<bool>? isInteractiveAccount = null)
     {
         _reads = reads;
         _catalogue = catalogue;
         _gate = gate;
         _timeout = timeout;
+        _isInteractiveAccount = isInteractiveAccount;
     }
 
     public Task<StorageEnvironment> ReadEnvironmentAsync(CancellationToken token)
@@ -101,7 +103,7 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                     if (!FamilyMatches(package.FullName, family.Key)) continue;
                     foreach (var rule in family)
                     {
-                        if (!StorageDiscoveryPath.Child(package.Location, rule.Target, out string target) ||
+                        if (!TryChild(package.Location, rule.Target, budget, out string target) ||
                             _reads.FileAt(target, budget) is not { } file) continue;
                         Add(rule, target, new("WindowsPackage", null), new("PackageDate", package.PackageDate), new("TargetCreated", file.Created));
                     }
@@ -114,10 +116,10 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 string? folder = _reads.KnownFolder(roots.Key);
                 foreach (var rule in roots)
                 {
-                    if (!StorageDiscoveryPath.Child(folder, rule.Target, out string target) ||
+                    if (!TryChild(folder, rule.Target, budget, out string target) ||
                         _reads.FileAt(target, budget) is not { } file) continue;
                     if (rule.RequiredTarget is { } companion &&
-                        (!StorageDiscoveryPath.Child(folder, companion, out string required) || _reads.FileAt(required, budget) is null))
+                        (!TryChild(folder, companion, budget, out string required) || _reads.FileAt(required, budget) is null))
                         continue;
                     Add(rule, target, new TimelineFact("TargetCreated", file.Created));
                 }
@@ -132,12 +134,17 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 foreach (var raw in _reads.NpmPrefixes(budget))
                 {
                     budget.Check();
-                    if (!StorageDiscoveryPath.Full(raw, out string prefix) || !prefixes.Add(prefix)) continue;
+                    if (!StorageDiscoveryPath.Full(raw, out string prefix))
+                    {
+                        budget.Incomplete();
+                        continue;
+                    }
+                    if (!prefixes.Add(prefix)) continue;
                     foreach (var (rule, relativeRoot) in packages)
                     {
                         budget.Check();
-                        if (!StorageDiscoveryPath.Child(prefix, relativeRoot, out string packageRoot) ||
-                            !StorageDiscoveryPath.Child(packageRoot, "package.json", out string manifest)) continue;
+                        if (!TryChild(prefix, relativeRoot, budget, out string packageRoot) ||
+                            !TryChild(packageRoot, "package.json", budget, out string manifest)) continue;
                         if (remainingManifestBytes == 0)
                         {
                             budget.Incomplete();
@@ -152,7 +159,8 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                             budget.Incomplete();
                             continue;
                         }
-                        if (!StorageDiscoveryPath.Child(packageRoot, bin, out string target) ||
+                        if (bin is null) continue;
+                        if (!TryChild(packageRoot, bin, budget, out string target) ||
                             _reads.FileAt(target, budget) is not { } file) continue;
                         Add(rule, target, new(StorageSnapshot.NpmEvidence, null), new("TargetCreated", file.Created));
                     }
@@ -168,7 +176,7 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 foreach (var rule in entryRules[entry.Name])
                 {
                     if (!rule.Issuers!.Contains(entry.Publisher, StringComparer.OrdinalIgnoreCase) ||
-                        !StorageDiscoveryPath.Child(entry.Location, rule.Target, out string target) ||
+                        !TryChild(entry.Location, rule.Target, budget, out string target) ||
                         _reads.FileAt(target, budget) is not { } file) continue;
                     DateOnly? date = DateOnly.TryParseExact(entry.InstallDate, "yyyyMMdd", CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var registered) ? registered : null;
@@ -192,7 +200,8 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
             try
             {
                 budget.Check();
-                read(budget);
+                if (_isInteractiveAccount is not null && !_isInteractiveAccount()) budget.Incomplete();
+                else read(budget);
             }
             catch (OperationCanceledException) when (budget.Token.IsCancellationRequested) { }
             catch (Exception ex) when (StorageDiscoveryBudget.ReadFailure(ex)) { budget.Incomplete(); }
@@ -205,6 +214,13 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
         catch (OperationCanceledException) when (budget.Token.IsCancellationRequested) { }
         token.ThrowIfCancellationRequested();
         return result(budget.Partial || budget.Token.IsCancellationRequested);
+    }
+
+    internal static bool TryChild(string? root, string? relative, StorageDiscoveryBudget budget, out string path)
+    {
+        if (StorageDiscoveryPath.Child(root, relative, out path)) return true;
+        budget.Incomplete();
+        return false;
     }
 
     private static bool FamilyMatches(string fullName, string family)

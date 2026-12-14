@@ -21,6 +21,7 @@ public sealed class StorageStoreTests : IDisposable
     }
 
     private string BaselineFile => _store.FilePath!;
+    private string ArchiveFile => BaselineFile + ".previous";
 
     public void Dispose()
     {
@@ -172,13 +173,45 @@ public sealed class StorageStoreTests : IDisposable
     }
 
     [Fact]
+    public void ADelayedDraftCannotReplaceAcceptedAgentFindings()
+    {
+        var draft = PreviewedSnapshot();
+        Assert.True(_store.Save(draft));
+        var delayedStore = new StorageStore(_paths, Account, TestCatalogue);
+        var delayed = delayedStore.Load();
+        Assert.Equal(StorageStep.AgentCheck, delayed.Step);
+        Assert.True(StorageReview.TryRead(draft, Reply(draft), out var findings, out var error), error);
+        Assert.True(_store.Save(draft with { Step = StorageStep.Review, Findings = findings }));
+
+        Assert.False(delayedStore.Save(delayed));
+        var latest = _store.Load();
+        Assert.Equal(StorageStep.Review, latest.Step);
+        Assert.Equal(Assert.Single(findings), Assert.Single(latest.Findings));
+    }
+
+    [Fact]
+    public void TwoLocalConfirmationsAtTheSameTimeAreDifferentWhenUsageChanges()
+    {
+        var review = StorageReview.Consent(GrantedSnapshot(), false) with { Step = StorageStep.Review, Agent = AgentChoice.None };
+        var time = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var first = StorageReview.Confirm(review, time);
+        var second = StorageReview.Confirm(review with { Usage = new() { ["v04"] = ToolUse.NotInUse } }, time);
+        Assert.Equal(StorageStep.Confirmed, second.Step);
+        Assert.True(_store.Save(first));
+
+        Assert.True(_store.Save(first));
+        Assert.False(_store.Save(second));
+        Assert.Equal(ToolUse.InUse, _store.Load().Usage["v04"]);
+    }
+
+    [Fact]
     public void AnInterruptedReplacementLeavesTheOldCheckpointAndNoTemporaryFile()
     {
-        Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
+        Assert.True(_store.Save(new() { Step = StorageStep.DriveActivity }));
         using var lockFile = File.Open(BaselineFile, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         Assert.False(_store.Save(new() { Step = StorageStep.Purpose }));
-        Assert.Equal(StorageStep.Drives, _store.Load().Step);
+        Assert.Equal(StorageStep.DriveActivity, _store.Load().Step);
         Assert.Single(Directory.GetFiles(_paths.DataRoot));
     }
 
@@ -187,14 +220,14 @@ public sealed class StorageStoreTests : IDisposable
     {
         Assert.Equal(StorageStep.Welcome, _store.Load().Step);
         Assert.False(_store.LoadFailed);
-        Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
+        Assert.True(_store.Save(new() { Step = StorageStep.DriveActivity }));
 
         var other = new StorageStore(_paths, "Another Storage Account", TestCatalogue);
         Assert.Equal(StorageStep.Welcome, other.Load().Step);
         Assert.False(other.LoadFailed);
         Assert.True(other.Save(new() { Step = StorageStep.Purpose }));
 
-        Assert.Equal(StorageStep.Drives, _store.Load().Step);
+        Assert.Equal(StorageStep.DriveActivity, _store.Load().Step);
         Assert.Equal(StorageStep.Purpose, other.Load().Step);
         Assert.DoesNotContain(Account, BaselineFile, StringComparison.Ordinal);
         Assert.DoesNotContain(Account, File.ReadAllText(BaselineFile), StringComparison.Ordinal);
@@ -204,9 +237,13 @@ public sealed class StorageStoreTests : IDisposable
     public void MissingAccountDoesNotUseSharedData()
     {
         var withoutAccount = new StorageStore(_paths, account: null);
+        Assert.True(withoutAccount.AccountUnavailable);
+        Assert.True(withoutAccount.LoadFailed);
+        Assert.False(withoutAccount.CanStartAgain);
         Assert.Equal(StorageStep.Welcome, withoutAccount.Load().Step);
         Assert.True(withoutAccount.LoadFailed);
         Assert.False(withoutAccount.Save(new() { Step = StorageStep.Purpose }));
+        Assert.False(withoutAccount.TryStartAgain());
         Assert.Empty(Directory.GetFiles(_paths.DataRoot));
     }
 
@@ -239,17 +276,19 @@ public sealed class StorageStoreTests : IDisposable
     [Fact]
     public void ATemporarilyUnreadableBaselineIsKept()
     {
-        Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
+        Assert.True(_store.Save(new() { Step = StorageStep.DriveActivity }));
         using (File.Open(BaselineFile, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             Assert.Equal(StorageStep.Welcome, _store.Load().Step);
             Assert.True(_store.LoadFailed);
+            Assert.False(_store.CanStartAgain);
+            Assert.False(_store.TryStartAgain());
             Assert.False(_store.Save(new() { Step = StorageStep.Purpose }));
         }
 
         Assert.False(_store.Save(new() { Step = StorageStep.Purpose }));
         Assert.True(_store.LoadFailed);
-        Assert.Equal(StorageStep.Drives, _store.Load().Step);
+        Assert.Equal(StorageStep.DriveActivity, _store.Load().Step);
         Assert.False(_store.LoadFailed);
         Assert.True(_store.Save(new() { Step = StorageStep.Purpose }));
         Assert.Equal(StorageStep.Purpose, _store.Load().Step);
@@ -260,6 +299,169 @@ public sealed class StorageStoreTests : IDisposable
     {
         File.WriteAllText(BaselineFile, new string(' ', 300_000));
         Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+        Assert.True(_store.LoadFailed);
+        Assert.False(_store.CanStartAgain);
+        Assert.False(_store.TryStartAgain());
+        Assert.True(File.Exists(BaselineFile));
+        Assert.False(File.Exists(ArchiveFile));
+    }
+
+    [Fact]
+    public void APreviewedDraftFromThePreviousCatalogueResumesWithTheCurrentDeployedCatalogue()
+    {
+        var previous = PreviousCatalogue();
+        var deployed = Assert.IsType<StorageInstallationCatalogue>(StorageInstallationCatalogue.LoadDeployed(new(default)));
+        Assert.True(previous.IsCompatibleSuccessor(deployed));
+        var draft = PreviewedSnapshot(previous.Knowledge);
+        Assert.True(new StorageStore(_paths, Account, _ => previous).Save(draft));
+
+        var updatedStore = new StorageStore(_paths, Account, _ => deployed);
+        var resumed = updatedStore.Load();
+        Assert.False(updatedStore.LoadFailed);
+        Assert.Same(deployed.Knowledge, resumed.Inventory!.Knowledge);
+        Assert.Equal(draft.PreviewedRequestId, resumed.PreviewedRequestId);
+        Assert.Equal(StorageReview.BuildPrompt(draft), StorageReview.BuildPrompt(resumed));
+        Assert.True(StorageReview.TryRead(resumed, Reply(draft), out _, out var error), error);
+    }
+
+    [Fact]
+    public void AnIncompatibleCatalogueAllowsRestartWithTheEarlierDraftKeptInArchive()
+    {
+        var previous = PreviousCatalogue();
+        var draft = PreviewedSnapshot(previous.Knowledge);
+        Assert.True(new StorageStore(_paths, Account, _ => previous).Save(draft));
+        byte[] original = File.ReadAllBytes(BaselineFile);
+        string setup = Path.Combine(_paths.DataRoot, "setup.json");
+        File.WriteAllText(setup, "Example setup");
+
+        var document = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath)))!;
+        var variant = document["variants"]!.AsArray().Single(item => (string?)item!["id"] == "v04")!;
+        variant["label"] = "Example replacement label";
+        var incompatible = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+        Assert.False(previous.IsCompatibleSuccessor(incompatible));
+        var updatedStore = new StorageStore(_paths, Account, _ => incompatible);
+        Assert.Equal(StorageStep.Welcome, updatedStore.Load().Step);
+        Assert.True(updatedStore.LoadFailed);
+        Assert.True(updatedStore.CanStartAgain);
+
+        Assert.True(updatedStore.TryStartAgain());
+        Assert.False(updatedStore.LoadFailed);
+        Assert.False(updatedStore.CanStartAgain);
+        Assert.False(File.Exists(BaselineFile));
+        Assert.Equal(original, File.ReadAllBytes(ArchiveFile));
+        Assert.Equal("Example setup", File.ReadAllText(setup));
+        Assert.True(updatedStore.Save(new() { Step = StorageStep.Invitation }));
+        Assert.Equal(StorageStep.Invitation, updatedStore.Load().Step);
+    }
+
+    [Fact]
+    public void RestartingTwiceKeepsOnlyTheLatestConfirmedBaseline()
+    {
+        var review = new StorageBaseline
+        {
+            Step = StorageStep.Review,
+            Environment = new([], [], false),
+            Inventory = new([], false)
+        };
+        var first = StorageReview.Confirm(review, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.True(_store.Save(first));
+        Assert.Equal(StorageStep.Confirmed, _store.Load().Step);
+        byte[] firstBytes = File.ReadAllBytes(BaselineFile);
+        Assert.True(_store.TryStartAgain());
+        Assert.Equal(firstBytes, File.ReadAllBytes(ArchiveFile));
+
+        var second = StorageReview.Confirm(review, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.True(_store.Save(second));
+        byte[] secondBytes = File.ReadAllBytes(BaselineFile);
+        Assert.True(_store.TryStartAgain());
+        Assert.Equal(ArchiveFile, Assert.Single(Directory.GetFiles(_paths.DataRoot)));
+        Assert.Equal(secondBytes, File.ReadAllBytes(ArchiveFile));
+        Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+    }
+
+    [Fact]
+    public void RestartDoesNotArchiveAChangedCheckpointEvenIfItsSizeStaysTheSame()
+    {
+        File.WriteAllText(BaselineFile, "{");
+        _store.Load();
+        Assert.True(_store.LoadFailed);
+        File.WriteAllText(BaselineFile, "[");
+
+        Assert.False(_store.TryStartAgain());
+        Assert.Equal("[", File.ReadAllText(BaselineFile));
+        Assert.False(File.Exists(ArchiveFile));
+    }
+
+    [Fact]
+    public void RestartDoesNotArchiveAReplacementWithTheSameBytes()
+    {
+        File.WriteAllText(BaselineFile, "{");
+        File.WriteAllText(ArchiveFile, "Example prior archive");
+        _store.Load();
+        Assert.True(_store.CanStartAgain);
+        byte[] original = File.ReadAllBytes(BaselineFile);
+        string replacement = Path.Combine(_paths.DataRoot, "replacement.json");
+        File.WriteAllBytes(replacement, original);
+        File.Move(replacement, BaselineFile, overwrite: true);
+
+        Assert.False(_store.TryStartAgain());
+        Assert.Equal(original, File.ReadAllBytes(BaselineFile));
+        Assert.Equal("Example prior archive", File.ReadAllText(ArchiveFile));
+    }
+
+    [Fact]
+    public void AReadableDraftCannotBeRestarted()
+    {
+        Assert.True(_store.Save(new() { Step = StorageStep.Invitation }));
+        Assert.Equal(StorageStep.Invitation, _store.Load().Step);
+
+        Assert.False(_store.CanStartAgain);
+        Assert.False(_store.TryStartAgain());
+        Assert.True(File.Exists(BaselineFile));
+        Assert.False(File.Exists(ArchiveFile));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RestartCannotMoveOrReplaceAFileWithAnotherHardLink(bool archiveIsLinked)
+    {
+        string marker = Path.Combine(_root, "marker.txt");
+        File.WriteAllText(BaselineFile, "{");
+        if (archiveIsLinked)
+        {
+            File.WriteAllText(marker, "Example previous file");
+            Links.HardLink(ArchiveFile, marker);
+        }
+        else
+            Links.HardLink(marker, BaselineFile);
+
+        _store.Load();
+        Assert.True(_store.LoadFailed);
+        Assert.Equal(archiveIsLinked, _store.CanStartAgain);
+        Assert.False(_store.TryStartAgain());
+        Assert.Equal("{", File.ReadAllText(BaselineFile));
+        Assert.Equal(archiveIsLinked ? "Example previous file" : "{", File.ReadAllText(marker));
+    }
+
+    [Fact]
+    public void RestartCannotReplaceALinkAtTheArchivePath()
+    {
+        File.WriteAllText(BaselineFile, "{");
+        string other = Directory.CreateDirectory(Path.Combine(_root, "example-other")).FullName;
+        string marker = Path.Combine(other, "marker.txt");
+        File.WriteAllText(marker, "Example marker");
+        Links.Junction(ArchiveFile, other);
+        try
+        {
+            _store.Load();
+            Assert.True(_store.LoadFailed);
+            Assert.False(_store.TryStartAgain());
+            Assert.Equal("{", File.ReadAllText(BaselineFile));
+            Assert.Equal("Example marker", File.ReadAllText(marker));
+        }
+        finally { Links.DeleteLinkOnly(ArchiveFile); }
     }
 
     [Fact]
@@ -304,29 +506,44 @@ public sealed class StorageStoreTests : IDisposable
         {
             Assert.Equal(StorageStep.Welcome, _store.Load().Step);
             Assert.True(_store.LoadFailed);
+            Assert.False(_store.CanStartAgain);
             Assert.False(_store.Save(new() { Step = StorageStep.Environment }));
+            Assert.False(_store.TryStartAgain());
             Assert.Equal("fixture", File.ReadAllText(marker));
         }
         finally { Links.DeleteLinkOnly(BaselineFile); }
+    }
+
+    [Theory]
+    [InlineData(FileAttributes.Archive, true)]
+    [InlineData(FileAttributes.Archive | FileAttributes.Offline, false)]
+    public void OfflineCheckpointMetadataDoesNotAllowReading(FileAttributes attributes, bool expected)
+    {
+        var facts = new NoFollow.Facts(attributes, 1, 16, default, default);
+
+        Assert.Equal(expected, StorageStore.CanReadCheckpoint(facts));
     }
 
     private static StorageInstallationCatalogue? TestCatalogue(StorageDiscoveryBudget budget) =>
         StorageInstallationCatalogue.Parse(File.ReadAllBytes(
             Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath)));
 
-    private static StorageBaseline GrantedSnapshot() => StorageReview.Consent(new StorageBaseline
+    private static StorageInstallationCatalogue PreviousCatalogue() => Assert.IsType<StorageInstallationCatalogue>(
+        StorageInstallationCatalogue.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "storage-2026-12-14.2.json"))));
+
+    private static StorageBaseline GrantedSnapshot(StorageKnowledge? knowledge = null) => StorageReview.Consent(new StorageBaseline
     {
         Step = StorageStep.AgentCheck,
         Environment = new([new("Q:", "Example volume", "NTFS")], [], false),
         Inventory = new([new("i001", "v04", "Codex", "Command line", "npm", "Q:", MethodEvidence.Likely,
-            [new("GlobalPackage", null), new("TargetCreated", new DateOnly(2025, 8, 8))])], false) { Knowledge = TestCatalogue(new StorageDiscoveryBudget(default))!.Knowledge },
+            [new("GlobalPackage", null), new("TargetCreated", new DateOnly(2025, 8, 8))])], false) { Knowledge = knowledge ?? TestCatalogue(new StorageDiscoveryBudget(default))!.Knowledge },
         Agent = AgentChoice.Codex,
         Usage = new() { ["v04"] = ToolUse.InUse }
     }, true);
 
-    private static StorageBaseline PreviewedSnapshot()
+    private static StorageBaseline PreviewedSnapshot(StorageKnowledge? knowledge = null)
     {
-        var grant = GrantedSnapshot();
+        var grant = GrantedSnapshot(knowledge);
         return StorageReview.MarkPreviewed(grant, grant.RequestId);
     }
 

@@ -218,11 +218,11 @@ signed build provenance, a record of the commit and the workflow run that built 
 
 ## Privacy
 
-You can use Storage Watch offline to list coding tools. **Check for knowledge updates** asks GitHub for
+You can finish Storage Watch setup offline. **Check for knowledge updates** asks GitHub for
 [reviewed detection rules](docs/knowledge-packs.md#storage-watch) when you click it. GitHub sees your IP
 address. The app sends no inventory, paths, usage answers or account details. A knowledge update never
-starts a search. To finish the one-time review, you share an installation summary yourself with your
-chosen agent. [Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you send it.
+starts a search. If you choose an agent review, you send the installation summary to your own agent.
+[Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you share it.
 
 The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer
 stable release is out.

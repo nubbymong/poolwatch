@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Net;
 using System.Net.Http;
@@ -37,7 +38,19 @@ internal sealed class StorageCatalogueUpdates : IStorageCatalogueUpdates
     private static readonly JsonDocumentOptions StrictJson = new() { AllowDuplicateProperties = false, MaxDepth = 24 };
 
     internal const string CacheName = "storage-knowledge.pack";
+    private const int DigestSize = SHA256.HashSizeInBytes;
+    private static ReadOnlySpan<byte> CacheTag => "PWK1"u8;
+    private static int PackDigestOffset => CacheTag.Length + 2 * sizeof(int);
+    private static int HeaderDigestOffset => PackDigestOffset + DigestSize;
+    private static int CacheHeaderSize => HeaderDigestOffset + DigestSize;
     private static readonly object CacheGate = new();
+
+    private readonly record struct CacheRead(StorageInstallationCatalogue? Catalogue, (int DateNumber, int Sequence)? Floor,
+        bool Missing = false)
+    {
+        public bool Blocked => !Missing && Floor is null;
+    }
+
     private readonly AppPaths _paths;
     private readonly Func<HttpMessageHandler> _newHandler;
     private readonly Func<SafeFileHandle, bool> _protectedEntry;
@@ -201,51 +214,96 @@ internal sealed class StorageCatalogueUpdates : IStorageCatalogueUpdates
             var active = Active(deployed, known.Catalogue);
             if (known.Blocked || active is null) return new(StorageCatalogueUpdateOutcome.Unavailable, active?.Revision);
             int comparison = candidate.Version.CompareTo(active.Version);
-            if (comparison == 0) return new(StorageCatalogueUpdateOutcome.Current, active.Revision);
-            if (comparison < 0 || (deployed is not null && !deployed.IsCompatibleSuccessor(candidate)) ||
+            int floorComparison = known.Floor is { } floor ? candidate.Version.CompareTo(floor) : 1;
+            if (comparison == 0 && floorComparison >= 0) return new(StorageCatalogueUpdateOutcome.Current, active.Revision);
+            if (comparison <= 0 || floorComparison <= 0 || (deployed is not null && !deployed.IsCompatibleSuccessor(candidate)) ||
                 (known.Catalogue is { } cached && !cached.IsCompatibleSuccessor(candidate)))
                 return new(StorageCatalogueUpdateOutcome.Unavailable, active.Revision);
 
-            return SaveCache(digest, bytes, known.Catalogue is not null, budget)
+            return SaveCache(candidate.Version, digest, bytes, replace: !known.Missing, budget)
                 ? new(StorageCatalogueUpdateOutcome.Installed, candidate.Revision)
                 : new(StorageCatalogueUpdateOutcome.Unavailable, active.Revision);
         }
     }
 
-    private (StorageInstallationCatalogue? Catalogue, bool Blocked) ReadCache(StorageDiscoveryBudget budget)
+    private CacheRead ReadCache(StorageDiscoveryBudget budget)
     {
         try
         {
             budget.Check();
-            if (!RootProtected()) return (null, true);
+            if (!RootProtected()) return default;
             string file = _paths.Guard.CheckReal(CachePath);
 
-            using var handle = NoWaitOpen.OpenToReadNoFollow(file);
-            if (!LinkNative.OnDisk(handle) || !NoFollow.SamePath(NoFollow.FinalPath(handle), file)) return (null, true);
-            var facts = NoFollow.Query(handle);
-            int hashLength = SHA256.HashSizeInBytes;
-            if ((facts.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
-                facts.Links != 1 || facts.Length <= hashLength ||
-                facts.Length > hashLength + StorageInstallationCatalogue.MaxBytes || !_protectedEntry(handle)) return (null, true);
+            SafeFileHandle handle;
+            try { handle = NoWaitOpen.OpenToReadNoFollow(file); }
+            catch (FileNotFoundException) { return new(null, null, Missing: true); }
 
-            // Read the stored digest and the exact catalogue from the checked handle. Refuse a partial or changed file.
-            var frame = new byte[(int)facts.Length + 1];
-            int used = 0;
-            while (used < frame.Length)
+            using (handle)
             {
-                budget.Check();
-                int count = RandomAccess.Read(handle, frame.AsSpan(used), used);
-                if (count == 0) break;
-                used += count;
+                if (!LinkNative.OnDisk(handle) || !NoFollow.SamePath(NoFollow.FinalPath(handle), file)) return default;
+                var facts = NoFollow.Query(handle);
+                if ((facts.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
+                    facts.Links != 1 || !_protectedEntry(handle)) return default;
+
+                return ReadCacheData(handle, facts.Length, budget);
             }
-            if (used != facts.Length) return (null, true);
-            byte[] bytes = frame[hashLength..used];
-            if (!SHA256.HashData(bytes).AsSpan().SequenceEqual(frame.AsSpan(0, hashLength))) return (null, true);
-            var catalogue = StorageInstallationCatalogue.Parse(bytes);
-            return (catalogue, catalogue is null);
         }
-        catch (FileNotFoundException) { return (null, false); }
-        catch (Exception error) when (ReadFailed(error)) { return (null, true); }
+        catch (Exception error) when (ReadFailed(error)) { return default; }
+    }
+
+    private static CacheRead ReadCacheData(SafeFileHandle handle, long fileLength, StorageDiscoveryBudget budget)
+    {
+        Span<byte> header = stackalloc byte[CacheHeaderSize];
+        int headerRead = ReadBytes(handle, header, 0, budget);
+        if (headerRead != Math.Min(fileLength, CacheHeaderSize) || headerRead < DigestSize) return default;
+
+        // The protected header keeps the last accepted revision even when the bounded body cannot be used.
+        CacheRead recovery = default;
+        int bodyOffset = DigestSize;
+        ReadOnlySpan<byte> digest = header[..DigestSize];
+        if (header.StartsWith(CacheTag))
+        {
+            if (headerRead != CacheHeaderSize ||
+                !SHA256.HashData(header[..HeaderDigestOffset]).AsSpan().SequenceEqual(header[HeaderDigestOffset..]))
+                return default;
+
+            int date = BinaryPrimitives.ReadInt32LittleEndian(header[CacheTag.Length..]);
+            int sequence = BinaryPrimitives.ReadInt32LittleEndian(header[(CacheTag.Length + sizeof(int))..]);
+            if (date < 0 || date > DateOnly.MaxValue.DayNumber || sequence <= 0) return default;
+
+            recovery = new(null, (date, sequence));
+            bodyOffset = CacheHeaderSize;
+            digest = header.Slice(PackDigestOffset, DigestSize);
+        }
+
+        long bodyLength = fileLength - bodyOffset;
+        if (bodyLength is <= 0 or > StorageInstallationCatalogue.MaxBytes) return recovery;
+        byte[] body = new byte[(int)bodyLength + 1];
+        int used = ReadBytes(handle, body, bodyOffset, budget);
+        if (used != bodyLength || !SHA256.HashData(body.AsSpan(0, used)).AsSpan().SequenceEqual(digest)) return recovery;
+
+        byte[] bytes = body[..used];
+        var catalogue = StorageInstallationCatalogue.Parse(bytes);
+        if (recovery.Floor is { } accepted) return catalogue?.Version == accepted ? new(catalogue, accepted) : recovery;
+        if (catalogue is not null) return new(catalogue, catalogue.Version);
+
+        // Older frames contain only a digest and JSON. A checked revision still protects a cache the current parser rejects.
+        using var legacy = JsonDocument.Parse(bytes, StrictJson);
+        return StorageInstallationCatalogue.TryVersion(Text(legacy.RootElement, "revision"), out var floor)
+            ? new(null, floor) : default;
+    }
+
+    private static int ReadBytes(SafeFileHandle handle, Span<byte> buffer, int offset, StorageDiscoveryBudget budget)
+    {
+        int used = 0;
+        while (used < buffer.Length)
+        {
+            budget.Check();
+            int count = RandomAccess.Read(handle, buffer[used..], offset + used);
+            if (count == 0) break;
+            used += count;
+        }
+        return used;
     }
 
     private bool RootProtected()
@@ -257,7 +315,8 @@ internal sealed class StorageCatalogueUpdates : IStorageCatalogueUpdates
             _protectedEntry(handle);
     }
 
-    private bool SaveCache(byte[] digest, byte[] bytes, bool replace, StorageDiscoveryBudget budget)
+    private bool SaveCache((int DateNumber, int Sequence) version, byte[] digest, byte[] bytes, bool replace,
+        StorageDiscoveryBudget budget)
     {
         string? created = null;
         try
@@ -269,7 +328,13 @@ internal sealed class StorageCatalogueUpdates : IStorageCatalogueUpdates
             {
                 created = temporary;
                 if (!_protectedEntry(stream.SafeFileHandle)) return false;
-                stream.Write(digest);
+                Span<byte> header = stackalloc byte[CacheHeaderSize];
+                CacheTag.CopyTo(header);
+                BinaryPrimitives.WriteInt32LittleEndian(header[CacheTag.Length..], version.DateNumber);
+                BinaryPrimitives.WriteInt32LittleEndian(header[(CacheTag.Length + sizeof(int))..], version.Sequence);
+                digest.AsSpan().CopyTo(header[PackDigestOffset..HeaderDigestOffset]);
+                SHA256.HashData(header[..HeaderDigestOffset], header[HeaderDigestOffset..]);
+                stream.Write(header);
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
             }

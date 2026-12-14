@@ -79,7 +79,8 @@ if (Test-Path $smokeFile) {
              '11-storage-06-overview.png', '11-storage-07-invitation.png', '11-storage-08-environment.png',
              '11-storage-09-environmentfacts.png', '11-storage-10-findapps.png', '11-storage-11-installedapps.png',
              '11-storage-12-currentuse.png', '11-storage-13-agentcheck.png', '11-storage-14-review.png',
-             '11-storage-15-confirmed.png', '11-storage-13-request-preview.png'
+             '11-storage-15-confirmed.png', '11-storage-13-request-preview.png',
+             '11-storage-local-review.png', '11-storage-local-confirmed.png'
     Assert-True ($shots.Count -eq $names.Count) "$($names.Count) screenshots ($($shots -join ', '))"
     # A CHECK-RAN line follows each check the tests pin: CI fails a run that does not print it (ci/expected-checks.txt).
     foreach ($n in $names) {
