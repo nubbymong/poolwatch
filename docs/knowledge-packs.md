@@ -68,9 +68,17 @@ An optional top-level `metadata` object can hold descriptive information that ha
 Keep every behaviour field explicit. Ignoring an unfamiliar condition could otherwise make a rule match
 too many copies. A new kind of condition needs an updated reader.
 
-The compatibility tests compare the deployed file with the previous catalogue in the test fixtures
-and reload a saved setup. The first reference is the beta 2 development catalogue from commit
-`0a21670`. Beta 1 had no Storage Watch catalogue. When preparing a later version, retain compatibility
+OpenCode desktop has used more than one Windows installation folder.
+[Its build configuration](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/desktop/electron-builder.config.ts) also includes a command-line binary.
+Finding that bundled binary alone does not establish a separate CLI installation.
+[Google distributes Antigravity in several forms](https://antigravity.google/download/?os=windows).
+[An older IDE and the later app have shared an installation folder](https://discuss.ai.google.dev/t/antigravity-2-0-installer-breaks-existing-ide-install/145665).
+The shared path is labelled **App or earlier IDE**. The standalone IDE and CLI have distinct targets.
+These path matches cannot tell us whether a user installed via a store, package manager or downloaded setup.
+
+The compatibility tests compare the deployed file with two test fixtures and reload a saved setup.
+They cover the beta 2 development catalogue from commit `0a21670` and the released beta 2 catalogue
+from `4189566`. Beta 1 had no Storage Watch catalogue. When preparing a later version, retain compatibility
 with the last shipped catalogue and any independently published rules. Use a copy from the previous tag
 as the next reference. Keep earlier saved-data tests for formats still supported.
 
