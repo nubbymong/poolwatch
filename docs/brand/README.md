@@ -10,7 +10,11 @@ Risk colours stay distinct from action colours.
   The tray uses the four `tray-*.ico` files. The badges are green for healthy, amber for warning, red for
   critical and grey before the first reading.
 - `installer/` holds the six side images at 202 × 386, 269 × 515, 328 × 628, 404 × 772, 431 × 823 and
-  539 × 1029 px. The four corner images are 58, 77, 97 and 124 px square. Setup picks the closest size.
+  539 × 1029 px. Setup picks the closest size for both the side and corner images.
+  The corner images are 58, 77, 97 and 124 px square, with transparent margins of 7, 9, 12 and 15 px on
+  each edge, respectively. The original corner images are in `installer/` at tag `v1.2.0-beta.1`.
+- Windows notifications keep the original beta 1 key artwork in `installer/poolwatch-notification-124x124.png`.
+  Setup installs that file as `poolwatch.png`.
 - `installer/ready/` holds the Ready page icons at the sizes Setup uses. Their source drawings are in
   [setup-icons](setup-icons/).
 

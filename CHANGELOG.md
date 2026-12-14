@@ -4,6 +4,8 @@ Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 
 ## Unreleased
 
+- The violet key in the installer header has even spacing around it at each display scale.
+
 ## 1.2.0-beta.1 - 2026-12-13
 
 - PoolWatch becomes AI Dev Companion. The preview requires Windows 11 build 22000 or later. Setup updates an
