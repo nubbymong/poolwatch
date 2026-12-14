@@ -6,7 +6,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Deterministic>true</Deterministic>
     <DebugType>embedded</DebugType>
-    <Version>1.2.0-beta.2</Version>
+    <Version>1.2.0-beta.3</Version>
     <Company>PoolWatch</Company>
     <Product>AI Dev Companion</Product>
     <InvariantGlobalization>false</InvariantGlobalization>
