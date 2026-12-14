@@ -7,8 +7,8 @@ Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 - **Installing or reinstalling beta 3 resets Storage Watch.** Each Windows account starts again when it
   next opens Storage Watch. This clears the inventory, usage answers, agent reviews and saved setup backup.
   Memory Watch settings, recorded changes and reports stay in place. Ordinary restarts keep setup progress.
-- **Back** follows the pages you visited, even after a pause. Review your installed tools and current use
-  before confirming. You can finish offline. The app asks before discarding an agent answer.
+- **Back** follows the pages you visited, even after a pause. Confirm directly from the installed tools list
+  without answering questions about current use. You can finish offline. The app asks before discarding an agent answer.
 - Optional reviews use copy and paste. They check the installation method only. The request omits dates
   and cannot establish when you first used a tool.
 - Storage Watch uses the Companion colours, identifies an unlabelled Windows system drive and keeps

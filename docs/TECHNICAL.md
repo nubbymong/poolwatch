@@ -22,7 +22,7 @@ explains which sources support a rule and how to update the catalogue independen
 The copy shipped with the app works offline. A newer accepted copy takes precedence for future checks.
 Knowledge checks have their own preference under **Settings → Advanced**. They never trigger discovery.
 The account checkpoint records the route taken. Back and resume use that route without repeating a check.
-A populated inventory leads to Current use before review. With no installations, the usage page is skipped.
+A local inventory can be confirmed directly, including empty results. An agent check is a separate choice.
 The summary omits dates because local records cannot establish a first installation.
 
 Each check has a four-second wait limit. Installation results are capped at 32 copies. The global package
@@ -51,8 +51,8 @@ Installation evidence has three distinct limits.
   proves the first time a person installed or used the product.
 
 A local review can be confirmed with no matching installations and no agent. Each installation has its
-own evidence, even when the vendor supplies both a desktop app and a command-line tool. Current use is
-a separate user answer. An optional check by copy and paste covers the method for each copy. Its prompt includes a random
+own evidence, even when the vendor supplies both a desktop app and a command-line tool. Installation alone
+never establishes current use. An optional check by copy and paste covers the method for each copy. Its prompt includes a random
 request ID and limited evidence for each copy. The app does not sign in, query an account or send the request.
 The user transfers text to and from their own tool. The reply must match the pending request and cover each
 copy exactly once. A new request omits timestamps and refuses dated replies. It can establish consistency with the

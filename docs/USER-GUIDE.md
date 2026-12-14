@@ -20,9 +20,8 @@ as your desktop before starting setup.
 2. **Find installed coding tools.** The next notice explains the check. Choose **Next** to read Windows
    installation records and check known app locations. A desktop app and a command-line tool can use
    different installers and drives. The drive shown is where that copy is installed. Projects can be anywhere.
-3. **Record current use.** You can leave any answer blank. If no installations were found, you go straight
-   to review. Missing entries can include portable apps, custom folders and tools inside Linux.
-4. **Review your list.** You can finish offline. Check the installations and any gaps, then choose **Confirm**.
+3. **Confirm your list.** Check the installations and any gaps, then choose **Confirm**. You can finish
+   offline, even with an empty list. Storage Watch makes no assumptions about which tools you still use.
    File dates, registrations and updates cannot reliably tell you when you first installed a tool.
 
 **Back** takes you to the page you came from. **Save for later** lets you pick up where you left off.
@@ -32,7 +31,7 @@ the current Storage Watch record, replacing any earlier backup for the account.
 
 ### Optional review by copy and paste
 
-If you mark a detected Codex CLI or Claude Code CLI as in use, you can ask it to review the installation
+If Storage Watch detects Codex CLI or Claude Code CLI, you can ask it to review the installation
 method. It can flag a weak match as unknown. It cannot investigate your PC or establish installation dates.
 This can count towards your plan. Check the model and effort in your own session. Preview the request,
 send it yourself and paste the reply back into Storage Watch. Using the local results requires no agent.
@@ -43,9 +42,9 @@ the proposed installation method, its confidence and supporting evidence types. 
 drive letters, paths, account details and your usage answers. You control what goes to your provider.
 Use a fresh session with file and command tools turned off. The agent only needs the supplied text.
 
-This check can miss portable tools, custom locations and tools inside Linux or virtual machines. A partial
+The local check can miss portable tools, custom locations and tools inside Linux or virtual machines. A partial
 result means some checks could not finish. Confirmation saves the reviewed snapshot. It cannot prove that
-every installation was found. This beta does not monitor new installations, search projects or delete files.
+every installation was found. This beta does not monitor new installations, search projects or delete project files.
 
 ### Knowledge updates
 
