@@ -246,6 +246,18 @@ public sealed class StorageAgentEvidenceTests
     }
 
     [Fact]
+    public void AMethodOnlyEvidenceKindCannotSupplyAnInstallationDate()
+    {
+        var state = Snapshot();
+        var inventory = state.Inventory!;
+        var rows = inventory.Rows.ToArray();
+        rows[1] = rows[1] with { Evidence = [new("GlobalPackage", new DateOnly(2025, 11, 2))] };
+
+        var changed = state with { Inventory = inventory with { Rows = rows } };
+        Assert.False(StorageReview.Consent(changed, true).PlanConfirmed);
+    }
+
+    [Fact]
     public void NoncatalogueDisplayDataCannotEnterThePrompt()
     {
         var state = Snapshot();

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine.Storage;
@@ -23,6 +24,55 @@ public sealed class StorageDiscoveryTests
         Assert.Equal(new LinuxFact("Example Legacy", "Unknown", "Unknown"), result.Linux[1]);
         Assert.Equal(0, reads.InstallQueries);
         Assert.False(result.Partial);
+    }
+
+    [Fact]
+    public async Task ANewCatalogueVariantIsDetectedAndCanBeReviewed()
+    {
+        string deployed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var document = JsonNode.Parse(deployed)!;
+        document["variants"]!.AsArray().Add(JsonNode.Parse("""
+            {"id":"v31","brand":"Example","product":"Example Tool","label":"Command line"}
+            """));
+        document["rules"]!.AsArray().Add(JsonNode.Parse("""
+            {"kind":"globalPackage","variant":"v31","identity":"example-tool","method":"npm","command":"example-tool",
+             "sources":["https://example.invalid/install"]}
+            """));
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+        var reads = new Reads { Prefixes = [@"E:\Global"] };
+        reads.Manifest(@"E:\Global", "example-tool", """{"name":"example-tool","bin":"main.js"}""");
+        reads.File(@"E:\Global\node_modules\example-tool\main.js");
+        reads.Manifest(@"E:\Global", "@openai/codex", """{"name":"@openai/codex","bin":{"codex":"main.js"}}""");
+        reads.File(@"E:\Global\node_modules\@openai\codex\main.js");
+        var discovery = new WindowsStorageDiscovery(reads, _ => catalogue, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        var result = await discovery.ReadInstallationsAsync(default);
+        var newRow = Assert.Single(result.Rows, row => row.VariantId == "v31");
+        Assert.Equal("Example Tool", newRow.Product);
+        Assert.Equal(MethodEvidence.Likely, newRow.Confidence);
+
+        var state = new StorageBaseline
+        {
+            Step = StorageStep.AgentCheck,
+            Environment = await discovery.ReadEnvironmentAsync(default),
+            Inventory = result,
+            Usage = new() { ["v04"] = ToolUse.InUse, ["v31"] = ToolUse.InUse },
+            Agent = AgentChoice.Codex
+        };
+        Assert.Contains("Example Tool", StorageReview.BuildPrompt(StorageReview.Consent(state, true)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("2026-12-14.01")]
+    [InlineData("2026-12-14.0")]
+    [InlineData("2026-02-30.1")]
+    [InlineData("2026-12-14.1x")]
+    public void ARevisionMustBeARealDateAndAPositiveCanonicalSequence(string revision)
+    {
+        string deployed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var document = JsonNode.Parse(deployed)!;
+        document["revision"] = revision;
+        Assert.Null(StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
     }
 
     [Fact]
