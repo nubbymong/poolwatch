@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Win32.SafeHandles;
 using PoolWatch.Core.Storage;
 using PoolWatch.Native;
 
@@ -39,7 +39,8 @@ internal sealed class StorageStore : IStorageStore
     internal string? FilePath { get; }
     public bool LoadFailed { get; private set; }
 
-    public StorageStore(AppPaths paths) : this(paths, Interop.CurrentUser()?.Value) { }
+    public StorageStore(AppPaths paths, StorageInstallationCatalogue? initialCatalogue)
+        : this(paths, Interop.CurrentUser()?.Value, _ => initialCatalogue) { }
 
     // Tests supply a fictional account identity. The original identity is never written to disk.
     internal StorageStore(AppPaths paths, string? account, Func<StorageDiscoveryBudget, StorageInstallationCatalogue?>? catalogue = null)
@@ -121,12 +122,8 @@ internal sealed class StorageStore : IStorageStore
 
         try
         {
-            using var handle = LinkNative.OpenToRead(_paths.Guard.CheckReal(file));
-            if (handle.IsInvalid)
-            {
-                failed = Marshal.GetLastPInvokeError() != NoFollow.ERROR_FILE_NOT_FOUND;
-                return null;
-            }
+            using var handle = OpenCheckpoint(file);
+            if (handle is null) return null;
             if (!LinkNative.OnDisk(handle) || !NoFollow.SamePath(NoFollow.FinalPath(handle), file))
                 return Refused(out failed);
 
@@ -169,6 +166,13 @@ internal sealed class StorageStore : IStorageStore
         {
             return Refused(out failed);
         }
+    }
+
+    private SafeFileHandle? OpenCheckpoint(string file)
+    {
+        string path = _paths.Guard.CheckReal(file);
+        try { return NoWaitOpen.OpenToReadNoFollow(path); }
+        catch (FileNotFoundException) { return null; }
     }
 
     private static StorageBaseline? Refused(out bool failed)

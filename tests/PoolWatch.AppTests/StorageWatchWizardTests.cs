@@ -45,6 +45,69 @@ public class StorageWatchWizardTests
         Assert.Equal(2, chooser.Items.Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAgreedModelStaysVisibleUntilConsentIsRevoked(bool checkAgain)
+    {
+        byte[] deployed = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var currentCatalogue = CatalogueWithModel("Example Earlier Model", "Max");
+        var nextCatalogue = CatalogueWithModel("Example Revised Model", "High");
+        var originalInventory = Installations with { Knowledge = currentCatalogue.Knowledge };
+        var nextInventory = originalInventory with { Knowledge = nextCatalogue.Knowledge };
+        var pending = StorageReview.Consent(ForAgent() with
+        {
+            Agent = AgentChoice.Codex,
+            Inventory = originalInventory
+        }, true);
+        pending = StorageReview.MarkPreviewed(pending, pending.RequestId);
+        string originalPrompt = StorageReview.BuildPrompt(pending);
+        Assert.NotEmpty(originalPrompt);
+        var resumed = checkAgain
+            ? pending with { Step = StorageStep.FindApps }
+            : pending with { Inventory = nextInventory };
+        var discovery = new Discovery { NextInventory = nextInventory };
+        using var flow = new StorageWizardSession(discovery, new Store(resumed), upgrade: true);
+        if (checkAgain)
+        {
+            await flow.CheckAgainAsync();
+            Assert.Same(nextCatalogue.Knowledge, flow.State.Inventory!.Knowledge);
+            await flow.NextAsync();
+            await flow.NextAsync();
+        }
+
+        using var form = new StorageWatchForm(flow);
+        var chooser = Assert.Single(Children(form).OfType<ComboBox>(), c => c.AccessibleName == "Coding agent and model");
+        var consent = Assert.Single(Children(form).OfType<CheckBox>(), c => c.AccessibleName.StartsWith("I have access", StringComparison.Ordinal));
+        Assert.Equal("Codex CLI (Example Earlier Model, Max)", chooser.SelectedItem?.ToString());
+        Assert.True(consent.Checked);
+        Assert.True(flow.CanAdvance);
+        Assert.Equal(originalPrompt, flow.PreviewPrompt());
+        Assert.True(StorageReview.TryRead(flow.State, Reply(pending.RequestId), out _, out var error), error);
+
+        consent.Checked = false;
+        Assert.Equal("Codex CLI (Example Revised Model, High)", chooser.SelectedItem?.ToString());
+        Assert.False(consent.Checked);
+        Assert.False(flow.CanPreview);
+        Assert.False(flow.CanAdvance);
+
+        consent.Checked = true;
+        Assert.NotEqual(pending.RequestId, flow.State.RequestId);
+        Assert.Equal("Codex CLI (Example Revised Model, High)", chooser.SelectedItem?.ToString());
+        Assert.True(flow.CanPreview);
+        Assert.False(flow.CanAdvance);
+
+        StorageInstallationCatalogue CatalogueWithModel(string model, string effort)
+        {
+            var json = System.Text.Json.Nodes.JsonNode.Parse(deployed)!;
+            var choice = json["agentRecommendations"]!.AsArray().Single(item => (string?)item!["variant"] == "v04")!;
+            choice["model"] = model;
+            choice["effort"] = effort;
+            return Assert.IsType<StorageInstallationCatalogue>(
+                StorageInstallationCatalogue.Parse(JsonSerializer.SerializeToUtf8Bytes(json)));
+        }
+    }
+
     [Fact]
     public async Task OnlyNextOnTheTwoPreflightsStartsDiscovery()
     {
@@ -101,6 +164,26 @@ public class StorageWatchWizardTests
         Assert.Equal(StorageStep.Environment, resumed.State.Step);
         Assert.Null(resumed.State.Environment);
         Assert.Equal(["environment"], discovery.Calls);
+    }
+
+    [Fact]
+    public async Task CheckingAgainWithWeakerMethodEvidenceClearsTheOldConsent()
+    {
+        var pending = StorageReview.Consent(ForAgent() with { Agent = AgentChoice.Codex }, true);
+        pending = StorageReview.MarkPreviewed(pending, pending.RequestId);
+        Assert.NotEmpty(pending.PreviewedRequestId);
+        var rows = Installations.Rows.ToArray();
+        rows[0] = rows[0] with { Method = "Unknown", Confidence = MethodEvidence.Unknown };
+        var discovery = new Discovery { NextInventory = Installations with { Rows = rows } };
+
+        using var flow = new StorageWizardSession(discovery, new Store(pending with { Step = StorageStep.FindApps }), upgrade: true);
+        await flow.CheckAgainAsync();
+
+        Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
+        Assert.Equal("Unknown", flow.State.Inventory!.Rows[0].Method);
+        Assert.Empty(flow.State.RequestId);
+        Assert.Empty(flow.State.PreviewedRequestId);
+        Assert.False(flow.State.PlanConfirmed);
     }
 
     [Fact]
@@ -355,12 +438,13 @@ public class StorageWatchWizardTests
             }, _ => true);
             var discovery = new Discovery();
             using var flow = new StorageWizardSession(discovery, new Store(At(step)), upgrade: true);
-            using var form = new StorageWatchForm(flow, text: 1.5f, updates: updates);
+            using var form = new StorageWatchForm(flow, text: 1.5f, updates: updates, knowledgeRevision: "2037-03-15.2");
             form.FitTo(new Rectangle(0, 0, 1024, 552));
 
             var controls = Children(form).Where(WindowFitTests.OwnVisible).ToArray();
             Assert.Single(controls.OfType<Button>(), c => c.Text == "Check for knowledge updates");
-            Assert.Contains(controls, c => c.Text.StartsWith("Storage knowledge ", StringComparison.Ordinal) &&
+            Assert.Contains(controls, c => c.Text.Contains("Future checks use knowledge 2037-03-15.2.", StringComparison.Ordinal) &&
+                c.Text.Contains("Only knowledge updates contact GitHub", StringComparison.Ordinal) &&
                 c.Text.Contains("send no PC data", StringComparison.Ordinal));
             Assert.Equal(0, handlersCreated);
             Assert.Empty(discovery.Calls);

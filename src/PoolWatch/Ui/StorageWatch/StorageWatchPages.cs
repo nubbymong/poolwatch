@@ -24,10 +24,9 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
 
     private static IEnumerable<Profile> EligibleProfiles(StorageBaseline state)
     {
-        if (state.Inventory?.Knowledge is not { } knowledge) yield break;
         foreach (var agent in new[] { AgentChoice.Codex, AgentChoice.ClaudeCode })
         {
-            if (!StorageReview.Eligible(state, agent) || knowledge.Recommendation(agent) is not { } choice) continue;
+            if (!StorageReview.Eligible(state, agent) || StorageReview.Recommendation(state, agent) is not { } choice) continue;
             string name = agent == AgentChoice.Codex ? "Codex CLI" : "Claude Code CLI";
             yield return new Profile(agent, $"{name} ({choice.Model}, {choice.Effort})");
         }
@@ -236,9 +235,9 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
 
     private void InstallationPreflight(StorageColumn page)
     {
-        Lead(page, "Next, AI Dev Companion checks Windows installation and Store package records and a few exact locations for command-line tools.");
-        Detail(page, SetupIcon.List, "How apps are identified", "The catalogue matches those records to coding tools. It shows how each app arrived where the records support that.");
-        Detail(page, SetupIcon.Windows, "Your coding apps can stay open", "This light check reads existing information. It leaves drives, projects, apps and Linux alone and needs no new permission.");
+        Lead(page, "Next, AI Dev Companion checks Windows installation records and known locations for desktop apps and command-line tools.");
+        Detail(page, SetupIcon.List, "How apps are identified", "The catalogue matches package names, publishers and files to known tools. You’ll see the install drive and any evidence of how each copy was installed.");
+        Detail(page, SetupIcon.Windows, "Your coding apps can stay open", "This local check needs no new permissions. It won’t search entire drives, open projects or start any tools.");
         Note(page, SetupIcon.Info, null, "Some custom or portable installs can be missed.");
     }
 
@@ -406,7 +405,8 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         if (row.Confidence == MethodEvidence.Likely) return $"Likely {row.Method}";
         if (row.Evidence.Any(e => e.Kind == "WindowsPackage")) return "Windows package · source unknown";
         if (row.Evidence.Any(e => e.Kind == "WindowsEntry")) return "Windows installation record · source unknown";
-        if (row.Evidence.Any(e => e.Kind == "TargetCreated")) return "Standalone executable · source unknown";
+        if (row.Evidence.Any(e => e.Kind == "GlobalPackage")) return "Global package · source unknown";
+        if (row.Evidence.Any(e => e.Kind == "TargetCreated")) return "Known location · source unknown";
         return "Unknown";
     }
 
@@ -457,5 +457,16 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         return button;
     }
 
-    public static AgentChoice Choice(object? item) => item is Profile p ? p.Agent : AgentChoice.None;
+    public static void SyncAgentChoices(ComboBox chooser, StorageBaseline state)
+    {
+        var profiles = EligibleProfiles(state).Prepend(new Profile(AgentChoice.None, "Choose an agent")).ToArray();
+        if (!chooser.Items.Cast<Profile>().SequenceEqual(profiles))
+        {
+            chooser.Items.Clear();
+            chooser.Items.AddRange(profiles);
+        }
+
+        int selected = Array.FindIndex(profiles, profile => profile.Agent == state.Agent);
+        chooser.SelectedIndex = Math.Max(0, selected);
+    }
 }

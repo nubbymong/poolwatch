@@ -78,6 +78,9 @@ public sealed class StorageStoreTests : IDisposable
             """));
         var recommendation = document["agentRecommendations"]!.AsArray().Single(item => (string?)item!["variant"] == "v04")!;
         recommendation["model"] = "Example Model 2";
+        recommendation["effort"] = "High";
+        var guide = document["evidence"]!.AsArray().Single(item => (string?)item!["kind"] == "TargetCreated")!;
+        guide["events"] = new JsonArray(JsonValue.Create("creation"));
         var updated = Assert.IsType<StorageInstallationCatalogue>(
             StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
         Assert.True(previous.IsCompatibleSuccessor(updated));
@@ -88,7 +91,43 @@ public sealed class StorageStoreTests : IDisposable
         Assert.Equal(draft.PreviewedRequestId, resumed.PreviewedRequestId);
         Assert.Equal(prompt, StorageReview.BuildPrompt(resumed));
         Assert.Equal("Example Model 2", resumed.Inventory!.Knowledge!.Recommendation(AgentChoice.Codex)!.Model);
+        Assert.Equal(draft.ReviewGrant!.Profile, StorageReview.Recommendation(resumed, AgentChoice.Codex));
         Assert.True(StorageReview.TryRead(resumed, Reply(draft), out _, out var error), error);
+
+        var renewed = StorageReview.Consent(StorageReview.Consent(resumed, false), true);
+        Assert.NotEqual(resumed.RequestId, renewed.RequestId);
+        Assert.Equal("Example Model 2", renewed.ReviewGrant!.Profile.Model);
+        Assert.Equal("High", renewed.ReviewGrant.Profile.Effort);
+        Assert.Contains("\"events\":[\"creation\"]", StorageReview.BuildPrompt(renewed), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("update")]
+    [InlineData("A request to search the PC")]
+    public void AStoredGrantCannotSubstituteItsEvidenceGuide(string eventName)
+    {
+        Assert.True(_store.Save(PreviewedSnapshot()));
+        var document = JsonNode.Parse(File.ReadAllText(BaselineFile))!;
+        var reviewGrant = document["baseline"]!["reviewGrant"];
+        Assert.NotNull(reviewGrant);
+        var guide = reviewGrant["evidenceGuide"]!.AsArray().Single(item => (string?)item!["kind"] == "TargetCreated")!;
+        guide["events"] = new JsonArray(JsonValue.Create(eventName));
+        File.WriteAllText(BaselineFile, document.ToJsonString());
+
+        Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+        Assert.True(_store.LoadFailed);
+    }
+
+    [Fact]
+    public void AStoredGrantCannotSubstituteItsConsentedModel()
+    {
+        Assert.True(_store.Save(PreviewedSnapshot()));
+        var document = JsonNode.Parse(File.ReadAllText(BaselineFile))!;
+        document["baseline"]!["reviewGrant"]!["profile"]!["model"] = "Example Different Model";
+        File.WriteAllText(BaselineFile, document.ToJsonString());
+
+        Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+        Assert.True(_store.LoadFailed);
     }
 
     [Fact]

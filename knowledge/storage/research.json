@@ -250,6 +250,80 @@
       "url": "https://learn.microsoft.com/en-us/windows/win32/sysinfo/file-times"
     }
   ],
+  "npmSamples": [
+    {
+      "variant": "v04",
+      "identity": "@openai/codex",
+      "version": "0.177.4",
+      "command": "codex",
+      "target": "bin/codex.js",
+      "source": "https://registry.npmjs.org/@openai%2fcodex/0.177.4"
+    },
+    {
+      "variant": "v06",
+      "identity": "@anthropic-ai/claude-code",
+      "version": "2.1.346",
+      "command": "claude",
+      "target": "bin/claude.exe",
+      "source": "https://registry.npmjs.org/@anthropic-ai%2fclaude-code/2.1.346"
+    },
+    {
+      "variant": "v07",
+      "identity": "@github/copilot",
+      "version": "1.0.125",
+      "command": "copilot",
+      "target": "npm-loader.js",
+      "source": "https://registry.npmjs.org/@github%2fcopilot/1.0.125"
+    },
+    {
+      "variant": "v09",
+      "identity": "@opencode/cli",
+      "version": "2.5.1",
+      "command": "opencode",
+      "target": "bin/opencode.exe",
+      "source": "https://registry.npmjs.org/@opencode%2fcli/2.5.1"
+    },
+    {
+      "variant": "v09",
+      "identity": "opencode-ai",
+      "version": "1.19.6",
+      "command": "opencode",
+      "target": "bin/opencode.exe",
+      "source": "https://registry.npmjs.org/opencode-ai/1.19.6"
+    },
+    {
+      "variant": "v14",
+      "identity": "@qwen-code/qwen-code",
+      "version": "0.30.0",
+      "command": "qwen",
+      "target": "cli-entry.js",
+      "source": "https://registry.npmjs.org/@qwen-code%2fqwen-code/0.30.0"
+    },
+    {
+      "variant": "v16",
+      "identity": "openclaw",
+      "version": "2026.12.11",
+      "command": "openclaw",
+      "target": "openclaw.mjs",
+      "source": "https://registry.npmjs.org/openclaw/2026.12.11"
+    },
+    {
+      "variant": "v19",
+      "identity": "@google/gemini-cli",
+      "version": "0.73.0",
+      "command": "gemini",
+      "target": "bundle/gemini.js",
+      "source": "https://registry.npmjs.org/@google%2fgemini-cli/0.73.0"
+    },
+    {
+      "variant": "v21",
+      "identity": "cline",
+      "version": "3.0.76",
+      "command": "cline",
+      "target": "bin/cline",
+      "source": "https://registry.npmjs.org/cline/3.0.76"
+    }
+  ],
   "agentRecommendations": [
     {
       "variant": "v04",

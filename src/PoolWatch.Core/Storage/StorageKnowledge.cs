@@ -48,12 +48,31 @@ public sealed class StorageKnowledge
     };
 
     internal bool IsWslType(string? label) => label is not null && _wslLabels.Contains(label);
-    internal StorageEvidenceGuide Evidence(string kind) => _evidence[kind];
+    internal StorageEvidenceGuide? Evidence(string kind) => _evidence.GetValueOrDefault(kind);
+
+    public static bool IsDisplayLabel(string? text, int limit) => text is { Length: > 0 } && text.Length <= limit &&
+        char.IsAsciiLetterOrDigit(text[0]) && text[^1] != ' ' &&
+        text.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is ' ' or '.' or '+' or '_' or '(' or ')' or '-');
+
+    public static bool IsAllowedEvidenceGuide(StorageEvidenceGuide? guide)
+    {
+        if (guide is not { Events: { Count: > 0 and <= 4 } events } ||
+            events.Distinct(StringComparer.Ordinal).Count() != events.Count) return false;
+
+        return guide.Kind switch
+        {
+            "WindowsEntry" or "RegistrationDate" => guide.Source == "uninstallEntry" &&
+                events.All(e => e is "registration" or "servicing"),
+            "WindowsPackage" or "PackageDate" => guide.Source == "packageRegistration" &&
+                events.All(e => e is "registration" or "servicing"),
+            StorageSnapshot.NpmEvidence => guide.Source == "globalPackageManifest" && events.All(e => e == "packageRecord"),
+            "TargetCreated" => guide.Source == "fileMetadata" && events.All(e => e is "creation" or "copy" or "update"),
+            _ => false
+        };
+    }
 
     public bool SupportsPreviousObservations(StorageKnowledge previous) =>
         previous._variants.Values.All(v => Variant(v.Id) is { } current &&
             current.Product == v.Product && current.Label == v.Label && v.Evidence.IsSubsetOf(current.Evidence)) &&
-        previous._evidence.Values.All(e => _evidence.TryGetValue(e.Kind, out var current) &&
-            current.Source == e.Source && current.Events.SequenceEqual(e.Events, StringComparer.Ordinal)) &&
         previous._wsl.All(v => _wsl.TryGetValue(v.Key, out string? label) && label == v.Value);
 }

@@ -154,7 +154,7 @@ internal sealed class StorageWizardSession : IDisposable
             }
             if (old.Partial == facts.Partial && old.Drives.SequenceEqual(facts.Drives) && old.Linux.SequenceEqual(facts.Linux))
             {
-                Commit(State with { Step = step });
+                Commit(State with { Step = step, Environment = facts });
                 return;
             }
         }
@@ -176,7 +176,7 @@ internal sealed class StorageWizardSession : IDisposable
                     (pair.First with { Evidence = pair.Second.Evidence }) == pair.Second &&
                     pair.First.Evidence.SequenceEqual(pair.Second.Evidence)))
             {
-                Commit(State with { Step = step });
+                Commit(State with { Step = step, Inventory = inventory });
                 return;
             }
         }

@@ -146,6 +146,29 @@ public sealed class StorageDiscoveryTests
     }
 
     [Fact]
+    public async Task ANewCatalogueCanConservativelyDowngradeTheMethodForANewRead()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath);
+        var document = JsonNode.Parse(File.ReadAllText(path))!;
+        document["revision"] = "2099-01-01.1";
+        var rule = document["rules"]!.AsArray().Single(item => (string?)item!["identity"] == "@openai/codex")!;
+        rule["method"] = "Unknown";
+        var updated = Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(document.ToJsonString())));
+        var original = Assert.IsType<StorageInstallationCatalogue>(StorageInstallationCatalogue.Parse(File.ReadAllBytes(path)));
+        Assert.True(original.IsCompatibleSuccessor(updated));
+
+        const string prefix = @"E:\ExampleGlobal";
+        var reads = new Reads { Prefixes = [prefix] };
+        reads.Manifest(prefix, "@openai/codex", """{"name":"@openai/codex","bin":{"codex":"main.js"}}""");
+        reads.File(prefix + @"\node_modules\@openai\codex\main.js");
+        var discovery = new WindowsStorageDiscovery(reads, _ => updated, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        var copy = Assert.Single((await discovery.ReadInstallationsAsync(default)).Rows);
+        Assert.Equal(("v04", "Codex", "Unknown", MethodEvidence.Unknown), (copy.VariantId, copy.Product, copy.Method, copy.Confidence));
+        Assert.Contains(new TimelineFact("GlobalPackage", null), copy.Evidence);
+    }
+
+    [Fact]
     public async Task ManifestIdentityAndInstalledTargetAreBothRequired()
     {
         var reads = new Reads { Prefixes = [@"E:\ExampleGlobal"] };

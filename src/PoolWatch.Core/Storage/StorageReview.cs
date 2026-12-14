@@ -27,6 +27,11 @@ public static class StorageReview
             inventory.Rows.Any(row => row.VariantId == variantId);
     }
 
+    public static StorageAgentRecommendation? Recommendation(StorageBaseline state, AgentChoice agent) =>
+        state.PlanConfirmed && agent == state.Agent
+            ? state.ReviewGrant?.Profile
+            : state.Inventory?.Knowledge?.Recommendation(agent);
+
     public static StorageBaseline SetUse(StorageBaseline state, string variantId, ToolUse use)
     {
         if (!CanEdit(state) || !Enum.IsDefined(use) || state.Inventory is not { } inventory ||
@@ -57,7 +62,22 @@ public static class StorageReview
         if (state.Step != StorageStep.AgentCheck || !StorageSnapshot.ValidInputs(state) || !Eligible(state, state.Agent))
             return ClearGrant(state);
 
-        var granted = state with { PlanConfirmed = true, RequestId = Guid.NewGuid().ToString("N"), PreviewedRequestId = "", Findings = [] };
+        var inventory = state.Inventory!;
+        var knowledge = inventory.Knowledge!;
+        var grant = state.ReviewGrant;
+        if (!state.PlanConfirmed)
+        {
+            if (knowledge.Recommendation(state.Agent) is not { } profile) return ClearGrant(state);
+            grant = new StorageReviewGrant(profile,
+                EvidenceKinds(inventory).Select(knowledge.Evidence).OfType<StorageEvidenceGuide>().ToArray());
+        }
+        if (!ValidGrant(state, grant)) return ClearGrant(state);
+
+        var granted = state with
+        {
+            PlanConfirmed = true, RequestId = Guid.NewGuid().ToString("N"), PreviewedRequestId = "",
+            ReviewGrant = grant, Findings = []
+        };
         return granted with { RequestFingerprint = Fingerprint(granted) };
     }
 
@@ -80,12 +100,8 @@ public static class StorageReview
                 evidence = row.Evidence.Select(fact => new { kind = fact.Kind, date = fact.Date })
             };
         });
-        var evidenceGuide = inventory.Rows.SelectMany(row => row.Evidence).Select(fact => fact.Kind)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(kind =>
-            {
-                var guide = knowledge.Evidence(kind);
-                return new { kind, source = guide.Source, events = guide.Events };
-            });
+        var evidenceGuide = state.ReviewGrant!.EvidenceGuide.Select(guide =>
+            new { kind = guide.Kind, source = guide.Source, events = guide.Events });
         return Instructions.ReplaceLineEndings("\n") + "\n\n" +
             JsonSerializer.Serialize(new { requestId = state.RequestId, evidenceGuide, installations });
     }
@@ -173,9 +189,10 @@ public static class StorageReview
         if (!state.PlanConfirmed)
             return (int)state.Step <= (int)StorageStep.AgentCheck && state.RequestId.Length == 0 &&
                 state.RequestFingerprint.Length == 0 && state.PreviewedRequestId.Length == 0 &&
-                state.Findings.Length == 0 && state.ConfirmedUtc is null;
+                state.ReviewGrant is null && state.Findings.Length == 0 && state.ConfirmedUtc is null;
 
-        if (state.Agent == AgentChoice.None || !IsRequestId(state.RequestId) || state.RequestFingerprint != Fingerprint(state))
+        if (state.Agent == AgentChoice.None || !IsRequestId(state.RequestId) ||
+            !ValidGrant(state, state.ReviewGrant) || state.RequestFingerprint != Fingerprint(state))
             return false;
 
         if ((state.PreviewedRequestId.Length != 0 || state.Findings.Length != 0) && state.PreviewedRequestId != state.RequestId)
@@ -201,8 +218,20 @@ public static class StorageReview
         RequestId = "",
         RequestFingerprint = "",
         PreviewedRequestId = "",
+        ReviewGrant = null,
         Findings = []
     };
+
+    private static IEnumerable<string> EvidenceKinds(InstallationInventory inventory) =>
+        inventory.Rows.SelectMany(row => row.Evidence).Select(fact => fact.Kind)
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+
+    private static bool ValidGrant(StorageBaseline state, StorageReviewGrant? grant) =>
+        state.Inventory is { } inventory && grant is { Profile: { } profile, EvidenceGuide: { Length: <= 6 } guide } &&
+        profile.Variant == StorageKnowledge.AgentVariant(state.Agent) &&
+        StorageKnowledge.IsDisplayLabel(profile.Model, 48) && StorageKnowledge.IsDisplayLabel(profile.Effort, 32) &&
+        guide.All(StorageKnowledge.IsAllowedEvidenceGuide) &&
+        guide.Select(entry => entry.Kind).SequenceEqual(EvidenceKinds(inventory), StringComparer.Ordinal);
 
     // Keep the fingerprint local; the outbound request ID is random and contains no digest of private facts or answers.
     private static string Fingerprint(StorageBaseline state)
@@ -213,6 +242,7 @@ public static class StorageReview
             state.Agent,
             state.Environment,
             state.Inventory,
+            state.ReviewGrant,
             Usage = state.Usage.OrderBy(answer => answer.Key, StringComparer.Ordinal)
         });
         return Convert.ToHexString(SHA256.HashData(input));

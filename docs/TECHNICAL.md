@@ -56,7 +56,8 @@ requests through the user's subscription. See [Anthropic's usage policy for Clau
 
 The account-specific checkpoint goes in the protected data directory. Its filename uses a digest of the
 Windows account identifier so different accounts resume their own progress. It stores the local facts,
-answers and accepted findings, without storing prompt text or the raw reply. This separates accounts for
+answers and accepted findings. An approved request keeps its model, effort and the meanings of the
+evidence it uses. The app never saves the prompt text or the raw reply. This separates accounts for
 resuming setup. It does not prevent another administrator from reading the data.
 
 ## Why it needs administrator rights

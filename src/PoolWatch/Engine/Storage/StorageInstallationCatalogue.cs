@@ -74,7 +74,8 @@ internal sealed class StorageInstallationCatalogue
             var labels = new HashSet<(string Product, string Label)>();
             foreach (var variant in data.Variants)
                 if (variant is null || !ValidId(variant.Id) || !variants.Add(variant.Id) ||
-                    !Label(variant.Brand, 32) || !Label(variant.Product, 48) || !Label(variant.Label, 40) ||
+                    !StorageKnowledge.IsDisplayLabel(variant.Brand, 32) || !StorageKnowledge.IsDisplayLabel(variant.Product, 48) ||
+                    !StorageKnowledge.IsDisplayLabel(variant.Label, 40) ||
                     !labels.Add((variant.Product.ToUpperInvariant(), variant.Label.ToUpperInvariant()))) return null;
 
             var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -115,45 +116,26 @@ internal sealed class StorageInstallationCatalogue
         char.IsAsciiDigit(id[1]) && char.IsAsciiDigit(id[2]) &&
         (id.Length == 3 || (id[1] != '0' && char.IsAsciiDigit(id[3])));
 
-    private static bool Label(string? text, int limit) => text is { Length: > 0 } && text.Length <= limit &&
-        char.IsAsciiLetterOrDigit(text[0]) && text[^1] != ' ' &&
-        text.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is ' ' or '.' or '+' or '_' or '(' or ')' or '-');
-
     private static bool ValidWsl(StorageWslVersion[]? items)
     {
         if (items is not { Length: > 0 and <= 8 }) return false;
         var versions = new HashSet<int>();
         var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Unknown" };
         return items.All(item => item is { Version: > 0 and <= 32 } && versions.Add(item.Version) &&
-            Label(item.Label, 32) && labels.Add(item.Label));
+            StorageKnowledge.IsDisplayLabel(item.Label, 32) && labels.Add(item.Label));
     }
 
     private static bool ValidRecommendations(StorageAgentRecommendation[]? recommendations) =>
         recommendations is { Length: 2 } && recommendations.All(r => r is not null &&
             (r.Variant == StorageKnowledge.AgentVariant(AgentChoice.Codex) ||
              r.Variant == StorageKnowledge.AgentVariant(AgentChoice.ClaudeCode)) &&
-            Label(r.Model, 48) && Label(r.Effort, 32)) && recommendations[0].Variant != recommendations[1].Variant;
+            StorageKnowledge.IsDisplayLabel(r.Model, 48) && StorageKnowledge.IsDisplayLabel(r.Effort, 32)) && recommendations[0].Variant != recommendations[1].Variant;
 
     private static bool ValidEvidence(StorageEvidenceGuide[]? evidence)
     {
         if (evidence is not { Length: 6 }) return false;
         var kinds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in evidence)
-        {
-            if (item is null || !kinds.Add(item.Kind) || item.Events is not { Count: > 0 and <= 4 } ||
-                item.Events.Distinct(StringComparer.Ordinal).Count() != item.Events.Count) return false;
-            if (!(item.Kind switch
-            {
-                "WindowsEntry" or "RegistrationDate" => item.Source == "uninstallEntry" &&
-                    item.Events.All(e => e is "registration" or "servicing"),
-                "WindowsPackage" or "PackageDate" => item.Source == "packageRegistration" &&
-                    item.Events.All(e => e is "registration" or "servicing"),
-                StorageSnapshot.NpmEvidence => item.Source == "globalPackageManifest" && item.Events.All(e => e == "packageRecord"),
-                "TargetCreated" => item.Source == "fileMetadata" && item.Events.All(e => e is "creation" or "copy" or "update"),
-                _ => false
-            })) return false;
-        }
-        return true;
+        return evidence.All(item => item is not null && kinds.Add(item.Kind) && StorageKnowledge.IsAllowedEvidenceGuide(item));
     }
 
     private static string[] ReaderEvidence(string kind) => kind switch
@@ -169,7 +151,7 @@ internal sealed class StorageInstallationCatalogue
     {
         bool executable = rule.Target is { } target && StorageDiscoveryPath.Relative(target) &&
             target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-        if (rule.Method != (rule.Kind == "globalPackage" ? StorageSnapshot.NpmMethod : "Unknown") ||
+        if ((rule.Method != "Unknown" && (rule.Kind != "globalPackage" || rule.Method != StorageSnapshot.NpmMethod)) ||
             (rule.ManifestKiB is int limit && (rule.Kind != "globalPackage" || limit is < 1 or > MaxManifestKiB)) ||
             (rule.RequiredTarget is not null && rule.Kind != "nativeTarget")) return false;
         return rule.Kind switch

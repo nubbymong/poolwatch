@@ -16,7 +16,6 @@ internal sealed record StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcom
 
 internal interface IStorageCatalogueUpdates
 {
-    string? CurrentRevision(CancellationToken stop);
     Task<StorageCatalogueUpdateResult> CheckAsync(CancellationToken stop);
 }
 
@@ -52,8 +51,6 @@ internal sealed class StorageCatalogueUpdates : IStorageCatalogueUpdates
 
     public static StorageInstallationCatalogue? LoadActive(AppPaths paths, StorageDiscoveryBudget budget) =>
         new StorageCatalogueUpdates(paths).Current(budget);
-
-    public string? CurrentRevision(CancellationToken stop) => Current(new StorageDiscoveryBudget(stop))?.Revision;
 
     public StorageInstallationCatalogue? Current(StorageDiscoveryBudget budget)
     {

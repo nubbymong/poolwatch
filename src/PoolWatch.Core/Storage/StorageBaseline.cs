@@ -51,8 +51,11 @@ public sealed record StorageBaseline
     [JsonRequired] public string RequestId { get; init; } = "";
     [JsonRequired] public string RequestFingerprint { get; init; } = "";
     public string PreviewedRequestId { get; init; } = "";
+    public StorageReviewGrant? ReviewGrant { get; init; }
     [JsonRequired] public AgentFinding[] Findings { get; init; } = [];
     [JsonRequired] public DateTime? ConfirmedUtc { get; init; }
 }
+
+public sealed record StorageReviewGrant(StorageAgentRecommendation Profile, StorageEvidenceGuide[] EvidenceGuide);
 
 public sealed record AgentFinding(string Id, string Method, DateOnly? Date, string Basis, string Gap);

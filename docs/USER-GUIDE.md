@@ -28,7 +28,8 @@ a scan. Before confirming your list, you can go back and choose **Check again** 
    If you cannot use a supported agent, save your progress and continue using Memory Watch.
 5. **Confirm the inventory and timeline.** Paste the agent’s response into Storage Watch. If you paused
    after sending the request, reopen Storage Watch and paste the original answer. You do not need to send
-   it again. Changing your answers or agent invalidates that request.
+   it again. An update to the knowledge pack leaves the model and guidance for that request in place.
+   Changing your answers or agent invalidates the request.
    Compare the suggestions with the original evidence before confirming. A repair, update or file copy can
    explain a recent date for an old installation. An unknown date is a valid result.
 

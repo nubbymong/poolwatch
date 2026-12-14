@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
+using PoolWatch.Core.Storage;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Storage;
 
@@ -189,6 +190,44 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task AnApprovedPackCanNarrowDetectionConfidenceAndDateGuidance()
+    {
+        byte[] initial = Pack(Compatible);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(initial)).CheckAsync(default)).Outcome);
+        byte[] changed = Pack(Future, document =>
+        {
+            var rule = document["rules"]!.AsArray().Single(node =>
+                (string?)node?["kind"] == "globalPackage" && (string?)node?["identity"] == "@openai/codex")!;
+            rule["method"] = "Unknown";
+            var evidence = document["evidence"]!.AsArray().Single(node => (string?)node!["kind"] == "RegistrationDate")!;
+            evidence["events"] = JsonNode.Parse("""["registration"]""");
+        });
+
+        var updates = Updates(ForPack(changed));
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(default)).Outcome);
+        Assert.Equal(CacheFrame(changed), File.ReadAllBytes(CacheFile));
+
+        var discovery = new WindowsStorageDiscovery(new UpdatedPackReads(), updates.Current,
+            new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        var inventory = await discovery.ReadInstallationsAsync(default);
+        var row = Assert.Single(inventory.Rows, installation => installation.VariantId == "v04");
+        Assert.Equal("Unknown", row.Method);
+        Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+
+        var state = new StorageBaseline
+        {
+            Step = StorageStep.AgentCheck,
+            Environment = new([], [], Partial: false),
+            Inventory = inventory,
+            Agent = AgentChoice.Codex,
+            Usage = new() { ["v04"] = ToolUse.InUse },
+        };
+        var grant = Assert.IsType<StorageReviewGrant>(StorageReview.Consent(state, confirmed: true).ReviewGrant);
+        var registration = Assert.Single(grant.EvidenceGuide, guide => guide.Kind == "RegistrationDate");
+        Assert.Equal("registration", Assert.Single(registration.Events));
+    }
+
+    [Fact]
     public async Task AnUnprotectedCacheIsNeverUsedOrReplaced()
     {
         File.WriteAllBytes(CacheFile, CacheFrame(Pack(Compatible)));
@@ -352,6 +391,26 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     private static HttpResponseMessage Bytes(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+
+    private sealed class UpdatedPackReads : IStorageDiscoveryReads
+    {
+        public IEnumerable<DriveFact> FixedDrives(StorageDiscoveryBudget budget) => [];
+        public IEnumerable<LinuxRegistration> WslRegistrations(StorageDiscoveryBudget budget) => [];
+        public IEnumerable<UninstallRegistration> UninstallEntries(IReadOnlySet<string> selectedNames, StorageDiscoveryBudget budget) =>
+            [new("Antigravity IDE", "Google", @"Q:\ExampleApps\Antigravity", "20250512")];
+        public IEnumerable<PackagedRegistration> RegisteredPackages(string family, StorageDiscoveryBudget budget) => [];
+        public IEnumerable<string> NpmPrefixes(StorageDiscoveryBudget budget) => [@"Q:\ExampleTools"];
+        public string? KnownFolder(string key) => null;
+
+        public StorageDiscoveryFile? FileAt(string path, StorageDiscoveryBudget budget, int maxBytes = 0) => path switch
+        {
+            @"Q:\ExampleTools\node_modules\@openai\codex\package.json" =>
+                new(null, Encoding.UTF8.GetBytes("""{"name":"@openai/codex","bin":{"codex":"bin/codex.js"}}""")),
+            @"Q:\ExampleTools\node_modules\@openai\codex\bin\codex.js" => new(new DateOnly(2025, 5, 12)),
+            @"Q:\ExampleApps\Antigravity\Antigravity IDE.exe" => new(new DateOnly(2025, 5, 12)),
+            _ => null
+        };
+    }
 
     private sealed class FakeHttp(Func<string, HttpResponseMessage> reply, Func<CancellationToken, Task>? beforePack = null) : HttpMessageHandler
     {

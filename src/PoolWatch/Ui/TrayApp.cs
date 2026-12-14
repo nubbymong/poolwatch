@@ -417,10 +417,12 @@ internal sealed class TrayApp : ApplicationContext, IShell
     {
         if (Setup.Smoke) return;
         if (_storageWatch is { IsDisposed: false } current) { Bring(current); return; }
-        var session = new StorageWizardSession(new WindowsStorageDiscovery(_engine.Paths), new StorageStore(_engine.Paths), _storageUpgrade);
+        var updates = new StorageCatalogueUpdates(_engine.Paths);
+        var catalogue = updates.Current(new StorageDiscoveryBudget(default));
+        var session = new StorageWizardSession(new WindowsStorageDiscovery(_engine.Paths), new StorageStore(_engine.Paths, catalogue), _storageUpgrade);
         try
         {
-            var form = _storageWatch = new StorageWatchForm(session, updates: new StorageCatalogueUpdates(_engine.Paths));
+            var form = _storageWatch = new StorageWatchForm(session, updates: updates, knowledgeRevision: catalogue?.Revision);
             form.FormClosed += (_, _) => _storageWatch = null;
             Open(form);
         }

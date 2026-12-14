@@ -1,4 +1,4 @@
-using System.Text;
+using System.Text.Json;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine.Storage;
 
@@ -91,29 +91,51 @@ public sealed class StorageCatalogueCoverageTests
         Assert.Contains(new TimelineFact("RegistrationDate", Clue), row.Evidence);
     }
 
-    [Theory]
-    [InlineData("v14", "Qwen Code", "@qwen-code/qwen-code", "qwen", "cli-entry.js")]
-    [InlineData("v16", "OpenClaw", "openclaw", "openclaw", "openclaw.mjs")]
-    [InlineData("v19", "Gemini CLI", "@google/gemini-cli", "gemini", "bundle/gemini.js")]
-    [InlineData("v21", "Cline", "cline", "cline", "./bin/cline")]
-    public async Task GlobalPackageRequiresTheDeclaredCommandTarget(string variant, string product, string identity,
-        string command, string target)
+    [Fact]
+    public void ActiveNpmRulesMatchTheRecordedPackageIdentities()
     {
-        var reads = new Reads { Prefixes = [@"E:\ExampleOther", @"F:\ExampleGlobal", @"G:\ExampleIncomplete"] };
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(ReadCatalogue());
+        var sampled = ReadNpmSamples().Select(sample => (sample.Variant, sample.Identity, sample.Command))
+            .Distinct().OrderBy(sample => sample.Identity, StringComparer.Ordinal);
+        var active = catalogue.RulesFor("globalPackage").Select(rule => (rule.Variant, rule.Identity, rule.Command!))
+            .OrderBy(rule => rule.Identity, StringComparer.Ordinal);
+        Assert.Equal(sampled, active);
+    }
+
+    public static TheoryData<string, string, string, string, string> PublishedNpmPackages()
+    {
+        var cases = new TheoryData<string, string, string, string, string>();
+        foreach (var sample in ReadNpmSamples())
+            cases.Add(sample.Variant, sample.Identity, sample.Version, sample.Command, sample.Target);
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(PublishedNpmPackages), DisableDiscoveryEnumeration = true)]
+    public async Task GlobalPackageRequiresTheDeclaredCommandTarget(string variant, string identity,
+        string version, string command, string target)
+    {
+        const string installed = @"F:\ExampleGlobal";
+        const string wrongName = @"E:\ExampleOther";
+        const string missing = @"G:\ExampleIncomplete";
+        const string wrongTarget = @"H:\ExampleWrongTarget";
+        var reads = new Reads { Prefixes = [wrongName, installed, missing, wrongTarget] };
         string package = @"\node_modules\" + identity.Replace('/', '\\');
         string targetPath = "\\" + (target.StartsWith("./", StringComparison.Ordinal) ? target[2..] : target).Replace('/', '\\');
-        reads.AddManifest(@"F:\ExampleGlobal" + package, identity, command, target);
-        reads.AddFile(@"F:\ExampleGlobal" + package + targetPath);
-        reads.AddManifest(@"E:\ExampleOther" + package, identity + "-helper", command, target);
-        reads.AddFile(@"E:\ExampleOther" + package + targetPath);
-        reads.AddManifest(@"G:\ExampleIncomplete" + package, identity, command, target);
-        reads.AddFile(@"G:\ExampleIncomplete\" + command + ".cmd");
+        reads.AddManifest(installed + package, identity, command, target, version: version);
+        reads.AddFile(installed + package + targetPath);
+        reads.AddManifest(wrongName + package, identity + "-helper", command, target, version: version);
+        reads.AddFile(wrongName + package + targetPath);
+        reads.AddManifest(missing + package, identity, command, target, version: version);
+        reads.AddManifest(wrongTarget + package, identity, command, target, version: version);
+        reads.AddFile(wrongTarget + package + @"\example.exe");
+        reads.AddFile(wrongTarget + "\\" + command + ".cmd");
 
         var inventory = await Discover(reads);
         Assert.False(inventory.Partial);
         var row = Assert.Single(inventory.Rows);
-        Assert.Equal((variant, product, "Command line", "F:", "npm", MethodEvidence.Likely),
-            (row.VariantId, row.Product, row.Variant, row.Drive, row.Method, row.Confidence));
+        Assert.Equal((variant, "Command line", "F:", "npm", MethodEvidence.Likely),
+            (row.VariantId, row.Variant, row.Drive, row.Method, row.Confidence));
         Assert.Contains(new TimelineFact("GlobalPackage", null), row.Evidence);
         Assert.Contains(new TimelineFact("TargetCreated", Clue), row.Evidence);
     }
@@ -158,9 +180,24 @@ public sealed class StorageCatalogueCoverageTests
         Assert.Equal(new TimelineFact("TargetCreated", Clue), Assert.Single(row.Evidence));
     }
 
+    private static NpmSample[] ReadNpmSamples()
+    {
+        using var research = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(
+            TrayIconsTests.RepoRoot(), "knowledge", "storage", "research.json")));
+        return research.RootElement.GetProperty("npmSamples").EnumerateArray().Select(sample => new NpmSample(
+            Text(sample, "variant"), Text(sample, "identity"), Text(sample, "version"),
+            Text(sample, "command"), Text(sample, "target"))).ToArray();
+
+        static string Text(JsonElement sample, string name) => Assert.IsType<string>(sample.GetProperty(name).GetString());
+    }
+
+    private sealed record NpmSample(string Variant, string Identity, string Version, string Command, string Target);
+
+    private static StorageInstallationCatalogue? ReadCatalogue() => StorageInstallationCatalogue.Parse(File.ReadAllBytes(
+        Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath)));
+
     private static Task<InstallationInventory> Discover(Reads reads) =>
-        new WindowsStorageDiscovery(reads, _ => StorageInstallationCatalogue.Parse(File.ReadAllBytes(
-            Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath))),
+        new WindowsStorageDiscovery(reads, _ => ReadCatalogue(),
             new StorageDiscoveryGate(), TimeSpan.FromSeconds(5)).ReadInstallationsAsync(default);
 
     private sealed class Reads : IStorageDiscoveryReads
@@ -192,9 +229,14 @@ public sealed class StorageCatalogueCoverageTests
 
         public void AddFile(string path) => _files[path] = new(Clue);
 
-        public void AddManifest(string package, string identity, string command, string target, int padding = 0) =>
+        public void AddManifest(string package, string identity, string command, string target, int padding = 0, string version = "1.0.0") =>
             _files[package + @"\package.json"] =
-                new(Clue, Encoding.UTF8.GetBytes(
-                    $$$"""{"name":"{{{identity}}}","bin":{"{{{command}}}":"{{{target}}}"},"description":"{{{new string('x', padding)}}}"}"""));
+                new(Clue, JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    name = identity,
+                    version,
+                    bin = new Dictionary<string, string> { [command] = target },
+                    description = new string('x', padding)
+                }));
     }
 }

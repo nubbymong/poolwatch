@@ -29,11 +29,11 @@ internal sealed class StorageWatchForm : Form
     private string _knowledgeFeedback = "";
     private bool _checkingKnowledge;
 
-    public StorageWatchForm(StorageWizardSession session, float text = 1f, IStorageCatalogueUpdates? updates = null)
+    public StorageWatchForm(StorageWizardSession session, float text = 1f, IStorageCatalogueUpdates? updates = null, string? knowledgeRevision = null)
     {
         _session = session;
         _updates = updates;
-        _knowledgeRevision = updates?.CurrentRevision(_close.Token);
+        _knowledgeRevision = knowledgeRevision;
         _text = text;
         Icon = TrayIcons.App;
         AutoScaleMode = AutoScaleMode.None;
@@ -131,12 +131,7 @@ internal sealed class StorageWatchForm : Form
             _settingAgent = true;
             try
             {
-                for (int i = 0; i < agent.Choice.Items.Count; i++)
-                {
-                    if (StorageWatchPages.Choice(agent.Choice.Items[i]) != state.Agent) continue;
-                    agent.Choice.SelectedIndex = i;
-                    break;
-                }
+                StorageWatchPages.SyncAgentChoices(agent.Choice, state);
                 agent.Consent.Enabled = state.Agent != AgentChoice.None;
                 agent.Consent.Checked = state.PlanConfirmed;
                 agent.Preview.Enabled = _session.CanPreview;
@@ -177,8 +172,10 @@ internal sealed class StorageWatchForm : Form
         _checkKnowledge.Visible = _knowledgeStatus.Visible = ShowKnowledge;
         _checkKnowledge.Enabled = !_checkingKnowledge;
         if (!ShowKnowledge) return;
-        string version = _knowledgeRevision is { } revision ? $"Storage knowledge {revision}." : "Storage knowledge unavailable.";
-        _knowledgeStatus.Text = $"{version} Checks contact GitHub and send no PC data." +
+        string version = _knowledgeRevision is { } revision
+            ? $"Future checks use knowledge {revision}."
+            : "Knowledge for future checks is unavailable.";
+        _knowledgeStatus.Text = $"{version} Only knowledge updates contact GitHub. They send no PC data." +
             (_knowledgeFeedback.Length == 0 ? "" : " " + _knowledgeFeedback);
     }
 
@@ -197,7 +194,7 @@ internal sealed class StorageWatchForm : Form
         _knowledgeRevision = result.Revision ?? _knowledgeRevision;
         _knowledgeFeedback = result.Outcome switch
         {
-            StorageCatalogueUpdateOutcome.Installed => "Updated for new checks. Existing results are kept.",
+            StorageCatalogueUpdateOutcome.Installed => "Updated. Existing results are kept.",
             StorageCatalogueUpdateOutcome.Current => "No newer knowledge is published.",
             _ => "Couldn’t load a verified update.",
         };

@@ -28,6 +28,11 @@ directories, open source links or import their instructions.
 - Test a positive case, a close alternative that must fail, a missing target and relevant older versions.
   Include other accounts, custom locations and links where relevant. Use fictional Windows records.
   Update the research register with the date and gaps when repeating a source comparison.
+- For global packages, compare the registry entry for the current version with the same version's
+  pinned entry. Save only the package name, version, declared command and relative target alongside
+  its variant and source in `npmSamples`. Tests use those recorded facts with synthetic files, including
+  a missing command target and a similarly named package. Registry metadata cannot prove an actual
+  installation on a user's PC.
 
 ### Recognition and limits
 
@@ -57,8 +62,9 @@ need application code and separate review.
 
 1. Edit the catalogue, increment its `YYYY-MM-DD.N` revision and add sources and tests. Use a positive
    decimal sequence with no leading zero. Use `retired: true` to stop checking an old rule while keeping
-   its meaning for saved evidence. Keep variant IDs and past evidence meanings intact. A correction
-   can retire an old rule and introduce its replacement in one revision.
+   its meaning for saved evidence. Keep variant IDs and the sources of past evidence intact. A correction
+   can retire an old rule, introduce its replacement, narrow a method to unknown or revise which events
+   a timestamp might represent. A pending request keeps the model, effort and evidence guide it started with.
 2. Review the data and check the fixtures in CI. Compute SHA-256 over the exact Git blob bytes of
    `knowledge/storage/installation-catalogue.json`. A Windows checkout can have different line endings.
    The owner makes a normal PGP-signed commit containing those bytes. Its entire message must be

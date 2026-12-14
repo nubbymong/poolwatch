@@ -17,7 +17,7 @@ internal static class StorageWatchSmoke
 
         var example = new Example();
         using var session = new StorageWizardSession(example, new Checkpoint(), upgrade: true);
-        using var form = new StorageWatchForm(session, updates: new ExampleUpdates(example.Revision));
+        using var form = new StorageWatchForm(session, updates: new ExampleUpdates(example.Revision), knowledgeRevision: example.Revision);
         form.Show();
         foreach (var step in Enum.GetValues<StorageStep>())
         {
@@ -103,7 +103,6 @@ internal static class StorageWatchSmoke
 
     private sealed class ExampleUpdates(string revision) : IStorageCatalogueUpdates
     {
-        public string CurrentRevision(CancellationToken stop) => revision;
         public Task<StorageCatalogueUpdateResult> CheckAsync(CancellationToken stop) =>
             Task.FromResult(new StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcome.Current, revision));
     }

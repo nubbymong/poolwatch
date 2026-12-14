@@ -40,7 +40,11 @@ public sealed class StorageAgentEvidenceTests
         new("PackageDate", "packageRegistration", ["registration", "servicing"]),
         new("TargetCreated", "fileMetadata", ["creation", "copy", "update"]),
     ],
-    [new(2, "WSL 2")], []);
+    [new(2, "WSL 2")],
+    [
+        new("v04", "Example Model", "Max"),
+        new("v06", "Example Other Model", "High")
+    ]);
 
     private static StorageBaseline Snapshot() => new()
     {
@@ -79,6 +83,8 @@ public sealed class StorageAgentEvidenceTests
         Assert.DoesNotContain("Fixture private", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Q:", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("NotInUse", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Example Model", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Max", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
