@@ -44,10 +44,14 @@
   <ItemGroup>
     <!-- The guide for a user's AI assistant (Engine/AgentsGuide.cs): written into the data folder and every export. -->
     <EmbeddedResource Include="Assets\AGENTS.md" LogicalName="AGENTS.md" />
+    <Content Include="..\..\knowledge\storage\installation-catalogue.json" Link="knowledge\storage\installation-catalogue.json"
+             TargetPath="knowledge\storage\installation-catalogue.json" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup>
     <!-- Shared 1.0 artwork. About and setup use the banner. Window icons use the key, tray icons add state badges. -->
     <EmbeddedResource Include="Assets\companion-banner.png" LogicalName="companion-banner.png" />
+    <EmbeddedResource Include="..\..\docs\brand\poolwatch-emblem-512.png" LogicalName="poolwatch-emblem.png" />
     <EmbeddedResource Include="Assets\poolwatch.ico" LogicalName="poolwatch.ico" />
     <EmbeddedResource Include="Assets\tray-healthy.ico" LogicalName="tray-healthy.ico" />
     <EmbeddedResource Include="Assets\tray-warning.ico" LogicalName="tray-warning.ico" />

@@ -33,7 +33,7 @@ $stage = Join-Path $Out 'stage'
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item -Path (Join-Path $Publish '*') -Destination $stage -Recurse
 Copy-Item -Destination $stage -Path "$PSScriptRoot\chatgpt-no-shader-cache.ps1", "$repo\src\PoolWatch\Assets\AGENTS.md", "$repo\LICENSE", "$repo\THIRD-PARTY-NOTICES.md"
-Copy-Item -LiteralPath "$PSScriptRoot\poolwatch-small-124x124.png" -Destination (Join-Path $stage 'poolwatch.png')
+Copy-Item -LiteralPath "$PSScriptRoot\poolwatch-notification-124x124.png" -Destination (Join-Path $stage 'poolwatch.png')
 if ($SignTool) {
     & $SignTool sign /fd sha256 /tr http://ts.ssl.com /td sha256 /sha1 $Thumbprint "$stage\chatgpt-no-shader-cache.ps1"
     if ($LASTEXITCODE -ne 0) { throw "signtool failed on the launcher script (exit $LASTEXITCODE)" }

@@ -10,6 +10,7 @@ internal enum SetupIcon
     Doc, Record, Lock,
     /// <summary>The small arrow before "Why?": closed, and open.</summary>
     ChevronRight, ChevronDown,
+    Drive, Folder, Branch, Activity, Info, Arrow,
 }
 
 /// <summary>
@@ -55,6 +56,12 @@ internal static class SetupIcons
         [SetupIcon.Lock] = new(20, 1.5f, [R(4.5f, 9, 11, 8, 1.5f), P("M7 9V6.5a3 3 0 0 1 6 0V9")]),
         [SetupIcon.ChevronRight] = new(20, 2.4f, [P("M8 5.5l4.5 4.5L8 14.5")]),
         [SetupIcon.ChevronDown] = new(20, 2.4f, [P("M5.5 8l4.5 4.5L14.5 8")]),
+        [SetupIcon.Drive] = new(20, 1.5f, [R(2.5f, 5, 15, 10, 2), P("M3 11h14M13.5 13h1")]),
+        [SetupIcon.Folder] = new(20, 1.5f, [P("M2.5 6V5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h6A1.5 1.5 0 0 1 17.5 7v7A1.5 1.5 0 0 1 16 15.5H4A1.5 1.5 0 0 1 2.5 14V6z")]),
+        [SetupIcon.Branch] = new(20, 1.5f, [C(5, 4, 2), C(5, 16, 2), C(15, 5, 2), P("M5 6v8m0-3h5a5 5 0 0 0 5-4")]),
+        [SetupIcon.Activity] = new(20, 1.5f, [P("M2 10h4l2-5 3 10 3-6 1 1h3")]),
+        [SetupIcon.Info] = new(20, 1.5f, [C(10, 10, 7.5f), P("M10 9.5v4M10 6.5v.01")]),
+        [SetupIcon.Arrow] = new(20, 1.5f, [P("M3 10h14m-5-5 5 5-5 5")]),
     };
 
     /// <summary>Every icon's paths, read once (the tests read each, so a path that cannot be read fails there).</summary>

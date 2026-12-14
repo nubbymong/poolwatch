@@ -1,5 +1,111 @@
 # Knowledge packs
 
+## Storage Watch
+
+The [installation catalogue](../knowledge/storage/installation-catalogue.json) is the source of truth for
+what the app can recognise. Storage Watch reads it as data. Its contents can change without releasing the
+app. The catalogue shipped with the installer works offline. **Check for knowledge updates** is a separate
+choice from release notices. It never starts a local check or changes a saved finding.
+
+### Research and evidence
+
+The [research register](../knowledge/storage/research.json) records the sources we compared and the
+product families where names alone would mislead. It is for maintainers. The app does not fetch the
+directories, open source links or import their instructions.
+
+- Find candidates in the [ACP registry](https://agentclientprotocol.com/get-started/registry) and
+  [Vercel Skills agent definitions](https://github.com/vercel-labs/skills/blob/b14127fc07f7be45a240cc8b3ba0b4fe807707b7/src/agents/definitions.ts).
+  ACP indexes protocol integrations, including adapters. A skills directory can survive an uninstall.
+  Neither source can tell us which products a person has installed. The two lists overlap.
+- Check the vendor's instructions and release or installer source for each variant. Compare them with
+  the published package, [WinGet manifests](https://github.com/microsoft/winget-pkgs) and Windows records.
+  For example, [GitHub's CLI instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)
+  cover multiple routes. Its [desktop app](https://github.com/github/app) needs a separate rule.
+  Public issues can reveal a changed path. Look for corroboration before using a report as an identifier.
+- Keep each variant's ID stable. Record the brand, product, variant, exact evidence and source URLs.
+  A change in branding can use a new identity while a retired rule preserves the previous one.
+  A user saying a tool is in use is separate from evidence of installation.
+- Test a positive case, a close alternative that must fail, a missing target and relevant older versions.
+  Include other accounts, custom locations and links where relevant. Use fictional Windows records.
+  Update the research register with the date and gaps when repeating a source comparison.
+- For global packages, compare the registry entry for the current version with the same version's
+  pinned entry. Save only the package name, version, declared command and relative target alongside
+  its variant and source in `npmSamples`. Tests use those recorded facts with synthetic files, including
+  a missing command target and a similarly named package. Registry metadata cannot prove an actual
+  installation on a user's PC.
+
+### Recognition and limits
+
+| Built-in check | Evidence required | What it establishes |
+|---|---|---|
+| Windows package | Exact package family and an expected installed file | A registered copy. A package alone cannot prove a Store install. |
+| Windows installation record | Name, publisher, installation location and expected program | A matching installed layout. Several installers can create the same record. |
+| Known location | A product-specific target under a fixed user folder. Script launchers also need their specified companion file. | A matching location. Custom folders and links can be missed. |
+| Global package | Exact package name in a known prefix, declared command and its local target | The layout suggests npm. The app never starts npm or relies on it being on PATH. |
+
+The initial catalogue covers ChatGPT desktop, Codex CLI, Claude desktop, Claude Code CLI, GitHub Copilot
+desktop and CLI, OpenCode CLI, Antigravity IDE, Qwen Code CLI, OpenClaw Windows Hub and CLI, Hermes Agent
+desktop and CLI, Gemini CLI, Cursor IDE and Cline CLI. A match on one variant never establishes a second one.
+For example, [Qwen's installer](https://github.com/QwenLM/qwen-code/blob/v0.29.9/scripts/installation/install-qwen-standalone.bat)
+can put the CLI outside npm. A shared Node executable alone would identify neither the product nor the method.
+
+Editor extensions, nonstandard prefixes, portable copies, custom locations, other accounts and guests can
+be missed. WSL registration does not establish an installation inside Linux. See the
+[technical notes](TECHNICAL.md#storage-watch-in-beta-2) for file and date limits.
+
+The catalogue contains the WSL labels, evidence meanings and recommended model and effort for the
+supported review tools. A pack cannot add a new way to read Windows, start a tool, expand the set of
+review providers, change the instructions sent to an agent or supply executable commands. Those changes
+need application code and separate review.
+
+An optional top-level `metadata` object can hold descriptive information that has no effect on matching.
+Keep every behaviour field explicit. Ignoring an unfamiliar condition could otherwise make a rule match
+too many copies. A new kind of condition needs an updated reader.
+
+The compatibility tests compare the deployed file with the previous catalogue in the test fixtures
+and reload a saved setup. The first reference is the beta 2 development catalogue from commit
+`0a21670`. Beta 1 had no Storage Watch catalogue. When preparing a later version, retain compatibility
+with the last shipped catalogue and any independently published rules. Use a copy from the previous tag
+as the next reference. Keep earlier saved-data tests for formats still supported.
+
+### Publish knowledge independently
+
+1. Edit the catalogue, increment its `YYYY-MM-DD.N` revision and add sources and tests. Use a positive
+   decimal sequence with no leading zero. Use `retired: true` to stop checking an old rule while keeping
+   its meaning for saved evidence. Keep variant IDs and the sources of past evidence intact. A correction
+   can retire an old rule, introduce its replacement, narrow a method to unknown or revise which events
+   a timestamp might represent. A pending request keeps the model, effort and evidence guide it started with.
+2. Review the data and check the fixtures in CI. Compute SHA-256 over the exact Git blob bytes of
+   `knowledge/storage/installation-catalogue.json`. A Windows checkout can have different line endings.
+   The owner makes a normal PGP-signed commit containing those bytes. Its entire message must be
+   `Approve AI Dev Companion storage knowledge <digest>`, substituting the 64 lowercase hex digits.
+   The approval is for this file alone. Keep the signed commit accessible on GitHub.
+3. In a reviewed change to main, set `knowledge/storage/approved.json` to the single field
+   `{"commit":"<sha>"}`, replacing the placeholder with the approval commit's full 40 lowercase hex
+   digits. Use the original signed commit, even when merging by squash. A missing pointer means no
+   independent update is published. No tag, installer, release or GitHub Actions change is needed.
+4. Verify the older app on a test machine. Check the displayed revision, run the manual update, reopen
+   offline, and check the revision and earlier inventory again. Use **Check again** before confirmation
+   to try the new rules. To correct an already published pack, release the correction with a higher
+   revision. Removing the pointer cannot retract a copy already accepted.
+
+The app checks the pointer on main, then [GitHub's verification record](https://docs.github.com/en/rest/commits/commits#list-commits)
+and the file from that exact commit. It requires matching owner identities, the signed digest and a compatible
+revision. This trusts GitHub's verification over HTTPS. There is no separate local PGP keyring or automatic
+revocation. The parser checks the data even after verification. The entire file is limited to 128 KiB.
+There are separate limits for historical entries and active checks. Retired rules consume no discovery reads.
+
+The app keeps the verified bytes in `storage-knowledge.pack` in the protected data folder. A separate
+checksum protects the header containing the accepted revision and the catalogue digest. Rejected or
+interrupted updates leave the file in place. The bundled copy is available offline.
+
+If a newer app cannot read the saved catalogue, or the body is damaged, the valid header still records
+the highest revision it accepted. A verified, compatible update above that revision can replace the file.
+If the header itself is unreadable or the path is unsafe, the app refuses replacement. The folder's
+Windows access controls protect the file from replacement by a regular user.
+
+## Memory Watch
+
 A knowledge pack describes one known cause of kernel pool growth: what it is, the evidence that shows it on a PC, what
 helps, where to read more, and who found it. The packs live in [`knowledge/`](../knowledge), one JSON file per known
 issue, and are built into PoolWatch. Anyone can add one with a pull request, or describe one with the
@@ -125,4 +231,4 @@ PoolWatch runs as administrator, so it reads each pack as untrusted, even though
   condition and match on the rest of the rule alone;
 - a pack that fails a check is left out whole, with the reason in the log; the other packs are not affected.
 
-The packs ship inside PoolWatch and change with its releases; PoolWatch does not download packs.
+These Memory Watch packs still ship inside the app. The Storage Watch update does not replace them.

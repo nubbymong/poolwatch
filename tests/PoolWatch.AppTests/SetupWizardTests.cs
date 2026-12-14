@@ -1922,9 +1922,10 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     [Fact]
     public void AHeldEnterActsOnceAndItsRepeatsAreSwallowed()
     {
-        var processCmdKey = typeof(SetupWizardForm).GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+        var processCmdKey = typeof(Form).GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
             [typeof(Message).MakeByRefType(), typeof(Keys)])!;
         using var form = new SetupWizardForm(new FakeHost(Busy()), firstRun: true, advanced: false);
+        Assert.Same(TrayIcons.App, form.Icon);
         _ = form.Handle;
         const int keyDown = 0x100, keyUp = 0x101;
         const long fresh = 1, repeat = 1 | 1L << 30, letGo = 1 | 1L << 30 | 1L << 31; // lParam: count 1, the key was down, it goes up
@@ -2596,14 +2597,19 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal(SystemInformation.GetVerticalScrollBarWidthForDpi(144), new SetupScale(144, 1, 144).ScrollBarWidth);
     }
 
-    [Fact]
-    public void TheSetupWindowFitsAWorkingAreaOf1024By600()
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    public void TheSetupWindowFitsAWorkingAreaOf1024By600(float textScale)
     {
-        using var form = new SetupWizardForm(new FakeHost(Busy()), firstRun: true, advanced: false);
-        _ = form.Handle;
+        using var form = new SetupWizardForm(new FakeHost(Busy()), firstRun: true, advanced: false, text: textScale);
         var area = new Rectangle(0, 40, 1024, 600);
         form.FitTo(area);
-        Assert.True(area.Contains(form.Bounds), $"the window at {form.Bounds} is outside {area}");
+        Assert.True(area.Contains(form.Bounds), $"At {textScale:P0}, the window {form.Bounds} is outside {area} before it opens.");
+
+        _ = form.Handle;
+        form.FitTo(area);
+        Assert.True(area.Contains(form.Bounds), $"At {textScale:P0}, the window {form.Bounds} is outside {area} with a handle.");
         Assert.Equal(SetupText.WindowTitle, form.Text);
         Assert.Same(TrayIcons.App, form.Icon); // the app's icon (the binoculars, no state dot), as the main window has it
     }

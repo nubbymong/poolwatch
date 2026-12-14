@@ -8,8 +8,12 @@ grow and can clear the standby cache. You choose which fixes to apply and can re
 **Current stable release:** PoolWatch 1.1.2. Get the signed `PoolWatch-v1.1.2-setup-win-x64.exe` from
 [Latest release](https://github.com/nubbymong/poolwatch/releases/latest).
 
-**Opt-in preview:** AI Dev Companion 1.2.0-beta.1 updates PoolWatch in place on Windows 11. See the
-[releases list](https://github.com/nubbymong/poolwatch/releases) for availability.
+**Windows 11 preview.** See the [releases list](https://github.com/nubbymong/poolwatch/releases) for
+published builds. The preview upgrades PoolWatch in place.
+
+**In 1.2.0-beta.2** · **Memory Watch** keeps the existing PoolWatch tools and settings.
+[Storage Watch](docs/USER-GUIDE.md#storage-watch) adds a one-time review of installed coding tools. You can
+pause at any step. Memory Watch keeps working while you decide whether to finish.
 
 <p align="center">
   <a href="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img alt="Tests on main: status" src="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
@@ -214,11 +218,18 @@ signed build provenance, a record of the commit and the workflow run that built 
 
 ## Privacy
 
-**Nothing leaves your PC except the update check**, which is on by default and easy to turn off. Once a day,
-the app asks GitHub whether a newer stable release is out:
+You can finish Storage Watch setup offline. **Check for knowledge updates** asks GitHub for
+[reviewed detection rules](docs/knowledge-packs.md#storage-watch) when you click it. GitHub sees your IP
+address. The app sends no inventory, paths, usage answers or account details. A knowledge update never
+starts a search. If you choose an agent review, you send the installation summary to your own agent.
+[Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you share it.
+
+The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer
+stable release is out.
 
 - It sends one request for the app's latest release on GitHub, which carries the app's own version in its
-  User-Agent line (`PoolWatch/1.1.2` on stable, `PoolWatch/1.2.0-beta.1` in the preview). No sign-in, no cookies, nothing about you or your PC. The full request is in
+  User-Agent line (`PoolWatch/1.1.2` on stable, `PoolWatch/1.2.0-beta.2` in this build). No sign-in,
+  no cookies, nothing about you or your PC. The full request is in
   [SECURITY.md](SECURITY.md#security-model).
 - GitHub sees your IP address and the time, as it does for any web page.
 - The first check waits until you have finished setup; its last step has the switch.
@@ -275,7 +286,7 @@ an export before you post it.
 Install 1.1.2 before the planned GitHub repository rename to keep update notices working. If you are on an older
 version when the repository moves, find the current installer in GitHub Releases and run it manually.
 
-### AI Dev Companion 1.2.0-beta.1
+### AI Dev Companion preview
 
 Find the preview installer in the [GitHub releases list](https://github.com/nubbymong/poolwatch/releases). Choose it manually to opt in.
 It requires Windows 11 build 22000 or later and administrator rights. The installer updates an existing PoolWatch

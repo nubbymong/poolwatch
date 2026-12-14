@@ -94,7 +94,7 @@ public class TrayIconsTests
                 if (System.Text.RegularExpressions.Regex.IsMatch(line, @"(^|[\s{,])Icon = TrayIcons\."))
                     Assert.True(line.Contains("Icon = TrayIcons.App", StringComparison.Ordinal), $"{Path.GetFileName(file)} gives a window a tray state's icon: {line.Trim()}");
         foreach (var file in new[] { "ActiveChangesForm.cs", "AgentPromptWindow.cs", "InstructionsDialog.cs", "ReportIssueDialog.cs", "PromptDialog.cs",
-                                     Path.Combine("Setup", "SetupWizardForm.cs"), Path.Combine("Setup", "HowItWorksForm.cs") })
+                                     Path.Combine("Setup", "WizardWindow.cs"), Path.Combine("Setup", "HowItWorksForm.cs") })
             Assert.Contains("Icon = TrayIcons.App", File.ReadAllText(Path.Combine(ui, file)));
     }
 

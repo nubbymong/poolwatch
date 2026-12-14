@@ -64,11 +64,16 @@ public sealed class AgentsGuideTests : IDisposable
     [Fact]
     public void TheGuideAndAboutSayThatGitHubSeesTheAddressTheUpdateCheckComesFrom()
     {
-        // The one connection PoolWatch makes itself carries nothing about the PC, but GitHub still sees where it comes from.
+        // Both GitHub checks keep the local inventory private. GitHub still sees the network address.
         string guide = AgentsGuide.Text.ReplaceLineEndings(" ");
         Assert.Contains("api.github.com", guide);
         Assert.Contains("GitHub sees the IP address it comes from", guide);
         Assert.Contains("GitHub sees your IP address", Ui.AboutDialog.Network);
+        Assert.Contains("Storage Watch", guide);
+        Assert.Contains("knowledge", guide);
+        Assert.Contains("Storage Watch", Ui.AboutDialog.Network);
+        Assert.Contains("knowledge", Ui.AboutDialog.Network);
+        Assert.DoesNotContain("only connection", Ui.AboutDialog.Network);
     }
 
     [Fact]

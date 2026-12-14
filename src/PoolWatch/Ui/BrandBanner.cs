@@ -33,7 +33,11 @@ internal sealed class BrandBanner : Control
     {
         if (highContrast || size.Width < 1 || size.Height < 1) return null;
         using var stream = typeof(BrandBanner).Assembly.GetManifestResourceStream("companion-banner.png");
-        if (stream is null) return null;
+        return stream is null ? null : ScaleArtwork(stream, size);
+    }
+
+    internal static Bitmap ScaleArtwork(Stream stream, Size size)
+    {
         using var source = Image.FromStream(stream);
         var copy = new Bitmap(size.Width, size.Height);
         try

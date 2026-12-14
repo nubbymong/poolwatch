@@ -348,8 +348,8 @@ internal static class NoFollow
         return SetFileInformationByHandle(h, FileDispositionInfo, ref disposition, Marshal.SizeOf<FILE_DISPOSITION_INFO>());
     }
 
-    /// <summary>Renames the handle's entry (the handle needs DELETE): a link is renamed itself, never its target. Fails if the new name exists.</summary>
-    public static bool Rename(SafeFileHandle h, string newFullPath)
+    /// <summary>Renames the handle's entry (the handle needs DELETE). An existing destination can be replaced explicitly.</summary>
+    public static bool Rename(SafeFileHandle h, string newFullPath, bool replaceExisting = false)
     {
         // FILE_RENAME_INFO (64-bit): ReplaceIfExists (4 with padding) | pad 4 | RootDirectory (8) | FileNameLength (4) | FileName.
         byte[] name = System.Text.Encoding.Unicode.GetBytes(newFullPath);
@@ -358,6 +358,7 @@ internal static class NoFollow
         try
         {
             for (int i = 0; i < size; i++) Marshal.WriteByte(buf, i, 0);
+            if (replaceExisting) Marshal.WriteByte(buf, 0, 1);
             Marshal.WriteInt32(buf, 16, name.Length);
             Marshal.Copy(name, 0, buf + 20, name.Length);
             return SetFileInformationByHandle(h, FileRenameInfo, buf, size);

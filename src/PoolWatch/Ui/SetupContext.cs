@@ -17,6 +17,8 @@ internal interface IShell
 {
     /// <summary>Shows the main window in Advanced view on a tab: 0 Pool causes, 1 Services, 2 Tasks and startup apps.</summary>
     void ShowAdvanced(int tab);
+    void ShowMemoryWatch() { }
+    void ShowStorageWatch() { }
     /// <summary>Opens the AppData links window (the tray app's; a shell without it, as the tests' are, does nothing).</summary>
     void ShowAppDataLinks() { }
     void ShowActiveChanges();

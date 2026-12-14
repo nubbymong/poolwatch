@@ -33,12 +33,11 @@ internal sealed class AboutDialog : Form
         "On its own it only secures its data folder and removes an older PoolWatch's unused clear-cache tasks. Active changes " +
         "lists every lasting change, with a way to put it back; SECURITY.md in the source repository lists every action.";
 
-    /// <summary>What goes over the network: the update check, the one connection PoolWatch makes itself, and pages the browser opens.</summary>
+    /// <summary>GitHub checks and links the user can open in a browser.</summary>
     internal const string Network =
-        "AI Dev Companion sends nothing about your PC and has no telemetry. The only connection it makes itself is the daily check for a " +
-        "new version on GitHub, which you can turn off in Set up AI Dev Companion or in Settings; GitHub sees your IP address, as it does for any " +
-        "web page. Report an issue and the links below open a page in your " +
-        "browser; Report an issue copies its text for you to paste into GitHub's form, and nothing is public until you submit it.";
+        "The daily GitHub check for app updates can be turned off in Settings. Storage Watch checks GitHub for new knowledge " +
+        "only when you ask. GitHub sees your IP address. Neither check sends details about your PC. There is no telemetry. " +
+        "Links open in your browser. Report an issue copies text for you to paste. It becomes public only when you submit it.";
 
     private readonly ToolTip _tips = new();
     private readonly List<LinkLabel> _credits = [];

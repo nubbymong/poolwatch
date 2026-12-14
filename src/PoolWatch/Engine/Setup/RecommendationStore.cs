@@ -24,6 +24,7 @@ internal sealed class RecommendationStore
     private readonly Func<Moment> _clock;
     private readonly object _lock = new();
     private DateTime? _completedUtc, _recordsChosenUtc;
+    private bool _legacyStorageWelcome;
     private Dictionary<string, Moment> _dismissed = new(StringComparer.Ordinal);
     private HashSet<string> _hiddenFeatures = new(StringComparer.Ordinal);
 
@@ -40,6 +41,9 @@ internal sealed class RecommendationStore
     private string StoreFile => _paths.Guard.CheckReal(Path.Combine(_paths.DataRoot, FileName));
 
     public bool GuideCompleted { get { lock (_lock) return _completedUtc is not null; } }
+
+    /// <summary>Whether the Storage Watch introduction should recap the earlier app for a returning user.</summary>
+    public bool ShowLegacyStorageWelcome { get { lock (_lock) return _legacyStorageWelcome; } }
 
     public void MarkGuideCompleted(DateTime utc)
     {
@@ -129,6 +133,8 @@ internal sealed class RecommendationStore
             if (root.ValueKind != JsonValueKind.Object) return;
             if (root.TryGetProperty("guideCompletedUtc", out var c) && c.ValueKind == JsonValueKind.String && c.TryGetDateTime(out var completed))
                 _completedUtc = completed.ToUniversalTime();
+            _legacyStorageWelcome = _completedUtc is not null &&
+                (!root.TryGetProperty("legacyStorageWelcome", out var welcome) || welcome.ValueKind == JsonValueKind.True);
             if (root.TryGetProperty("recordsChosenUtc", out var r) && r.ValueKind == JsonValueKind.String && r.TryGetDateTime(out var chosen))
                 _recordsChosenUtc = chosen.ToUniversalTime();
             if (root.TryGetProperty("dismissed", out var d) && d.ValueKind == JsonValueKind.Object)
@@ -159,6 +165,7 @@ internal sealed class RecommendationStore
             {
                 version = 1,
                 guideCompletedUtc = _completedUtc?.ToString("o", CultureInfo.InvariantCulture),
+                legacyStorageWelcome = _legacyStorageWelcome,
                 recordsChosenUtc = _recordsChosenUtc?.ToString("o", CultureInfo.InvariantCulture),
                 dismissed = _dismissed.ToDictionary(kv => kv.Key, kv => kv.Value.Utc.ToString("o", CultureInfo.InvariantCulture)),
                 hiddenFeatures = _hiddenFeatures.Order(StringComparer.Ordinal).ToList(),

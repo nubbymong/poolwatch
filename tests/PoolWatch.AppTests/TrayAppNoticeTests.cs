@@ -550,11 +550,27 @@ public sealed class TrayAppNoticeTests
         Assert.Single(lines, l => l.StartsWith(@"Source: ""{#PublishDir}\*""", StringComparison.Ordinal) && l.Contains(@",\poolwatch.png""; ", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, l => l.Contains("poolwatch.ico", StringComparison.Ordinal) && !l.StartsWith("SetupIconFile=", StringComparison.Ordinal));
         Assert.Contains($@"Name: ""{{autoprograms}}\PoolWatch""; Filename: ""{{app}}\PoolWatch.exe""; AppUserModelID: ""{id}""", lines);
-        // build.ps1 stages it under that name from the emblem the setup's pages show, a PNG.
-        Assert.Contains(@"Copy-Item -LiteralPath ""$PSScriptRoot\poolwatch-small-124x124.png"" -Destination (Join-Path $stage 'poolwatch.png')",
-            File.ReadAllText(Path.Combine(root, "installer", "build.ps1")));
-        byte[] png = File.ReadAllBytes(Path.Combine(root, "installer", "poolwatch-small-124x124.png"));
+        // Windows notices keep the full-size key in a file separate from the padded wizard artwork.
+        const string icon = "poolwatch-notification-124x124.png";
+        const string wizardDirective = "WizardSmallImageFile=";
+        string wizardImages = Assert.Single(lines, line => line.StartsWith(wizardDirective, StringComparison.Ordinal));
+        Assert.DoesNotContain(icon, wizardImages[wizardDirective.Length..].Split(','));
+        const string stageDestination = " -Destination (Join-Path $stage 'poolwatch.png')";
+        string stageCopy = Assert.Single(File.ReadLines(Path.Combine(root, "installer", "build.ps1")),
+            line => line.EndsWith(stageDestination, StringComparison.Ordinal));
+        Assert.Equal($@"Copy-Item -LiteralPath ""$PSScriptRoot\{icon}""{stageDestination}", stageCopy);
+
+        string iconPath = Path.Combine(root, "installer", icon);
+        byte[] png = File.ReadAllBytes(iconPath);
         Assert.Equal(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A }, png[..8]);
+        using var image = new Bitmap(iconPath);
+        const int side = 124;
+        Assert.Equal((side, side), (image.Width, image.Height));
+        var edge = Enumerable.Range(0, side);
+        Assert.Contains(edge, x => image.GetPixel(x, 0).A > 0);
+        Assert.Contains(edge, x => image.GetPixel(x, side - 1).A > 0);
+        Assert.Contains(edge, y => image.GetPixel(0, y).A > 0);
+        Assert.Contains(edge, y => image.GetPixel(side - 1, y).A > 0);
         // The end-to-end test: the file is installed, the entry has these values after the install, and it is gone after
         // the uninstall.
         string e2e = File.ReadAllText(Path.Combine(root, "ci", "installer-e2e.ps1"));

@@ -6,6 +6,7 @@ using PoolWatch.Engine;
 using PoolWatch.Engine.Changes;
 using PoolWatch.Headless;
 using PoolWatch.Ui.Setup;
+using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.Ui;
 
@@ -81,7 +82,7 @@ internal static class UiRunner
                 try
                 {
                     string dir = paths.EnsureDir(Path.Combine(paths.OutDir ?? paths.DataRoot, "screenshots"));
-                    var (files, smokeStats) = await Smoke(app, engine, analysis, paths, dir);
+                    var (files, smokeStats) = await Smoke(app, engine, analysis, paths, dir, storageScreenshots: secs < 300);
                     File.WriteAllText(paths.Guard.CheckReal(Path.Combine(dir, "smoke.json")), JsonSerializer.Serialize(smokeStats, new JsonSerializerOptions { WriteIndented = true }));
                     log.Info("ui smoke: " + string.Join(", ", files.Select(Path.GetFileName)));
                 }
@@ -120,7 +121,8 @@ internal static class UiRunner
     /// where the steady peak was 86 to 96 MB, held against the 100 MB budget. Each window made for the test is closed
     /// again, so at the end only the main window is open.
     /// </summary>
-    private static async Task<(List<string> files, object stats)> Smoke(TrayApp app, MonitorEngine engine, AnalysisPipeline analysis, AppPaths paths, string dir)
+    private static async Task<(List<string> files, object stats)> Smoke(TrayApp app, MonitorEngine engine, AnalysisPipeline analysis, AppPaths paths,
+        string dir, bool storageScreenshots)
     {
         app.Form.StopSoakCycle(); // the UI soak's walk: its last step is due with this timer's tick
         // PoolWatch's own cost as About judges it, read before this walk adds its own (the UI soak checks it).
@@ -199,6 +201,7 @@ internal static class UiRunner
         // The tray menu's Settings... clicked as a user would, the main window hidden in the Simple view (whose header has no
         // Settings button): Settings opens on its own, centred on the screen, with a taskbar button; it is closed again.
         var traySettings = app.SettingsFromTrayForTest();
+        if (storageScreenshots) await StorageWatchSmoke.Capture((window, name) => Shot(window, name));
 
         // The tray icon's colour and what decides it (UiData.State), under one lock so no sample comes between them (the
         // lock is re-entrant, and UiData.State takes it too).

@@ -270,6 +270,36 @@ public sealed class InstallerPagesTests
         return misread;
     }
 
+    [Theory]
+    [InlineData(58, 7)]
+    [InlineData(77, 9)]
+    [InlineData(97, 12)]
+    [InlineData(124, 15)]
+    public void TheCornerImageHasAnEvenTransparentMargin(int side, int margin)
+    {
+        string file = $"poolwatch-small-{side}x{side}.png";
+        Assert.Contains(file, Entry("Setup", "WizardSmallImageFile").Split(','));
+        using var image = new Bitmap(Path.Combine(RepoDir(), "installer", file));
+        Assert.Equal((side, side), (image.Width, image.Height));
+
+        int left = side, top = side, right = -1, bottom = -1;
+        for (int y = 0; y < side; y++)
+        {
+            for (int x = 0; x < side; x++)
+            {
+                if (image.GetPixel(x, y).A == 0) continue;
+                left = Math.Min(left, x);
+                top = Math.Min(top, y);
+                right = Math.Max(right, x);
+                bottom = Math.Max(bottom, y);
+            }
+        }
+
+        Assert.True(left <= right && top <= bottom, file + " has no visible artwork");
+        Assert.Equal((Left: margin, Top: margin, Right: margin, Bottom: margin),
+            (Left: left, Top: top, Right: side - 1 - right, Bottom: side - 1 - bottom));
+    }
+
     [Fact]
     public void TheSideAndCornerImagesAreThereAtTheSizesTheirNamesSay()
     {
