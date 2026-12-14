@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using PoolWatch.Ui.Setup;
 
 namespace PoolWatch.Ui.StorageWatch;
@@ -94,40 +95,63 @@ internal sealed class StorageGlyph : Control
 
 internal sealed class StorageAppMark : Control
 {
-    private readonly int _size;
-    private readonly Bitmap? _poolWatch;
+    private readonly Bitmap _artwork;
 
     public StorageAppMark(int size, bool previous = false)
     {
-        _size = size;
         MinimumSize = new Size(0, size);
         SetStyle(ControlStyles.Selectable, false);
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
         AccessibleName = previous ? "PoolWatch app icon" : "AI Dev Companion app icon";
-        if (previous)
+        _artwork = LoadArtwork(new Size(size, size), previous);
+    }
+
+    private static Bitmap LoadArtwork(Size size, bool previous)
+    {
+        string name = previous ? "poolwatch-emblem.png" : "poolwatch.ico";
+        using var resource = typeof(StorageAppMark).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"The embedded artwork {name} is missing.");
+        if (previous) return BrandBanner.ScaleArtwork(resource, size);
+
+        // Read the PNG directly. Icon selects frames using their dimension bytes, where 256 is stored as zero.
+        Span<byte> header = stackalloc byte[6];
+        Span<byte> entry = stackalloc byte[16];
+        resource.ReadExactly(header);
+        int count = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
+        int directoryEnd = header.Length + count * entry.Length;
+        for (int i = 0; i < count; i++)
         {
-            using var resource = typeof(StorageAppMark).Assembly.GetManifestResourceStream("poolwatch-emblem.png");
-            if (resource is not null)
-            {
-                using var image = Image.FromStream(resource);
-                _poolWatch = new Bitmap(image);
-            }
+            resource.ReadExactly(entry);
+            if (entry[0] != 0 || entry[1] != 0) continue;
+
+            int length = BinaryPrimitives.ReadInt32LittleEndian(entry[8..]);
+            int offset = BinaryPrimitives.ReadInt32LittleEndian(entry[12..]);
+            if (length <= 0 || offset < directoryEnd || (long)offset + length > resource.Length) break;
+
+            byte[] png = new byte[length];
+            resource.Position = offset;
+            resource.ReadExactly(png);
+            using var frame = new MemoryStream(png, writable: false);
+            return BrandBanner.ScaleArtwork(frame, size);
         }
+        throw new InvalidDataException("The embedded app icon has no 256-pixel PNG frame.");
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        int extent = Math.Min(Width, _size);
-        var area = new Rectangle((Width - extent) / 2, 0, extent, extent);
-        if (_poolWatch is not null) e.Graphics.DrawImage(_poolWatch, area);
-        else e.Graphics.DrawIcon(TrayIcons.App, area);
+        int size = _artwork.Width;
+        int extent = Math.Min(Width, size);
+        if (extent <= 0) return;
+        int left = (Width - extent) / 2;
+        if (extent == size) e.Graphics.DrawImageUnscaled(_artwork, left, 0);
+        else e.Graphics.DrawImage(_artwork, new Rectangle(left, 0, extent, extent));
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _poolWatch?.Dispose();
+        if (disposing) _artwork.Dispose();
         base.Dispose(disposing);
     }
 }

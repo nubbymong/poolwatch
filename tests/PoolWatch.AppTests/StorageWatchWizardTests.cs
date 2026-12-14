@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Text.Json;
 using PoolWatch.Core.Storage;
@@ -825,6 +826,65 @@ public class StorageWatchWizardTests
         Assert.Contains(all, c => c.AccessibleName == title);
         Click(Assert.Single(all, c => c is Button && c.Text == "Set up"));
         Assert.Equal(StorageStep.Invitation, session.State.Step);
+    }
+
+    [Theory]
+    [InlineData(48, false)]
+    [InlineData(62, false)]
+    [InlineData(93, false)]
+    [InlineData(72, true)]
+    public void WelcomeMarksKeepTheirArtworkAndDetailWhenScaled(int extent, bool previous)
+    {
+        string resource = previous ? "poolwatch-emblem.png" : "poolwatch.ico";
+        using var artwork = typeof(StorageAppMark).Assembly.GetManifestResourceStream(resource)!;
+        using var data = new MemoryStream();
+        artwork.CopyTo(data);
+        byte[] bytes = data.ToArray();
+        // The only PNG in the app icon is its large frame. Find it independently of the icon directory reader.
+        ReadOnlySpan<byte> signature = [137, 80, 78, 71, 13, 10, 26, 10];
+        int pngStart = bytes.AsSpan().IndexOf(signature);
+        Assert.True(pngStart >= 0, $"{resource} has no PNG artwork.");
+        using var png = new MemoryStream(bytes, pngStart, bytes.Length - pngStart, writable: false);
+        using var source = Image.FromStream(png);
+        if (!previous) Assert.Equal(new Size(256, 256), source.Size);
+
+        Color background = Color.FromArgb(238, 243, 235);
+        using var mark = new StorageAppMark(extent, previous) { BackColor = background, Size = new Size(extent + 12, extent) };
+        var target = new Rectangle(6, 0, extent, extent);
+        using var expected = new Bitmap(mark.Width, mark.Height);
+        using (var graphics = Graphics.FromImage(expected))
+        {
+            graphics.Clear(background);
+            graphics.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            graphics.DrawImage(source, target);
+        }
+        using var stretchedIcon = new Bitmap(mark.Width, mark.Height);
+        using (var graphics = Graphics.FromImage(stretchedIcon))
+        {
+            graphics.Clear(background);
+            graphics.DrawIcon(TrayIcons.App, target);
+        }
+        using var actual = new Bitmap(mark.Width, mark.Height);
+        mark.DrawToBitmap(actual, mark.ClientRectangle);
+
+        long renderedError = PixelError(expected, actual);
+        long stretchedError = PixelError(expected, stretchedIcon);
+        Assert.True(renderedError < stretchedError * 0.9,
+            $"At {extent}px, the painted {resource} differs from the large artwork by {renderedError}, versus {stretchedError} for the stretched window icon.");
+    }
+
+    private static long PixelError(Bitmap expected, Bitmap actual)
+    {
+        long distance = 0;
+        for (int y = 0; y < expected.Height; y++)
+        for (int x = 0; x < expected.Width; x++)
+        {
+            var a = expected.GetPixel(x, y);
+            var b = actual.GetPixel(x, y);
+            distance += Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B);
+        }
+        return distance;
     }
 
     private static void Click(Control control) =>
