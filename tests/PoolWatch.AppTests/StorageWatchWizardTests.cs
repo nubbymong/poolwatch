@@ -310,6 +310,44 @@ public class StorageWatchWizardTests
         Assert.False(StorageReview.TryRead(session.State, reply, out _, out _));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GoingBackToInstalledAppsPreservesPendingAndAcceptedAgentReviews(bool accepted)
+    {
+        var store = new Store(ForAgent());
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        session.SelectAgent(AgentChoice.Codex);
+        session.Consent(true);
+        Preview(session);
+        string reply = Reply(session.State.RequestId);
+        if (accepted)
+        {
+            await session.NextAsync(reply);
+            Assert.Equal(StorageStep.Review, session.State.Step);
+            Assert.True(session.Back());
+        }
+        var agentReview = session.State;
+
+        Assert.True(session.Back());
+        Assert.True(session.Back());
+        Assert.Equal(StorageStep.InstalledApps, session.State.Step);
+        using var form = new StorageWatchForm(session);
+        Assert.DoesNotContain(Children(form), control => control.Text == "Review results");
+
+        session.ReviewLocally();
+        Assert.Equal(agentReview with { Step = StorageStep.InstalledApps }, store.Value);
+
+        await session.NextAsync();
+        Assert.Equal(StorageStep.CurrentUse, session.State.Step);
+        await session.NextAsync();
+        Assert.Equal(agentReview, session.State);
+        await session.NextAsync(accepted ? "" : reply);
+        Assert.Equal(StorageStep.Review, session.State.Step);
+        Assert.Equal(agentReview.PreviewedRequestId, session.State.PreviewedRequestId);
+        Assert.Equal(2, session.State.Findings.Length);
+    }
+
     [Fact]
     public async Task EveryInstallationMustBeValidatedAndReviewedBeforeConfirmation()
     {
@@ -521,10 +559,12 @@ public class StorageWatchWizardTests
     [Fact]
     public async Task LocalReviewShowsEveryDatedClueBeforeItCanBeSaved()
     {
-        var store = new Store(ForAgent() with { Step = StorageStep.InstalledApps });
+        var store = new Store(new StorageBaseline { Step = StorageStep.FindApps, Environment = EnvironmentFacts });
         using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
         using var form = new StorageWatchForm(session);
 
+        await session.NextAsync();
+        Assert.Equal(StorageStep.InstalledApps, session.State.Step);
         Click(Assert.Single(Children(form), c => c.Text == "Review results"));
         Assert.Equal(StorageStep.Review, session.State.Step);
         Assert.Null(store.Value.ConfirmedUtc);
@@ -608,13 +648,50 @@ public class StorageWatchWizardTests
         Assert.Empty(discovery.Calls);
     }
 
-    [Fact]
-    public async Task UnverifiedWindowsAccountCanOnlyCloseWithoutOpeningSetupData()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnreadableProgressCanCheckForKnowledgeUpdatesWithoutRestarting(bool canStartAgain)
     {
-        var store = new Store(At(StorageStep.Confirmed) with { ConfirmedUtc = ConfirmedUtc }) { AccountUnavailable = true };
+        var original = At(StorageStep.Confirmed) with { ConfirmedUtc = ConfirmedUtc };
+        var store = new Store(original) { LoadFailed = true, CanStartAgain = canStartAgain };
+        var updates = new KnowledgeUpdate();
         var discovery = new Discovery();
         using var session = new StorageWizardSession(discovery, store, upgrade: true);
-        using var form = new StorageWatchForm(session);
+        using var form = new StorageWatchForm(session, text: 1.5f, updates: updates);
+        form.FitTo(new Rectangle(0, 0, 1024, 552));
+        var buttons = Children(form).OfType<Button>().Where(WindowFitTests.OwnVisible).Select(control => control.Text);
+        string[] expected = canStartAgain ? ["Check for knowledge updates", "Close", "Start again"] : ["Check for knowledge updates", "Close"];
+        Assert.Equal(expected, buttons.Order(StringComparer.Ordinal));
+        Assert.Equal(0, updates.Checks);
+
+        await CheckKnowledge(form);
+
+        Assert.Equal(1, updates.Checks);
+        Assert.Contains(Children(form).Where(WindowFitTests.OwnVisible), control =>
+            control.Text.Contains("Close and reopen Storage Watch to retry your saved setup", StringComparison.Ordinal));
+        Assert.True(session.LoadFailed);
+        Assert.False(session.CanAdvance);
+        Assert.Equal(1, store.LoadAttempts);
+        Assert.Equal(0, store.RestartAttempts);
+        Assert.Same(original, store.Value);
+        Assert.Empty(discovery.Calls);
+        Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnverifiedWindowsAccountCanOnlyCloseWithoutOpeningSetupData(bool loadFailed)
+    {
+        var store = new Store(At(StorageStep.Confirmed) with { ConfirmedUtc = ConfirmedUtc })
+        {
+            AccountUnavailable = true, LoadFailed = loadFailed,
+        };
+        var updates = new KnowledgeUpdate();
+        var discovery = new Discovery();
+        using var session = new StorageWizardSession(discovery, store, upgrade: true);
+        using var form = new StorageWatchForm(session, updates: updates);
 
         var visibleButtons = Children(form).OfType<Button>().Where(WindowFitTests.OwnVisible);
         Assert.Equal("Close", Assert.Single(visibleButtons).Text);
@@ -623,6 +700,8 @@ public class StorageWatchWizardTests
         Assert.False(session.CanStartAgain);
         Assert.True(session.SaveForLater());
         await session.NextAsync();
+        await CheckKnowledge(form);
+        Assert.Equal(0, updates.Checks);
         Assert.Equal(0, store.LoadAttempts);
         Assert.Empty(discovery.Calls);
     }
@@ -699,8 +778,12 @@ public class StorageWatchWizardTests
         using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
         using var form = new StorageWatchForm(session, textScale);
         var area = new Rectangle(0, 0, width, height);
+        var initial = form.Size;
+        var initialClient = form.ClientSize;
         form.FitTo(area);
-        Assert.True(area.Contains(form.Bounds));
+        Assert.True(area.Contains(form.Bounds),
+            $"At {textScale:P0}, the fitted window {form.Bounds} (client {form.ClientSize}) is outside {area}. " +
+            $"The initial size was {initial} (client {initialClient}).");
 
         foreach (var step in Enum.GetValues<StorageStep>())
         {
@@ -746,6 +829,9 @@ public class StorageWatchWizardTests
 
     private static void Click(Control control) =>
         typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [EventArgs.Empty]);
+
+    private static Task CheckKnowledge(StorageWatchForm form) => (Task)typeof(StorageWatchForm)
+        .GetMethod("CheckKnowledge", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null)!;
 
     private static IEnumerable<Control> Children(Control root)
     {
@@ -797,6 +883,17 @@ public class StorageWatchWizardTests
         {
             Calls.Add("installations");
             return Task.FromResult(NextInventory);
+        }
+    }
+
+    private sealed class KnowledgeUpdate : IStorageCatalogueUpdates
+    {
+        public int Checks { get; private set; }
+
+        public Task<StorageCatalogueUpdateResult> CheckAsync(CancellationToken stop)
+        {
+            Checks++;
+            return Task.FromResult(new StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcome.Installed, "2037-03-15.3"));
         }
     }
 

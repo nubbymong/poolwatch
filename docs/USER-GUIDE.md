@@ -34,6 +34,9 @@ a scan. Before confirming your list, you can go back and choose **Check again** 
 5. **Confirm the inventory and timeline.** Check the dated clues and any agent suggestions before saving.
    A date can reflect a repair, update or file copy. The first installation date may remain unknown.
 
+If saved results won’t open, try **Check for knowledge updates** first. After an update, close and reopen
+Storage Watch to retry your saved setup.
+
 Choose **Start again** to repeat a confirmed check or recover from an unreadable setup. Confirming this
 choice keeps one backup of the current Storage Watch record, replacing any older backup for this account.
 Memory Watch settings and reports stay as they are.

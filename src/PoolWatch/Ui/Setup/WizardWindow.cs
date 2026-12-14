@@ -35,7 +35,11 @@ internal abstract class WizardWindow : Form
 
     internal void FitTo(Rectangle area, Rectangle? over = null)
     {
-        ClientSize = SetupWindowFit.Client(PreferredClient, Size - ClientSize, area);
+        // WinForms can retain the requested client size after clamping the outer window.
+        var frame = SizeFromClientSize(Size.Empty);
+        ClientSize = SetupWindowFit.Client(PreferredClient, frame, area);
+        if (Width > area.Width || Height > area.Height)
+            Size = new Size(Math.Max(1, Math.Min(Width, area.Width)), Math.Max(1, Math.Min(Height, area.Height)));
         Location = SetupWindowFit.Centre(Size, area, over);
         OnFitted();
     }

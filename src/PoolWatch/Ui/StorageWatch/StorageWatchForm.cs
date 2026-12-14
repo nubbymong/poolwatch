@@ -177,8 +177,9 @@ internal sealed class StorageWatchForm : WizardWindow
     private bool CloseOnly => SetupBlocked || _session.State.Step == StorageStep.Confirmed;
     private bool ShowBack => !CloseOnly && _session.State.Step != StorageStep.Welcome;
     private bool ShowSecondary => !CloseOnly || _session.CanStartAgain;
-    private bool ShowKnowledge => !SetupBlocked && _updates is not null && _session.State.Step >= StorageStep.Invitation &&
-        (_session.State.Step != StorageStep.Confirmed || _session.CanStartAgain);
+    private bool ShowKnowledge => !_session.AccountUnavailable && _updates is not null &&
+        (_session.LoadFailed || (_session.State.Step >= StorageStep.Invitation &&
+            (_session.State.Step != StorageStep.Confirmed || _session.CanStartAgain)));
 
     private bool ConfirmStartAgain() => MessageBox.Show(this,
         "Start a new Storage Watch setup? Your current saved setup will replace any earlier backup.", "Start again",
@@ -210,6 +211,7 @@ internal sealed class StorageWatchForm : WizardWindow
         _knowledgeRevision = result.Revision ?? _knowledgeRevision;
         _knowledgeFeedback = result.Outcome switch
         {
+            StorageCatalogueUpdateOutcome.Installed when _session.LoadFailed => "Updated. Close and reopen Storage Watch to retry your saved setup.",
             StorageCatalogueUpdateOutcome.Installed => "Updated. Existing results are kept.",
             StorageCatalogueUpdateOutcome.Current => "No newer knowledge is published.",
             _ => "Couldn’t load a verified update.",

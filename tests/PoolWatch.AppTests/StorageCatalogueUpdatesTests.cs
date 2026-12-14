@@ -438,6 +438,74 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task ARepairedCacheRestoresTheConfirmedCheckpointForADownloadedVariant()
+    {
+        const string account = "Example Storage Account";
+        const string variant = "v31";
+        var first = Updates(ForPack(Pack(Compatible, AddVariant)));
+        string? bundled = Current(first);
+        Assert.NotNull(bundled);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await first.CheckAsync(default)).Outcome);
+        var installed = Assert.IsType<StorageInstallationCatalogue>(first.Current(new(default)));
+        Assert.Equal(Compatible, installed.Revision);
+
+        var clue = new TimelineFact("TargetCreated", new DateOnly(2025, 8, 8));
+        var review = new StorageBaseline
+        {
+            Step = StorageStep.Review,
+            Environment = new([], [], Partial: false),
+            Inventory = new([new("i001", variant, "Example Tool", "Command line", "npm", "Q:", MethodEvidence.Likely,
+                [new("GlobalPackage", null), clue])], Partial: false) { Knowledge = installed.Knowledge },
+            Usage = new() { [variant] = ToolUse.InUse }
+        };
+        var confirmed = StorageReview.Confirm(review, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(StorageStep.Confirmed, confirmed.Step);
+        var store = new StorageStore(_paths, account, first.Current);
+        Assert.True(store.Save(confirmed));
+        string checkpoint = Assert.IsType<string>(store.FilePath);
+        byte[] original = File.ReadAllBytes(checkpoint);
+
+        byte[] damaged = File.ReadAllBytes(CacheFile);
+        damaged[^1] = 0;
+        File.WriteAllBytes(CacheFile, damaged);
+
+        var handler = ForPack(Pack(Future, AddVariant));
+        var repair = Updates(handler);
+        Assert.Equal(bundled, Current(repair));
+        var fallbackStore = new StorageStore(_paths, account, repair.Current);
+        Assert.Equal(StorageStep.Welcome, fallbackStore.Load().Step);
+        Assert.True(fallbackStore.LoadFailed);
+        Assert.Empty(handler.Requests);
+
+        var update = await repair.CheckAsync(default);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, update.Outcome);
+        Assert.Equal(Future, update.Revision);
+        var reopened = new StorageStore(_paths, account, repair.Current);
+        var restored = reopened.Load();
+
+        Assert.False(reopened.LoadFailed);
+        Assert.Equal(StorageStep.Confirmed, restored.Step);
+        Assert.Equal(confirmed.ConfirmedUtc, restored.ConfirmedUtc);
+        Assert.Equal(ToolUse.InUse, restored.Usage[variant]);
+        var row = Assert.Single(restored.Inventory!.Rows);
+        Assert.Equal(variant, row.VariantId);
+        Assert.Contains(clue, row.Evidence);
+        Assert.Equal(original, File.ReadAllBytes(checkpoint));
+        Assert.False(File.Exists(checkpoint + ".previous"));
+
+        static void AddVariant(JsonObject document)
+        {
+            document["variants"]!.AsArray().Add(JsonNode.Parse("""
+                {"id":"v31","brand":"Example","product":"Example Tool","label":"Command line"}
+                """));
+            document["rules"]!.AsArray().Add(JsonNode.Parse("""
+                {"kind":"globalPackage","variant":"v31","identity":"example-tool","method":"npm","command":"example-tool",
+                 "sources":["https://example.invalid/install"]}
+                """));
+        }
+    }
+
+    [Fact]
     public async Task ACacheWithAnInvalidHeaderCannotBeReplaced()
     {
         byte[] pack = Pack(Compatible);

@@ -91,6 +91,7 @@ internal sealed class StorageWizardSession : IDisposable
     public void ReviewLocally()
     {
         if (_disposed || Blocked || Busy || State.Step is not (StorageStep.InstalledApps or StorageStep.CurrentUse or StorageStep.AgentCheck)) return;
+        if (State.PlanConfirmed && State.Step != StorageStep.AgentCheck) return;
         Commit(StorageReview.Consent(State, false) with { Step = StorageStep.Review, Agent = AgentChoice.None });
     }
 

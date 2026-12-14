@@ -93,7 +93,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             case StorageStep.FindApps: InstallationPreflight(page); break;
             case StorageStep.InstalledApps:
                 Inventory(page, state.Inventory);
-                if (state.Inventory is { Rows.Length: > 0 }) Link(page, "Review results", session.ReviewLocally);
+                if (!state.PlanConfirmed && state.Inventory is { Rows.Length: > 0 }) Link(page, "Review results", session.ReviewLocally);
                 break;
             case StorageStep.CurrentUse: agentReview = CurrentUse(page, session); break;
             case StorageStep.AgentCheck: fields = AgentCheck(page, session, preview, viewFindings, editAgent); break;

@@ -31,7 +31,7 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
         if (shell == 0 || GetWindowThreadProcessId(shell, out int pid) == 0 || pid <= 0) return false;
         using var process = SafeProcess.Open(pid, NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION);
         return process is not null && ProcessAccount(NativeMethods.GetCurrentProcess()) is { } account &&
-            account.Equals(ProcessAccount(process.Handle)) && GetShellWindow() == shell &&
+            ProcessAccount(process.Handle) is { } shellAccount && account.Equals(shellAccount) && GetShellWindow() == shell &&
             GetWindowThreadProcessId(shell, out int currentPid) != 0 && currentPid == pid;
     }
 

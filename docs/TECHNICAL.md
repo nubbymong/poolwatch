@@ -70,6 +70,11 @@ answers and accepted findings. An approved request keeps its model, effort and t
 evidence it uses. The app never saves the prompt text or the raw reply. This separates accounts for
 resuming setup. It does not prevent another administrator from reading the data.
 
+A checkpoint can refer to a tool added by a downloaded catalogue. If the cached catalogue becomes
+unreadable, the bundled rules might no longer recognise the saved tool. A verified user can still choose
+**Check for knowledge updates**. After a compatible update, reopening Storage Watch loads the new rules
+and retries the original checkpoint without repeating discovery.
+
 **Start again** asks first. For this account only, it moves the confirmed or unreadable checkpoint to
 a single `.previous` file, replacing the earlier backup. The app checks the file identity and the digest
 of its contents against the loaded copy before setting it aside. A file over 64 KiB, an unsafe location,
