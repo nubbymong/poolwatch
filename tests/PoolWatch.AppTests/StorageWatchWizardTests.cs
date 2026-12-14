@@ -694,6 +694,12 @@ public class StorageWatchWizardTests
         Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
         Assert.Equal(requestId, flow.State.PreviewedRequestId);
         Assert.Equal(prompt, flow.PreviewPrompt());
+        string dated = reply.Replace("\"basis\":\"GlobalPackage\"", "\"basis\":\"GlobalPackage\",\"date\":\"2025-03-02\"",
+            StringComparison.Ordinal);
+        await flow.NextAsync(dated);
+        Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
+        Assert.Empty(flow.State.Findings);
+        Assert.NotEmpty(flow.Error);
         await flow.NextAsync(Reply(requestId, omitInactive: true));
         Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
         Assert.NotEmpty(flow.Error);
@@ -1123,9 +1129,9 @@ public class StorageWatchWizardTests
 
     private static string Reply(string requestId, bool omitInactive = false)
     {
-        var active = new { id = "i001", method = "npm", date = (string?)null, basis = "GlobalPackage", gap = "Date" };
-        var inactive = new { id = "i002", method = "Unknown", date = (string?)null, basis = "None", gap = "MethodAndDate" };
-        return JsonSerializer.Serialize(new { requestId, findings = omitInactive ? [active] : new[] { active, inactive } });
+        var active = new { id = "i001", method = "npm", basis = "GlobalPackage" };
+        var inactive = new { id = "i002", method = "Unknown", basis = "None" };
+        return JsonSerializer.Serialize(new { version = 2, requestId, findings = omitInactive ? [active] : new[] { active, inactive } });
     }
 
     private sealed class Discovery : IStorageDiscovery

@@ -478,8 +478,10 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
             Usage = new() { ["v04"] = ToolUse.InUse },
         };
         var grant = Assert.IsType<StorageReviewGrant>(StorageReview.Consent(state, confirmed: true).ReviewGrant);
-        var registration = Assert.Single(grant.EvidenceGuide, guide => guide.Kind == "RegistrationDate");
-        Assert.Equal("registration", Assert.Single(registration.Events));
+        Assert.Empty(grant.EvidenceGuide);
+        string prompt = StorageReview.BuildPrompt(StorageReview.Consent(state, confirmed: true));
+        Assert.DoesNotContain("RegistrationDate", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("GlobalPackage", prompt[(prompt.LastIndexOf('\n') + 1)..], StringComparison.Ordinal);
     }
 
     [Fact]

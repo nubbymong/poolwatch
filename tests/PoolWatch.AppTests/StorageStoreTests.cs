@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine;
@@ -217,7 +219,8 @@ public sealed class StorageStoreTests : IDisposable
         Assert.NotEqual(resumed.RequestId, renewed.RequestId);
         Assert.Equal("Example Model 2", renewed.ReviewGrant!.Profile.Model);
         Assert.Equal("High", renewed.ReviewGrant.Profile.Effort);
-        Assert.Contains("\"events\":[\"creation\"]", StorageReview.BuildPrompt(renewed), StringComparison.Ordinal);
+        Assert.Contains("\"events\":[\"packageRecord\"]", StorageReview.BuildPrompt(renewed), StringComparison.Ordinal);
+        Assert.DoesNotContain("TargetCreated", StorageReview.BuildPrompt(renewed), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -229,7 +232,7 @@ public sealed class StorageStoreTests : IDisposable
         var document = JsonNode.Parse(File.ReadAllText(BaselineFile))!;
         var reviewGrant = document["baseline"]!["reviewGrant"];
         Assert.NotNull(reviewGrant);
-        var guide = reviewGrant["evidenceGuide"]!.AsArray().Single(item => (string?)item!["kind"] == "TargetCreated")!;
+        var guide = reviewGrant["evidenceGuide"]!.AsArray().Single(item => (string?)item!["kind"] == "GlobalPackage")!;
         guide["events"] = new JsonArray(JsonValue.Create(eventName));
         File.WriteAllText(BaselineFile, document.ToJsonString());
 
@@ -270,7 +273,9 @@ public sealed class StorageStoreTests : IDisposable
         await reopened.NextAsync(reply);
 
         Assert.Equal(StorageStep.Review, reopened.State.Step);
-        Assert.Equal(new DateOnly(2025, 8, 8), Assert.Single(reopened.State.Findings).Date);
+        var finding = Assert.Single(reopened.State.Findings);
+        Assert.Equal("GlobalPackage", finding.Basis);
+        Assert.Null(finding.Date);
         Assert.Null(reopened.State.ConfirmedUtc);
         Assert.Equal(StorageStep.Review, reopenedStore.Load().Step);
     }
@@ -583,17 +588,65 @@ public sealed class StorageStoreTests : IDisposable
     }
 
     [Fact]
-    public void PersistenceRevalidatesTheMethodAndDateBeforeRestoringCompletion()
+    public void PersistenceRejectsDateEvidenceInANewAcceptedReview()
     {
         var granted = PreviewedSnapshot();
         Assert.True(StorageReview.TryRead(granted, Reply(granted), out var findings, out var error), error);
         var confirmed = StorageReview.Confirm(granted with { Findings = findings, Step = StorageStep.Review }, DateTime.UtcNow);
         Assert.True(_store.Save(confirmed));
         var saved = JsonNode.Parse(File.ReadAllText(BaselineFile))!;
-        saved["baseline"]!["findings"]![0]!["date"] = "2025-08-09";
+        var result = saved["baseline"]!["findings"]![0]!;
+        result["date"] = "2025-08-08";
+        result["basis"] = "TargetCreated";
+        result["gap"] = "None";
         File.WriteAllText(BaselineFile, saved.ToJsonString());
 
         Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+    }
+
+    [Fact]
+    public void RevisitingAnAcceptedLegacyReviewKeepsItsResult()
+    {
+        var legacy = LegacySnapshot() with
+        {
+            Step = StorageStep.Confirmed,
+            ConfirmedUtc = DateTime.UnixEpoch.AddDays(1),
+            Findings = [new("i001", "npm", new DateOnly(2025, 8, 8), "TargetCreated", "None")]
+        };
+        Assert.True(_store.Save(legacy));
+        using var opened = new StorageWizardSession(new NoDiscovery(), new StorageStore(_paths, Account, TestCatalogue), upgrade: true);
+
+        Assert.False(opened.LoadFailed);
+        Assert.Equal(StorageStep.Confirmed, opened.State.Step);
+        Assert.Equal(Assert.Single(legacy.Findings), Assert.Single(opened.State.Findings));
+        Assert.False(opened.CanPreview);
+    }
+
+    [Fact]
+    public async Task ReopeningAnUnansweredLegacyRequestRequiresNewConsentAndPreview()
+    {
+        var legacy = LegacySnapshot();
+        Assert.True(_store.Save(legacy));
+        using var opened = new StorageWizardSession(new NoDiscovery(), new StorageStore(_paths, Account, TestCatalogue), upgrade: true);
+
+        Assert.False(opened.LoadFailed);
+        Assert.Equal(StorageStep.AgentCheck, opened.State.Step);
+        Assert.False(opened.State.PlanConfirmed);
+        Assert.False(opened.CanPreview);
+        Assert.Empty(opened.State.PreviewedRequestId);
+        Assert.False(opened.CanAdvance);
+        Assert.Empty(opened.PreviewPrompt());
+        opened.Consent(true);
+        Assert.NotEqual(legacy.RequestId, opened.State.RequestId);
+        Assert.False(opened.CanAdvance);
+        opened.RequestPreviewShown(opened.State.RequestId);
+        Assert.True(opened.CanAdvance);
+
+        await opened.NextAsync(Reply(legacy));
+        Assert.Equal(StorageStep.AgentCheck, opened.State.Step);
+        Assert.Empty(opened.State.Findings);
+        await opened.NextAsync(Reply(opened.State));
+        Assert.Equal(StorageStep.Review, opened.State.Step);
     }
 
     [Fact]
@@ -665,8 +718,28 @@ public sealed class StorageStoreTests : IDisposable
         return StorageReview.MarkPreviewed(grant, grant.RequestId);
     }
 
+    private static StorageBaseline LegacySnapshot()
+    {
+        var example = PreviewedSnapshot();
+        var grant = new StorageReviewGrant(example.ReviewGrant!.Profile,
+        [
+            new("GlobalPackage", "globalPackageManifest", ["packageRecord"]),
+            new("TargetCreated", "fileMetadata", ["creation", "copy", "update"]),
+        ]);
+        byte[] input = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            example.RequestId,
+            example.Agent,
+            example.Environment,
+            example.Inventory,
+            ReviewGrant = new { grant.Profile, grant.EvidenceGuide },
+            Usage = example.Usage.OrderBy(answer => answer.Key, StringComparer.Ordinal)
+        });
+        return example with { ReviewGrant = grant, RequestFingerprint = Convert.ToHexString(SHA256.HashData(input)) };
+    }
+
     private static string Reply(StorageBaseline state) => $$"""
-        {"requestId":"{{state.RequestId}}","findings":[{"id":"i001","method":"npm","date":"2025-08-08","basis":"TargetCreated","gap":"None"}]}
+        {"version":2,"requestId":"{{state.RequestId}}","findings":[{"id":"i001","method":"npm","basis":"GlobalPackage"}]}
         """;
 
     private sealed class NoDiscovery : IStorageDiscovery
