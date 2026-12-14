@@ -73,6 +73,14 @@ public sealed class AgentsGuideTests : IDisposable
         Assert.Contains("knowledge", guide);
         Assert.Contains("Storage Watch", Ui.AboutDialog.Network);
         Assert.Contains("knowledge", Ui.AboutDialog.Network);
+        foreach (string notice in new[] { guide, Ui.AboutDialog.Network })
+        {
+            Assert.Contains("Memory Watch", notice);
+            Assert.Contains("daily", notice, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Advanced", notice);
+            Assert.DoesNotContain("only when you ask", notice);
+            Assert.DoesNotContain("only when the person asks", notice);
+        }
         Assert.DoesNotContain("only connection", Ui.AboutDialog.Network);
     }
 

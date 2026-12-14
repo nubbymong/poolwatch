@@ -178,8 +178,16 @@ public sealed class ReleaseProvenanceTests
         Assert.Equal(["publish", "sign"], (Key(provenance, "needs") ?? "").Trim('[', ']').Split(',').Select(n => n.Trim()).Order(StringComparer.Ordinal));
 
         var published = Listed(publish, @"\n *files=""(?<v>[^""]+)""\n", "$GITHUB_REF_NAME");
-        Assert.Contains("PoolWatch-TAG-setup-win-x64.exe", published);
-        Assert.Contains("SHA256SUMS.txt", published);
+        Assert.Equal([
+            "AI-Dev-Companion-TAG-setup-win-x64.exe",
+            "AI-Dev-Companion-TAG-win-x64.zip",
+            "AI-Dev-Companion-TAG-win-x64-selfcontained.zip",
+            "SHA256SUMS.txt",
+        ], published);
+        Assert.Contains("-Filter 'AI-Dev-Companion-v*-setup-win-x64.exe'", jobs["installer"]);
+        Assert.Contains("\"setup/AI-Dev-Companion-$tag-setup-win-x64.exe\"", sign);
+        Assert.Contains("@('fd', \"AI-Dev-Companion-$tag-win-x64.zip\")", sign);
+        Assert.Contains("@('sc', \"AI-Dev-Companion-$tag-win-x64-selfcontained.zip\")", sign);
         Assert.Equal(published, Listed(sign, @"\n *\$names = (?<v>.+)\n", "$tag"));
         Assert.Equal(published, Listed(provenance, @"\n *expected=""(?<v>[^""]+)""\n", "$GITHUB_REF_NAME"));
         Assert.Equal(published, Listed(provenance, @"\n *for f in (?<v>.+); do\n", "$GITHUB_REF_NAME"));
@@ -201,7 +209,7 @@ public sealed class ReleaseProvenanceTests
             "\n    steps:\n      - name: Remove the provenance an earlier run attached\n",
             "\n          GH_TOKEN: ${{ github.token }}\n",
             "\n          set -euo pipefail\n",
-            "\n          name=\"PoolWatch-$GITHUB_REF_NAME.intoto.jsonl\"\n",
+            "\n          name=\"AI-Dev-Companion-$GITHUB_REF_NAME.intoto.jsonl\"\n",
             "\n          found=\"$(ASSET=\"$name\" gh release view \"$GITHUB_REF_NAME\" --repo \"$GITHUB_REPOSITORY\" --json assets --jq '.assets[] | select(.name == env.ASSET) | .name')\"\n",
             "\n          if [ -n \"$found\" ]; then\n            gh release delete-asset \"$GITHUB_REF_NAME\" \"$name\" --repo \"$GITHUB_REPOSITORY\" --yes\n          fi\n",
             "\n      - name: Write the release files' hashes\n",
@@ -221,7 +229,7 @@ public sealed class ReleaseProvenanceTests
         [
             "\n      - name: Check the release's files against the provenance, then attach it to the release\n",
             "\n          set -euo pipefail\n",
-            "\n          name=\"PoolWatch-$GITHUB_REF_NAME.intoto.jsonl\"\n",
+            "\n          name=\"AI-Dev-Companion-$GITHUB_REF_NAME.intoto.jsonl\"\n",
             "\n          cp \"$BUNDLE\" \"$RUNNER_TEMP/$name\"\n",
             "\n          for f in ",
             "\n            gh release download \"$GITHUB_REF_NAME\" --repo \"$GITHUB_REPOSITORY\" --pattern \"$f\"\n",
