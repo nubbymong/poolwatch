@@ -130,6 +130,22 @@ public sealed class StorageStoreTests : IDisposable
     public void OnlyTheExactBetaPrereleaseEnablesReset(string version, bool expected) =>
         Assert.Equal(expected, BetaInstallGeneration.IsBeta(version));
 
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    public void ADeferredMarkerNeedsTheCompletedMoveAndItsOwnExecutable(bool stageRemains, bool replacementActive, bool activates)
+    {
+        const string identity = "1234567890abcdef1234567890abcdef1234567890abcdef";
+        const string stamp = "20261214010203004";
+        var generation = Guid.Parse("6f606d219f504d58927d3b42dd401c81d");
+        string marker = $"6f606d219f504d58927d3b42dd401c81d\n1.2.0-beta.3\n{identity}\n{stamp}";
+        Assert.Equal(activates ? generation : (Guid?)null,
+            BetaInstallGeneration.Activated(marker, "1.2.0-beta.3", deferred: true,
+                stage => stage == stamp && stageRemains,
+                () => replacementActive ? identity : new string('0', 48)));
+    }
+
     [Fact]
     public void ResumeAndCompletionRoundTripWithoutTouchingSetup()
     {

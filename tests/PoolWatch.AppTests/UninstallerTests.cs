@@ -1288,7 +1288,8 @@ public sealed class UninstallerTests
     /// <summary>
     /// What [Code] has outside its routines (<see cref="ScriptCode.PascalOutsideRoutines"/>: every routine taken out from its
     /// header to its own last token, and every comment, each read as Pascal Script reads it: <see cref="ScriptCode.Pascal"/>)
-    /// is its header and sections of constants and variables, each declared plainly (<see cref="PlainDeclarationsFailure"/>).
+    /// is its header, the two beta record layouts, and sections of constants and variables, each declared plainly
+    /// (<see cref="PlainDeclarationsFailure"/>).
     /// Anything else there fails here: an event attribute (<c>&lt;event('InitializeSetup')&gt;</c> before a routine's
     /// header makes that routine run at that event too, and an InitializeSetup or InitializeUninstall that returns False
     /// ends the run), a type, a preprocessor directive, a statement, a section after [Code] (a line that starts one fails
@@ -1307,7 +1308,18 @@ public sealed class UninstallerTests
         var outside = ScriptCode.PascalOutsideRoutines(CodeSection());
         Assert.Equal(["[", "Code", "]", "const"], outside.Take(4));
         Assert.Contains("var", outside);
-        Assert.Null(PlainDeclarationsFailure(outside.Skip(3).ToList()));
+        var betaRecords = ScriptCode.PascalOutsideRoutines("""
+            type
+              TBetaGuid = record
+                A, B, C, D: DWORD;
+              end;
+              TBetaFileId = record
+                VolumeLow, VolumeHigh, IdLow0, IdLow1, IdHigh0, IdHigh1: DWORD;
+              end;
+            """);
+        int types = Assert.Single(Enumerable.Range(0, outside.Count).Where(i => outside[i] == "type"));
+        Assert.Equal(betaRecords, outside.Skip(types).Take(betaRecords.Count));
+        Assert.Null(PlainDeclarationsFailure(outside.Skip(3).Take(types - 3).Concat(outside.Skip(types + betaRecords.Count)).ToList()));
         Assert.DoesNotMatch(@"\{\$|\(\*\$", CodeSection());
     }
 
@@ -1479,6 +1491,145 @@ public sealed class UninstallerTests
         Assert.Equal(inline, Regex.Matches(script, @"\{#(AppVersion|NumericVersion|PublishDir)\}").Count);
     }
 
+
+    [Fact]
+    public void BetaActivationRoutinesAreHeldWhole()
+    {
+        Assert.Equal(OneLine("""
+            function IsBetaBuild: Boolean;
+            var
+              Version, Number: String;
+              Dash, I: Integer;
+            begin
+              Version := CustomMessage('BetaBuildVersion');
+              Dash := Pos('-', Version);
+              Result := False;
+              if (Dash = 0) or (Copy(Version, Dash, 6) <> '-beta.') then
+                Exit;
+              Number := Copy(Version, Dash + 6, Length(Version));
+              if Number = '' then
+                Exit;
+              for I := 1 to Length(Number) do
+                if (Number[I] < '0') or (Number[I] > '9') then
+                  Exit;
+              Result := True;
+            end;
+            """), Whole("IsBetaBuild"));
+        Assert.Equal(OneLine("""
+            function CoCreateGuid(var Guid: TBetaGuid): Longint;
+              external 'CoCreateGuid@ole32.dll stdcall';
+            """), Whole("CoCreateGuid"));
+        Assert.Equal(OneLine("""
+            function BetaFileAttributes(Path: String): DWORD;
+              external 'GetFileAttributesW@kernel32.dll stdcall';
+            """), Whole("BetaFileAttributes"));
+        Assert.Equal(OneLine("""
+            function BetaOpenFile(Path: String; Access, Share: DWORD; Security: THandle; How, Flags: DWORD; Template: THandle): THandle;
+              external 'CreateFileW@kernel32.dll stdcall';
+            """), Whole("BetaOpenFile"));
+        Assert.Equal(OneLine("""
+            function BetaFileId(Handle: THandle; InfoClass: Integer; var Info: TBetaFileId; Size: DWORD): BOOL;
+              external 'GetFileInformationByHandleEx@kernel32.dll stdcall';
+            """), Whole("BetaFileId"));
+        Assert.Equal(OneLine("""
+            function BetaMoveFile(Existing, Target: String; Flags: DWORD): BOOL;
+              external 'MoveFileExW@kernel32.dll stdcall';
+            """), Whole("BetaMoveFile"));
+        Assert.Equal(OneLine("""
+            procedure CheckBetaPath(const Path: String; Directory, MayBeMissing: Boolean);
+            var
+              Attributes, Error: DWORD;
+            begin
+              Attributes := BetaFileAttributes(Path);
+              if Attributes = $FFFFFFFF then
+              begin
+                Error := DLLGetLastError;
+                if MayBeMissing and (Error = 2) then
+                  Exit;
+                RaiseException('Could not read the Storage Watch activation path.');
+              end;
+              if ((Attributes and AttrLink) <> 0) or (((Attributes and AttrFolder) <> 0) <> Directory) then
+                RaiseException('The Storage Watch activation path is unsafe.');
+            end;
+            """), Whole("CheckBetaPath"));
+        Assert.Equal(OneLine("""
+            function BetaProgramIdentity(const ProgramFile: String): String;
+            var
+              Handle: THandle;
+              Id: TBetaFileId;
+            begin
+              CheckBetaPath(ProgramFile, False, False);
+              { FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING,
+                FILE_FLAG_OPEN_REPARSE_POINT. FileIdInfo is class 18. Moving within this volume preserves the identity. }
+              Handle := BetaOpenFile(ProgramFile, $80, 7, 0, 3, $200000, 0);
+              if Handle = THandle(-1) then
+                RaiseException('Could not open the installed AI Dev Companion file.');
+              try
+                if not BetaFileId(Handle, 18, Id, 24) then
+                  RaiseException('Could not identify the installed AI Dev Companion file.');
+                Result := Format('%.8x%.8x%.8x%.8x%.8x%.8x', [
+                  Id.VolumeLow, Id.VolumeHigh, Id.IdLow0, Id.IdLow1, Id.IdHigh0, Id.IdHigh1]);
+              finally
+                CloseHandle(Handle);
+              end;
+            end;
+            """), Whole("BetaProgramIdentity"));
+        Assert.Equal(OneLine("""
+            function PublishBetaGeneration(const App: String; Deferred: Boolean): Boolean;
+            var
+              Guid: TBetaGuid;
+              Generation, Source, Target, Root, Replacement, Identity, Temporary: String;
+              I: Integer;
+              Written: Boolean;
+            begin
+              Result := False;
+              Written := False;
+              try
+                CheckBetaPath(ExpandConstant('{autopf}'), True, False);
+                CheckBetaPath(App, True, False);
+                Root := App;
+                Target := App + '\' + BetaMarker;
+                Replacement := '-';
+                Source := App;
+                if Deferred then
+                begin
+                  Root := App + '\' + StageFolder;
+                  Source := StageDir;
+                  Target := App + '\' + BetaPendingMarker;
+                  Replacement := RunStamp;
+                  CheckBetaPath(Root, True, False);
+                  CheckBetaPath(Source, True, False);
+                end;
+                CheckBetaPath(Source + '\app', True, False);
+                CheckBetaPath(Target, False, True);
+                for I := 0 to GetArrayLength(Shipped) - 1 do
+                  if not FileExists(Shipped[I]) then
+                    RaiseException('A file of this setup was not installed.');
+                Identity := BetaProgramIdentity(Source + '\app\PoolWatch.exe');
+                if CoCreateGuid(Guid) <> 0 then
+                  RaiseException('Windows could not make a new installation identifier.');
+                Generation := Format('%.8x%.8x%.8x%.8x', [Guid.A, Guid.B, Guid.C, Guid.D]);
+                Temporary := Root + '\storage-beta-' + Generation + '.tmp';
+                CheckBetaPath(Temporary, False, True);
+                if FileExists(Temporary) or not SaveStringToFile(Temporary,
+                  Generation + #10 + CustomMessage('BetaBuildVersion') + #10 + Identity + #10 + Replacement, False) then
+                  RaiseException('Could not write the Storage Watch activation record.');
+                Written := True;
+                CheckBetaPath(Target, False, True);
+                if Deferred then
+                  RestartReplace(Temporary, Target)
+                else if not BetaMoveFile(Temporary, Target, $9) then { MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH }
+                  RaiseException('Could not publish the Storage Watch activation record.');
+                Result := True;
+                Log('Storage Watch installation generation prepared: ' + Generation + '.');
+              except
+                Log('Storage Watch installation generation was not published: ' + GetExceptionMessage);
+                if Written then
+                  DeleteFile(Temporary);
+              end;
+            end;
+            """), Whole("PublishBetaGeneration"));
+    }
 
     // ---------------------------------------------------------------- PoolWatch still running, and files in use
 
@@ -2179,6 +2330,8 @@ public sealed class UninstallerTests
             function StartsNow: Boolean;
             begin
               Result := not FinishAtRestart;
+              if BetaMarkerFailed then
+                Result := False;
             end;
             """), Whole("StartsNow"));
         Assert.Equal(OneLine("""
@@ -2283,6 +2436,7 @@ public sealed class UninstallerTests
                   if (Name <> '.') and (Name <> '..') and
                      ((Rel <> '') or ((CompareText(Name, StageFolder) <> 0) and (CompareText(Name, UninstallFolder) <> 0) and
                       (CompareText(Copy(Name, 1, 5), 'unins') <> 0))) and
+                     ((Rel <> '') or ((CompareText(Name, BetaMarker) <> 0) and (CompareText(Name, BetaPendingMarker) <> 0))) and
                      (((Find.Attributes and AttrFolder) = 0) or ((Find.Attributes and AttrLink) = 0)) then
                   begin
                     N := GetArrayLength(Found);
@@ -2709,6 +2863,8 @@ public sealed class UninstallerTests
               try
                 RestartReplace(Dir, '');
               except
+                if IsBetaBuild then
+                  NotScheduled := NotScheduled + 1;
                 Log('Windows could not be given the folder ' + Dir + ' to delete at the next restart: ' + GetExceptionMessage);
               end;
             end;
@@ -2753,6 +2909,9 @@ public sealed class UninstallerTests
                 except
                   Log('Windows could not be given ' + Keeps[I] + ' to delete at the next restart: ' + GetExceptionMessage);
                 end;
+              if (NotScheduled = 0) and IsBetaBuild then
+                if not PublishBetaGeneration(App, True) then
+                  NotScheduled := NotScheduled + 1;
               try
                 RestartReplace(App + '\' + StageFolder, '');
               except
@@ -2824,8 +2983,12 @@ public sealed class UninstallerTests
                   FinishReason;
               end
               else
+              begin
                 Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
                   'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;
+                if IsBetaBuild then
+                  Result := Result + #13#10#13#10 + CustomMessage('BetaResetFinished');
+              end;
             end;
             """), Whole("FinishText"));
         Assert.Equal(OneLine("""
@@ -2905,6 +3068,8 @@ public sealed class UninstallerTests
                     end;
                 end;
                 SweepUninstallers(App);
+                if not FinishAtRestart and IsBetaBuild then
+                  BetaMarkerFailed := not PublishBetaGeneration(App, False);
               end;
             end;
             """), Whole("CurStepChanged"));
@@ -2912,6 +3077,8 @@ public sealed class UninstallerTests
             function GetCustomSetupExitCode: Integer;
             begin
               Result := 0;
+              if BetaMarkerFailed then
+                Result := ExitNotFinished;
               if FinishAtRestart then
               begin
                 if NotScheduled > 0 then
@@ -4802,12 +4969,15 @@ public sealed class UninstallerTests
         Assert.DoesNotContain("MoveFileEx@", script);
         Assert.DoesNotMatch(@"RegWrite\w*Value\(HKLM, SessionManagerKey", script);
         var calls = Regex.Matches(Code(), @"\bRestartReplace\(");
-        Assert.Equal(21, calls.Count);
+        Assert.Equal(22, calls.Count);
         foreach (var (name, count) in new[] { ("ScheduleMoves", 2), ("SwapAtRestart", 2), ("RemoveOldLayout", 2), ("PutBack", 2), ("KeepLink", 1),
                                               ("DeleteNowOrAtRestart", 1), ("MoveBackAtRestart", 1), ("Unstage", 2), ("CurStepChanged", 1),
                                               ("DeleteOneAtRestart", 1), ("TakeBack", 2), ("HoldUntilRestart", 1), ("DropNewFolders", 1),
-                                              ("DropOldLayoutAside", 1), ("SetAsideAtRestart", 1) })
+                                              ("DropOldLayoutAside", 1), ("SetAsideAtRestart", 1), ("PublishBetaGeneration", 1) })
             Assert.True(Regex.Matches(Whole(name), @"\bRestartReplace\(").Count == count, name);
+        // The other MoveFileEx call uses immediate replacement and write-through for the protected beta marker.
+        Assert.Single(Regex.Matches(Code(), @"MoveFileExW@"));
+        Assert.Contains("BetaMoveFile(Temporary, Target, $9)", Whole("PublishBetaGeneration"));
     }
 
     [Fact]
@@ -4858,7 +5028,7 @@ public sealed class UninstallerTests
         // 1603 its "the install failed" (ERROR_INSTALL_FAILURE), for the case where Windows could not be given the files.
         Assert.Equal(3010, Number("ExitFinishesAtRestart"));
         Assert.Equal(1603, Number("ExitNotFinished"));
-        Assert.Contains("Result := 0; if FinishAtRestart then begin if NotScheduled > 0 then Result := ExitNotFinished else Result := ExitFinishesAtRestart; end;",
+        Assert.Contains("Result := 0; if BetaMarkerFailed then Result := ExitNotFinished; if FinishAtRestart then begin if NotScheduled > 0 then Result := ExitNotFinished else Result := ExitFinishesAtRestart; end;",
             Body("GetCustomSetupExitCode"));
         // At the end of the install the files are given to Windows, and the log says what the page says, with every file
         // that was in use.
@@ -4897,7 +5067,7 @@ public sealed class UninstallerTests
         int rest = text.IndexOf("Result := Result + ' Until the setup has run again, Apps > Installed apps shows this version''s number. Restart Windows, ' + " +
                                 "'then run the setup again: it then puts the whole version in place. Its log says what happened.' + #13#10#13#10 + " +
                                 "FinishReason; end", StringComparison.Ordinal);
-        int done = text.IndexOf("else Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' + " +
+        int done = text.IndexOf("else begin Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' + " +
                                 "'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;", StringComparison.Ordinal);
         Assert.True(failed > 0 && rest > failed && done > rest, text);
         // What starts PoolWatch until the restart is read from the install folder (UntilRestart, the next test), so the
@@ -5293,7 +5463,7 @@ public sealed class UninstallerTests
                         "if DeleteFile(Path) then", sweep);
         Assert.Contains("(CompareText(Path, UninstallerDir) <> 0) then if DelTree(Path, True, True, True) then", sweep);
         Assert.DoesNotContain("RestartReplace", sweep);
-        Assert.EndsWith("SweepUninstallers(App); end; end;", Whole("CurStepChanged"));
+        Assert.EndsWith("SweepUninstallers(App); if not FinishAtRestart and IsBetaBuild then BetaMarkerFailed := not PublishBetaGeneration(App, False); end; end;", Whole("CurStepChanged"));
         Assert.StartsWith("procedure SweepUninstallers(const App: String); var Find: TFindRec; Path, Mine: String; begin if UninstallerDir = '' then Exit;", Whole("SweepUninstallers"));
         Assert.EndsWith("RemoveDir(App + '\\' + UninstallFolder); end;", Whole("SweepUninstallers")); // only once it is empty
         // The uninstaller has its own files open itself (Inno Setup deletes them), so it does not count them, wherever they are.
@@ -6198,6 +6368,12 @@ public sealed class UninstallerTests
         Assert.Equal(OneLine("""
             function InitializeSetup: Boolean;
             begin
+              if IsBetaBuild and WizardSilent and not HasSwitch('ACKSTORAGERESET') then
+              begin
+                Log('Silent beta setup requires /ACKSTORAGERESET. No installation changes were made.');
+                Result := False;
+                Exit;
+              end;
               { Shown only to someone at the setup: a silent install must never wait for a click. }
               if IsArm64 and not WizardSilent then
                 MsgBox('Windows on Arm runs AI Dev Companion through x64 emulation. This setup installs the x64 build.',
@@ -6293,12 +6469,22 @@ public sealed class UninstallerTests
               else
                 Mission.Caption := SetupMessage(msgWelcomeLabel2);
               Mission.AdjustHeight;
-              SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
-                CustomMessage('WelcomeSetup'), False, clNone);
-              if ExistingInstall then
+              if IsBetaBuild then
               begin
-                SetupText.Caption := CustomMessage('UpgradeSetup');
-                SetupText.AdjustHeight;
+                SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
+                  CustomMessage('BetaResetTitle'), True, clNone);
+                SetupText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(3), Mission.Width,
+                  CustomMessage('BetaResetWarning'), False, clNone);
+              end
+              else
+              begin
+                SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
+                  CustomMessage('WelcomeSetup'), False, clNone);
+                if ExistingInstall then
+                begin
+                  SetupText.Caption := CustomMessage('UpgradeSetup');
+                  SetupText.AdjustHeight;
+                end;
               end;
               ClickNextText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(12), Mission.Width,
                 SetupMessage(msgClickNext), False, MutedColor);
@@ -6330,11 +6516,10 @@ public sealed class UninstallerTests
               NewStep(0, StepWidth, 'install', CustomMessage('ReadyInstallTitle'), '');
               NewStep(1, StepWidth, 'tray', CustomMessage('ReadyTrayTitle'), CustomMessage('ReadyTrayText'));
               if ExistingInstall then
-              begin
                 StepTitles[0].Caption := 'Update';
+              if ExistingInstall and not IsBetaBuild then
                 NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));
-              end
-              else
+              if not ExistingInstall or IsBetaBuild then
                 NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
 
               SafePanel := TPanel.Create(WizardForm);
@@ -6359,6 +6544,12 @@ public sealed class UninstallerTests
               SafeTitle := NewLabel(SafePanel, TextLeft, ScaleY(12), PageWidth - TextLeft - ScaleX(14),
                 CustomMessage('ReadySafeTitle'), True, SafeColor);
               SafeText := NewLabel(SafePanel, TextLeft, 0, SafeTitle.Width, CustomMessage('ReadySafeText'), False, InkColor);
+              if IsBetaBuild then
+              begin
+                SafeTitle.Caption := CustomMessage('BetaResetTitle');
+                SafeTitle.AdjustHeight;
+                SafeText.Caption := CustomMessage('BetaResetWarning');
+              end;
               SafeTitle.Color := SafeBackColor;
               SafeText.Color := SafeBackColor;
               WizardForm.ReadyLabel.Font.Color := MutedColor;
@@ -6424,6 +6615,13 @@ public sealed class UninstallerTests
               end
               else
                 WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;
+              if BetaMarkerFailed then
+              begin
+                WizardForm.FinishedHeadingLabel.Caption := 'Setup could not finish';
+                WizardForm.FinishedLabel.Caption := CustomMessage('BetaResetFailed') + #13#10;
+              end
+              else if IsBetaBuild and not FinishAtRestart then
+                WizardForm.FinishedLabel.Caption := CustomMessage('BetaResetFinished') + #13#10;
               WizardForm.FinishedLabel.AdjustHeight;
               Delta := WizardForm.FinishedLabel.Height - Delta;
               WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
@@ -6675,7 +6873,7 @@ public sealed class UninstallerTests
                         "list of apps before then, answer No\\.'");
         InE2e("-match 'Until that restart the launcher is missing, so the app cannot start\\. Until that restart the uninstaller removes nothing'");
         Assert.Contains("Meanwhile := 'until then ' + UntilRestart(ExpandConstant('{app}'));", Code());
-        Assert.Contains("else Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '.", Code());
+        Assert.Contains("else begin Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '.", Code());
         InE2e("-match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the app is no longer installed: an earlier uninstall removed it'");
         InE2e("-match 'Windows puts this version of AI Dev Companion in place the next time it restarts; until then the version you had stays in place\\.'");
         // The box of a setup that did not finish names the first MaxShown files in use, each with what has it open, on lines

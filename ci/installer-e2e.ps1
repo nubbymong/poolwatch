@@ -124,7 +124,7 @@ function Show-Waits([string]$name) {
 
 # Every setup and uninstall writes its own log (/LOG) to the output folder, which CI uploads (installer-e2e).
 function Install([string]$name) {
-    $p = Start-Process $Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
+    $p = Start-Process $Setup -ArgumentList ($silent + '/ACKSTORAGERESET' + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
     Show-Waits $name
     Assert-True ($p.ExitCode -eq 0) "${name}: setup exit code 0 (got $($p.ExitCode))"
     if ($p.ExitCode -ne 0) { Show-InstallFolder $name }
@@ -366,7 +366,7 @@ function Complete-RestartWork {
 # names the files it registers with it), and the holder still runs. Then the holder is ended and this test does the
 # restart's work: afterwards the install folder holds the new exe and no folder of the setup's own is left.
 function Assert-FinishesAtRestart([string]$name, [System.Diagnostics.Process]$process) {
-    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
+    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + '/ACKSTORAGERESET' + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
     $id = $process.Id
     Show-Waits $name
     $setupLog = Get-UninstallLog $name
@@ -562,7 +562,8 @@ function Get-Watched([string]$name) { "$(Get-Content -LiteralPath "$Out\$name-he
 # Runs the setup silently with $switches (never /NORESTART here, so that a restart asked for by mistake would restart the
 # runner and lose the job), its log in the output folder, and returns its exit code; a setup still running after 5
 # minutes is ended and counted as failed.
-function Invoke-Setup([string]$name, [string[]]$switches = @('/VERYSILENT', '/SUPPRESSMSGBOXES')) {
+function Invoke-Setup([string]$name, [string[]]$switches = @('/VERYSILENT', '/SUPPRESSMSGBOXES'), [bool]$acknowledgeReset = $true) {
+    if ($acknowledgeReset) { $switches += '/ACKSTORAGERESET' }
     $p = Start-Process $Setup -ArgumentList ($switches + '/SP-' + "/LOG=`"$Out\$name.log`"") -PassThru
     if (-not $p.WaitForExit(300000)) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -1488,7 +1489,24 @@ $secondGeneration = Get-BetaGeneration
 Assert-True ($secondGeneration -match '^[0-9a-fA-F]{32}$' -and $secondGeneration -ne $firstGeneration -and
     (Get-Entry).DisplayVersion -eq $currentVersion) 'reinstalling the same beta publishes a different generation'
 Write-Host 'CHECK-RAN: beta-same-version-generation'
+
+$deferredMarker = Join-Path $app 'storage-beta-pending.txt'
+$holder = Start-Holder $dll
+try {
+    $code = Invoke-Setup 'beta3-reset-after-restart'
+    $markerMove = @((Get-RestartWork) | Where-Object { $_.To -ieq $deferredMarker }) | Select-Object -Last 1
+    Assert-True ($code -eq 3010 -and (Get-BetaGeneration) -eq $secondGeneration -and $markerMove -and
+        -not (Test-Path -LiteralPath $deferredMarker)) 'a held same-version replacement queues a different generation and keeps the active marker'
+    $queuedGeneration = if ($markerMove) { Get-Content -LiteralPath $markerMove.From -TotalCount 1 } else { '' }
+}
+finally { Stop-Held $holder }
+$notDone = @(Complete-RestartWork)
+$publishedGeneration = if (Test-Path -LiteralPath $deferredMarker) { Get-Content -LiteralPath $deferredMarker -TotalCount 1 } else { '' }
+Assert-True ($notDone.Count -eq 0 -and $queuedGeneration -match '^[0-9a-fA-F]{32}$' -and $queuedGeneration -ne $secondGeneration -and
+    $publishedGeneration -eq $queuedGeneration -and -not (Test-Path -LiteralPath (Join-Path $app 'at-restart'))) 'the queued generation moves after all of the staged replacements'
+Write-Host 'CHECK-RAN: beta-generation-after-restart'
+
 Uninstall 'uninstall-beta3-generation' @('/DELETEDATA')
-Assert-True (-not (Test-Path -LiteralPath $generationFile)) 'uninstall removes the install generation'
+Assert-True (-not (Test-Path -LiteralPath $generationFile) -and -not (Test-Path -LiteralPath $deferredMarker)) 'uninstall removes both installation generation records'
 
 Complete-Assertions 'Installer e2e'
