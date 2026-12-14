@@ -27,6 +27,7 @@ internal sealed class SettingsDialog : Form
     private readonly MonitorEngine? _engine;
     private readonly LiveSettings? _live;
     private readonly SettingsEditor? _editor;
+    private readonly UpdateCheck? _updates;
     private readonly Action<Action<Settings>>? _onApplied;
     private readonly CheckBox _logon = new WrapCheckBox { Text = Core.Setup.SignInStates.SettingsBox, AutoSize = true };
     /// <summary>Under the box: why a logon task that is there does not start PoolWatch (<see cref="LogonTick"/>); hidden otherwise.</summary>
@@ -47,11 +48,12 @@ internal sealed class SettingsDialog : Form
     /// <param name="shortcut">Offers to make the Codex shortcut again (ChatGPT desktop installed, the shortcut not on the desktop); null leaves it out.</param>
     /// <param name="store">setup.json, where Save records a changed record mode or cleanup as the owner's choice (<see cref="SettingsEditor"/>); null: not recorded.</param>
     public SettingsDialog(MonitorEngine engine, AnalysisPipeline analysis, UiActions actions, LiveSettings live, IShell shell, ShortcutOffer? shortcut = null,
-        Engine.Setup.RecommendationStore? store = null)
+        Engine.Setup.RecommendationStore? store = null, UpdateCheck? updates = null)
         : this(new SettingsEditor(analysis, actions, live, shell, store), shortcut)
     {
         _engine = engine;
         _live = live;
+        _updates = updates;
         LoadFrom();
         var editor = _editor!;
         _advancedButton.Click += (_, _) => actions.Guarded(this, "Advanced settings", OpenAdvanced);
@@ -71,6 +73,7 @@ internal sealed class SettingsDialog : Form
             if (IsDisposed) return;
             editor.Follow(change);
             LoadFrom();
+            _advanced?.SyncKnowledgePreference();
         }, null);
         live.Applied += _onApplied;
     }
@@ -273,7 +276,8 @@ internal sealed class SettingsDialog : Form
     private Padding Px(int l, int t, int r, int b) => new(S(l), S(t), S(r), S(b));
 
     /// <summary>The Advanced grid (created on first use; CI renders it for the screenshots).</summary>
-    public AdvancedSettingsDialog Advanced => _advanced ??= new AdvancedSettingsDialog(_editor ?? throw new InvalidOperationException("Settings has no editor"));
+    public AdvancedSettingsDialog Advanced => _advanced ??= new AdvancedSettingsDialog(
+        _editor ?? throw new InvalidOperationException("Settings has no editor"), _updates);
 
     /// <summary>The form's fields (tests).</summary>
     internal SimpleSettingsFields Fields => _fields;

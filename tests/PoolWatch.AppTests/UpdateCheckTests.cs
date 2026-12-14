@@ -132,6 +132,27 @@ public sealed class UpdateCheckTests : IDisposable
         Assert.Empty(github.Requests);
     }
 
+    [Fact]
+    public async Task RestartRemembersAnOfflineKnowledgeAttemptWithoutAReleaseCheck()
+    {
+        var clocks = new TwoClocks();
+        var github = new FakeGitHub(Body(Release("v1.2.0")));
+        var knowledge = new FakeKnowledge((_, _) => Task.FromResult(new KnowledgeStatus("2026-10-01.1", null, KnowledgeOutcome.Unavailable)));
+        using (var first = NewCheck(github, enabled: () => false, clock: clocks.Now, knowledge: knowledge, knowledgeEnabled: () => true))
+            await first.RunDue();
+
+        using var restarted = NewCheck(github, enabled: () => false, clock: clocks.Now, knowledge: knowledge, knowledgeEnabled: () => true);
+        restarted.Start();
+        clocks.Pass(TimeSpan.FromMinutes(7));
+        await restarted.RunDue();
+        Assert.Equal(2, knowledge.Calls.Count);
+        clocks.Pass(TimeSpan.FromDays(1));
+        await restarted.RunDue();
+        Assert.Equal(4, knowledge.Calls.Count);
+        Assert.Empty(github.Requests);
+        Assert.Null(restarted.LastResult);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

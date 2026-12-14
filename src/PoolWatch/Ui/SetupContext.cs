@@ -82,6 +82,7 @@ internal sealed class SetupContext
     public bool Smoke { get; }
     public IUpdateCheck? Updates { get; }
     public KnowledgeUpdates Knowledge { get; }
+    internal UpdateCheck? DailyUpdates { get; set; }
     public EnvironmentProbe Probe { get; }
     public RecommendationStore Store { get; }
     public RecommendationActions Recommendations { get; }
@@ -104,7 +105,7 @@ internal sealed class SetupContext
         var offer = ShortcutOffer.Offered(Probe.Last?.ChatGptInstalled == true, ChatGptShortcut.Launcher() is not null, onDesktop)
             ? new ShortcutOffer(() => Recommendations.CreateCodexShortcut("Settings"))
             : null;
-        return new(Engine, Analysis, Actions, Live, Shell, offer, Store);
+        return new(Engine, Analysis, Actions, Live, Shell, offer, Store, DailyUpdates);
     }
 
     /// <summary>

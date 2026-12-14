@@ -8,7 +8,7 @@ namespace PoolWatch.Ui;
 /// <summary>
 /// The settings being edited, shared by the plain Settings form and the Advanced grid, and the one Save both use. Save
 /// writes settings.json (<see cref="LiveSettings.SaveForNextStart"/>: never with --config, and with the service profiles
-/// as they are then) and puts the automatic clear, the token-leak guard, update notices, the kernel pool notices and the
+/// as they are then) and puts the automatic clear, the token-leak guard, release notices, knowledge updates, kernel pool notices and the
 /// records (what PoolWatch keeps on disk, and when it is cleaned up) into effect at once
 /// (<see cref="LiveSettings"/>, so the next-clear line and Active changes are right straight away); every other setting
 /// applies at PoolWatch's next start. Turning the automatic clear on first deals with any clear task of your own;
@@ -43,6 +43,7 @@ internal sealed class SettingsEditor
 
     /// <summary>The edited copy.</summary>
     public Settings Edit { get; }
+    public bool KnowledgeUpdatesEnabled => _live.Running.CheckForKnowledgeUpdates;
 
     public UiActions Actions { get; }
 
@@ -171,21 +172,23 @@ internal sealed record AutoClearSettings(bool Enabled, double EveryHours, double
 
 /// <summary>
 /// The settings Save puts into effect at once, in the parts the owner changes together: the automatic clear (all its
-/// values), the token-leak guard, update notices, the kernel pool notices (which the tray reads at each notice), what
+/// values), the token-leak guard, release notices, knowledge updates, the kernel pool notices (which the tray reads at each notice), what
 /// PoolWatch keeps on disk (which the engine reads at each write: turned on, the day's files start with the next sample;
 /// turned off, they are closed at once) and when reports and records are cleaned up (read at each retention check).
 /// Every other setting applies at the next start.
 /// </summary>
 internal sealed record AtOnceSettings(AutoClearSettings AutoClear, bool TokenGuard, bool CheckForUpdates, PoolNoticeLevel PoolNotices,
-    RecordMode Records, int RetentionDays)
+    RecordMode Records, int RetentionDays, bool CheckForKnowledgeUpdates)
 {
-    public static AtOnceSettings Of(Settings s) => new(AutoClearSettings.Of(s), s.TokenGuardEnabled, s.CheckForUpdates, s.PoolNotices, s.RecordMode, s.RetentionDays);
+    public static AtOnceSettings Of(Settings s) => new(AutoClearSettings.Of(s), s.TokenGuardEnabled, s.CheckForUpdates, s.PoolNotices,
+        s.RecordMode, s.RetentionDays, s.CheckForKnowledgeUpdates);
 
     public void ApplyTo(Settings s)
     {
         AutoClear.ApplyTo(s);
         s.TokenGuardEnabled = TokenGuard;
         s.CheckForUpdates = CheckForUpdates;
+        s.CheckForKnowledgeUpdates = CheckForKnowledgeUpdates;
         s.PoolNotices = PoolNotices;
         s.RecordMode = Records;
         s.RetentionDays = RetentionDays;
@@ -218,5 +221,6 @@ internal sealed record AtOnceSettings(AutoClearSettings AutoClear, bool TokenGua
         edited.CheckForUpdates != shown.CheckForUpdates ? edited.CheckForUpdates : running.CheckForUpdates,
         edited.PoolNotices != shown.PoolNotices ? edited.PoolNotices : running.PoolNotices,
         edited.Records != shown.Records ? edited.Records : running.Records,
-        edited.RetentionDays != shown.RetentionDays ? edited.RetentionDays : running.RetentionDays);
+        edited.RetentionDays != shown.RetentionDays ? edited.RetentionDays : running.RetentionDays,
+        edited.CheckForKnowledgeUpdates != shown.CheckForKnowledgeUpdates ? edited.CheckForKnowledgeUpdates : running.CheckForKnowledgeUpdates);
 }

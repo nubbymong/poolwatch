@@ -101,9 +101,9 @@ public class SimpleSettingsTests
         Assert.False(s.CheckForUpdates);
         // The same wording appears in the setup guide's final step and in Settings.
         Assert.Contains("Release notices check GitHub daily and never download or install app updates.", SimpleSettings.UpdatesHint);
-        Assert.Contains("download Storage Watch recognition rules and Memory Watch explanations", SimpleSettings.UpdatesHint);
+        Assert.Contains("download Storage Watch rules and Memory Watch explanations from GitHub", SimpleSettings.UpdatesHint);
         Assert.Contains("Settings → Advanced → Knowledge updates", SimpleSettings.UpdatesHint);
-        Assert.Contains("previously turned off release notices", SimpleSettings.UpdatesHint);
+        Assert.Contains("If release checks were off, knowledge checks start off too.", SimpleSettings.UpdatesHint);
         Assert.Equal(SimpleSettings.UpdatesLabel, new SimpleSettingsFields().Updates.Text);
     }
 

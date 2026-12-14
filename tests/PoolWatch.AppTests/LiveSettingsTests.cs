@@ -18,6 +18,7 @@ public sealed class LiveSettingsTests : IDisposable
     public void APreviousReleaseChoiceSeedsKnowledgeUpdatesAndSubsequentSavesKeepThemIndependent(bool oldReleaseChoice)
     {
         Assert.True(new Settings().CheckForKnowledgeUpdates);
+        Directory.CreateDirectory(_f.Paths.DataRoot);
         File.WriteAllText(_f.Paths.SettingsFile, oldReleaseChoice ? "{\"checkForUpdates\":true}" : "{\"checkForUpdates\":false}");
         var running = _f.Saved();
         Assert.Equal(oldReleaseChoice, running.CheckForKnowledgeUpdates);

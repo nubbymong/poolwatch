@@ -23,11 +23,12 @@ public class AdvancedSettingsTests
         Assert.Contains("2026-10-25.2", storage);
         Assert.Contains("2026-10-28 09:00 UTC", storage);
         Assert.Contains("Could not check", storage);
-        string memory = AdvancedSettingsDialog.KnowledgeLine("Memory Watch", new("2026-10-28.1", null, KnowledgeOutcome.Installed));
+        string memory = AdvancedSettingsDialog.KnowledgeLine("Memory Watch", new("2026-10-28.1", last.AddDays(1), KnowledgeOutcome.Installed));
         Assert.Contains("Memory Watch", memory);
         Assert.Contains("2026-10-28.1", memory);
-        Assert.Contains("Never checked successfully", memory);
+        Assert.Contains("2026-10-29 09:00 UTC", memory);
         Assert.Contains("Updated", memory);
+        Assert.Contains("Never checked successfully", AdvancedSettingsDialog.KnowledgeLine("Memory Watch", new("2026-10-01.1", null, null)));
     }
 
     /// <summary>The properties the grid shows (its default filter: browsable ones), in its own order (by name: the settings have no categories).</summary>
