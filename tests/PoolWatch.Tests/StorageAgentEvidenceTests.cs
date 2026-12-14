@@ -74,6 +74,25 @@ public sealed class StorageAgentEvidenceTests
         SyntheticResponse.Replace(SyntheticId, state.RequestId, StringComparison.Ordinal);
 
     [Fact]
+    public void AnEmptyInventoryCanBeReviewedAndConfirmedWithoutAnAgent()
+    {
+        var local = new StorageBaseline
+        {
+            Step = StorageStep.Review,
+            Environment = new([], [], false),
+            Inventory = new([], false)
+        };
+        DateTime now = new(2026, 12, 14, 10, 15, 0, DateTimeKind.Utc);
+
+        var confirmed = StorageReview.Confirm(local, now);
+
+        Assert.Equal(StorageStep.Confirmed, confirmed.Step);
+        Assert.Equal(now, confirmed.ConfirmedUtc);
+        Assert.True(StorageReview.IsValid(confirmed));
+        Assert.Empty(StorageReview.BuildPrompt(confirmed));
+    }
+
+    [Fact]
     public void PromptFixtureIncludesEveryTimelineAndOnlyAllowlistedFacts()
     {
         var state = StorageReview.Consent(Snapshot(), true);
