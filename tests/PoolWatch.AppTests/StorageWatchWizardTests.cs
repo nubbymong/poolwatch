@@ -78,7 +78,8 @@ public class StorageWatchWizardTests
 
         using var form = new StorageWatchForm(flow);
         var chooser = Assert.Single(Children(form).OfType<ComboBox>(), c => c.AccessibleName == "Coding agent and model");
-        var consent = Assert.Single(Children(form).OfType<CheckBox>(), c => c.AccessibleName.StartsWith("I have access", StringComparison.Ordinal));
+        var consent = Assert.Single(Children(form).OfType<CheckBox>(),
+            c => c.AccessibleName == "I have access to the chosen model and agree to use my plan.");
         Assert.Equal("Codex CLI (Example Earlier Model, Max)", chooser.SelectedItem?.ToString());
         Assert.True(consent.Checked);
         Assert.True(flow.CanAdvance);
