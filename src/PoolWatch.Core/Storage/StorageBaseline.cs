@@ -8,12 +8,14 @@ public enum MethodEvidence { Unknown, Likely, Confirmed }
 public sealed record StorageEnvironment(DriveFact[] Drives, LinuxFact[] Linux, bool Partial)
 {
     [JsonIgnore] public StorageKnowledge? Knowledge { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ObservationRevision { get; init; }
 }
 public sealed record DriveFact(string Drive, string Label, string FileSystem);
 public sealed record LinuxFact(string Name, string Type, string FileSystem);
 public sealed record InstallationInventory(Installation[] Rows, bool Partial)
 {
     [JsonIgnore] public StorageKnowledge? Knowledge { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ObservationRevision { get; init; }
 }
 public sealed record Installation(string Id, string VariantId, string Product, string Variant, string Method, string Drive,
     MethodEvidence Confidence, TimelineFact[] Evidence);
@@ -45,6 +47,9 @@ public enum AgentChoice { None, Codex, ClaudeCode }
 public sealed record StorageBaseline
 {
     [JsonRequired] public StorageStep Step { get; init; } = StorageStep.Welcome;
+    // Null is a beta 2 checkpoint without recorded visits. An empty trail marks the start of a beta 3 route.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public StorageStep[]? Trail { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SupersededStorageReview? SupersededReview { get; init; }
     [JsonRequired] public StorageEnvironment? Environment { get; init; }
     [JsonRequired] public InstallationInventory? Inventory { get; init; }
     [JsonRequired] public Dictionary<string, ToolUse> Usage { get; init; } = new(StringComparer.Ordinal);
@@ -61,3 +66,9 @@ public sealed record StorageBaseline
 public sealed record StorageReviewGrant(StorageAgentRecommendation Profile, StorageEvidenceGuide[] EvidenceGuide);
 
 public sealed record AgentFinding(string Id, string Method, DateOnly? Date, string Basis, string Gap);
+
+public enum StorageReviewChange { UsageChanged, EnvironmentRechecked, InventoryRechecked }
+
+/// <summary>A bounded previous answer from a different set of inputs. It carries no permission to use a plan.</summary>
+public sealed record SupersededStorageReview(string RequestId, string InputFingerprint, AgentChoice Agent,
+    InstallationInventory Inventory, AgentFinding[] Findings, StorageReviewChange Reason);

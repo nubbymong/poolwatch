@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using PoolWatch.Core.Storage;
-using PoolWatch.Engine.Storage;
 using PoolWatch.Ui.Setup;
 
 namespace PoolWatch.Ui.StorageWatch;
@@ -9,32 +8,28 @@ namespace PoolWatch.Ui.StorageWatch;
 internal sealed class StorageWatchForm : WizardWindow
 {
     private readonly StorageWizardSession _session;
-    private readonly IStorageCatalogueUpdates? _updates;
     private readonly Func<bool> _confirmStartAgain;
-    private readonly CancellationTokenSource _close = new();
+    private readonly Func<string, bool> _confirmDiscard;
     private SetupFonts? _fonts;
     private StorageWatchPages _pages = null!;
     private Panel _frame = null!, _viewport = null!, _rail = null!, _footer = null!;
     private StorageColumn _railContent = null!;
     private TextBlock _status = null!;
-    private TextBlock _knowledgeStatus = null!;
     private SetupButton _back = null!, _secondary = null!, _next = null!;
-    private SetupButton _checkKnowledge = null!;
+    private Control? _railCurrent;
     private StorageWatchPages.Page? _page;
     private StorageStep? _shownStep;
     private bool _shownFindings, _shownRecovery, _shownRecoveryRestart, _settingAgent, _arranging;
     private string _draftRequest = "", _draftResponse = "";
-    private string? _knowledgeRevision;
-    private string _knowledgeFeedback = "";
-    private bool _checkingKnowledge;
+    private bool _closingApproved;
 
-    public StorageWatchForm(StorageWizardSession session, float text = 1f, IStorageCatalogueUpdates? updates = null,
-        string? knowledgeRevision = null, Func<bool>? confirmStartAgain = null) : base(text)
+    public StorageWatchForm(StorageWizardSession session, float text = 1f,
+        Func<bool>? confirmStartAgain = null, Func<string, bool>? confirmDiscard = null) : base(text)
     {
         _session = session;
-        _updates = updates;
         _confirmStartAgain = confirmStartAgain ?? ConfirmStartAgain;
-        _knowledgeRevision = knowledgeRevision;
+        _confirmDiscard = confirmDiscard ?? ConfirmDiscard;
+        _session.ConfirmDiscard = _confirmDiscard;
         AutoScaleMode = AutoScaleMode.None;
         RebuildView();
         session.Changed += Sync;
@@ -57,27 +52,24 @@ internal sealed class StorageWatchForm : WizardWindow
             e.Graphics.DrawLine(line, 0, 0, _footer.Width, 0);
         };
         _status = new TextBlock { Font = fonts.Small, AccessibleRole = AccessibleRole.Alert };
-        _knowledgeStatus = new TextBlock { Font = fonts.Small, ForeColor = SetupTheme.Muted, AccessibleRole = AccessibleRole.Alert };
-        _checkKnowledge = new SetupButton(scale, fonts, "Check for knowledge updates", primary: false, small: true)
-        {
-            AccessibleDescription = "Checks GitHub without sending PC data.",
-        };
-        _checkKnowledge.Click += async (_, _) => await CheckKnowledge();
         _back = new SetupButton(scale, fonts, "Back", primary: false);
         _secondary = new SetupButton(scale, fonts, "Save for later", primary: false, small: true);
         _next = new SetupButton(scale, fonts, "Next", primary: true);
-        _back.Click += (_, _) => _session.Back();
+        _back.Click += (_, _) =>
+        {
+            if (_session.CanBack && MayLeaveDraft()) _session.Back();
+        };
         _secondary.Click += (_, _) =>
         {
             if (_session.CanStartAgain) _session.StartAgain(_confirmStartAgain);
-            else if (_session.SaveForLater()) Close();
+            else RequestClose();
         };
         _next.Click += async (_, _) =>
         {
-            if (CloseOnly) Close();
+            if (CloseOnly) RequestClose();
             else await _session.NextAsync(_draftResponse);
         };
-        _footer.Controls.AddRange([_knowledgeStatus, _checkKnowledge, _status, _back, _secondary, _next]);
+        _footer.Controls.AddRange([_status, _back, _secondary, _next]);
         _frame.Controls.AddRange([_viewport, _footer, _rail]);
         _frame.Resize += (_, _) => Arrange();
         _page = null;
@@ -162,67 +154,64 @@ internal sealed class StorageWatchForm : WizardWindow
             StorageStep.Review => "Confirm",
             StorageStep.InstalledApps when state.Inventory is { Rows.Length: 0 } => "Review results",
             StorageStep.CurrentUse when !state.PlanConfirmed => "Review results",
+            StorageStep.CurrentUse => "Agent review",
+            StorageStep.AgentCheck => "Review results",
             _ => "Next",
         };
         _status.Text = _session.Busy ? "Reading existing records…" : _session.Error;
         _status.ForeColor = _session.Error.Length > 0 ? SetupTheme.Error : SetupTheme.Muted;
         _status.Visible = _status.Text.Length > 0;
-        SyncKnowledge();
         UpdateAdvance();
         Arrange();
-        if (pageChanged && Visible) _page?.Heading.Focus();
+        if (pageChanged && Visible)
+        {
+            _page?.Heading.Focus();
+            if (_railCurrent is { } row) _rail.ScrollControlIntoView(row);
+        }
     }
 
     private bool SetupBlocked => _session.AccountUnavailable || _session.LoadFailed;
     private bool CloseOnly => SetupBlocked || _session.State.Step == StorageStep.Confirmed;
-    private bool ShowBack => !CloseOnly && _session.State.Step != StorageStep.Welcome;
+    private bool ShowBack => !CloseOnly && _session.Visits.Length > 0;
     private bool ShowSecondary => !CloseOnly || _session.CanStartAgain;
-    private bool ShowKnowledge => !_session.AccountUnavailable && _updates is not null &&
-        (_session.LoadFailed || (_session.State.Step >= StorageStep.Invitation &&
-            (_session.State.Step != StorageStep.Confirmed || _session.CanStartAgain)));
 
     private bool ConfirmStartAgain() => MessageBox.Show(this,
         "Start a new Storage Watch setup? Your current saved setup will replace any earlier backup.", "Start again",
         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
-    private void SyncKnowledge()
+    private bool ConfirmDiscard(string question)
     {
-        _checkKnowledge.Visible = _knowledgeStatus.Visible = ShowKnowledge;
-        _checkKnowledge.Enabled = !_checkingKnowledge;
-        if (!ShowKnowledge) return;
-        string version = _knowledgeRevision is { } revision
-            ? $"Knowledge {revision}"
-            : "Knowledge unavailable";
-        _knowledgeStatus.Text = _knowledgeFeedback.Length == 0 ? version : $"{version}{Environment.NewLine}{_knowledgeFeedback}";
+        using var window = DiscardWindow(question);
+        return window.ShowDialog(this) == DialogResult.Yes;
     }
 
-    private async Task CheckKnowledge()
+    internal Form DiscardWindow(string question)
     {
-        if (!ShowKnowledge || _updates is not { } updates || _checkingKnowledge) return;
-        _checkingKnowledge = true;
-        _knowledgeFeedback = "Checking for updates…";
-        SyncKnowledge();
-        Arrange();
-
-        var stop = _close.Token;
-        var result = await Task.Run(() => updates.CheckAsync(stop));
-        if (IsDisposed || Disposing) return;
-        _checkingKnowledge = false;
-        _knowledgeRevision = result.Revision ?? _knowledgeRevision;
-        _knowledgeFeedback = result.Outcome switch
+        var window = Auxiliary("Agent answer", out var actions);
+        var keep = (Button)window.CancelButton!;
+        keep.Text = "Keep answer";
+        window.AcceptButton = keep;
+        actions.Controls.Add(new Button { Text = "Discard answer", DialogResult = DialogResult.Yes, AutoSize = true });
+        var message = new Label
         {
-            StorageCatalogueUpdateOutcome.Installed when _session.LoadFailed => "Updated. Close and reopen Storage Watch to retry your saved setup.",
-            StorageCatalogueUpdateOutcome.Installed => "Updated. Existing results are kept.",
-            StorageCatalogueUpdateOutcome.Current => "No newer knowledge is published.",
-            _ => "Couldn’t load a verified update.",
+            Text = question, Dock = DockStyle.Top, AutoSize = true,
+            MaximumSize = new Size(Math.Max(1, window.ClientSize.Width - window.Padding.Horizontal), 0),
         };
-        SyncKnowledge();
-        Arrange();
+        window.Controls.Add(message);
+        window.ClientSize = new Size(window.ClientSize.Width,
+            message.PreferredSize.Height + actions.PreferredSize.Height + window.Padding.Vertical + WindowScale.S(16));
+        window.ActiveControl = keep;
+        return window;
     }
+
+    private bool MayLeaveDraft() => string.IsNullOrWhiteSpace(_draftResponse) ||
+        _confirmDiscard("This answer is still in the response box. Leaving will discard the draft. Keep it or discard it?");
 
     private void EditAgent(Action edit)
     {
-        if (!_settingAgent) edit();
+        if (_settingAgent) return;
+        if (MayLeaveDraft()) edit();
+        else Sync();
     }
 
     private void UpdateAdvance() => _next.Enabled = CloseOnly ||
@@ -239,51 +228,70 @@ internal sealed class StorageWatchForm : WizardWindow
         {
             Margin = Padding.Empty, Padding = new Padding(scale.S(14), scale.S(20), scale.S(14), scale.S(10)),
         };
+        _railCurrent = null;
         if (SetupBlocked)
-            Add("Storage Watch", active: false, heading: true);
-        else if (step <= StorageStep.Invitation)
+            Add("Storage Watch", active: false);
+        else if (step < StorageStep.Invitation)
         {
             Add("Welcome", step == StorageStep.Welcome);
-            if (step is not (StorageStep.Welcome or StorageStep.Invitation))
-            {
-                Add("Our purpose", step == StorageStep.Purpose, inset: true);
-                Add("The problem", step == StorageStep.DriveProblem, inset: true);
-                Add("Drive activity", step == StorageStep.DriveActivity, inset: true);
-                Add("Cleanup risks", step == StorageStep.Causes, inset: true);
-                Add("App overview", step == StorageStep.Overview, inset: true);
-            }
-            Add("Storage Watch", step == StorageStep.Invitation);
+            if (step != StorageStep.Welcome)
+                Add(StepLabel(step), active: true);
         }
         else
         {
-            Add(step == StorageStep.Confirmed ? "Storage Watch" : "Storage Watch setup", active: false, heading: true);
+            var state = _session.State;
+            Add("Storage Watch setup", step == StorageStep.Invitation);
             Add("Environment", step is StorageStep.Environment or StorageStep.EnvironmentFacts);
             Add("Installed apps", step is StorageStep.FindApps or StorageStep.InstalledApps);
-            Add("Current use", step == StorageStep.CurrentUse);
-            Add("Baseline review", step is StorageStep.AgentCheck or StorageStep.Review or StorageStep.Confirmed);
+            if (state.Inventory is not { Rows.Length: 0 })
+                Add("Current use", step == StorageStep.CurrentUse);
+            if (step == StorageStep.AgentCheck || _session.Visits.Contains(StorageStep.AgentCheck) || state.PlanConfirmed)
+                Add("Optional agent review", step == StorageStep.AgentCheck);
+            Add(step == StorageStep.Confirmed ? "Setup confirmed" : "Setup summary",
+                step is StorageStep.Review or StorageStep.Confirmed);
         }
         _railContent.Controls.Add(steps);
         _rail.Controls.Add(_railContent);
         _rail.AutoScrollPosition = Point.Empty;
         return;
 
-        void Add(string text, bool active, bool inset = false, bool heading = false)
+        void Add(string text, bool active)
         {
             var row = new StorageColumn(0)
             {
                 BackColor = active ? SetupTheme.AccentSoft : SetupTheme.Rail,
-                Padding = new Padding(scale.S(inset ? 21 : 9), scale.S(6), scale.S(7), scale.S(6)),
+                Padding = new Padding(scale.S(9), scale.S(6), scale.S(7), scale.S(6)),
                 Margin = Padding.Empty,
             };
             row.Controls.Add(new TextBlock
             {
-                Text = text, ForeColor = active || heading ? SetupTheme.Accent : SetupTheme.Muted,
-                Font = active || heading ? fonts.RailNow : fonts.Rail, Margin = Padding.Empty,
-                AccessibleDescription = active ? "Current step" : "",
+                Text = text, ForeColor = active ? SetupTheme.Accent : SetupTheme.Muted,
+                Font = active ? fonts.RailNow : fonts.Rail, Margin = Padding.Empty,
+                AccessibleDescription = active ? $"Current step. {StepLabel(step)}" : "",
             });
             steps.Controls.Add(row);
+            if (active) _railCurrent = row;
         }
     }
+
+    private static string StepLabel(StorageStep step) => step switch
+    {
+        StorageStep.Purpose => "Our purpose",
+        StorageStep.DriveProblem => "The problem",
+        StorageStep.DriveActivity => "Drive activity",
+        StorageStep.Causes => "Cleanup risks",
+        StorageStep.Overview => "App overview",
+        StorageStep.Invitation => "Storage Watch setup",
+        StorageStep.Environment => "Check drives and Linux",
+        StorageStep.EnvironmentFacts => "Drive and Linux results",
+        StorageStep.FindApps => "Check coding apps",
+        StorageStep.InstalledApps => "Installed app results",
+        StorageStep.CurrentUse => "Current use",
+        StorageStep.AgentCheck => "Optional agent review",
+        StorageStep.Review => "Setup summary",
+        StorageStep.Confirmed => "Setup confirmed",
+        _ => "Welcome",
+    };
 
     private void Arrange()
     {
@@ -315,27 +323,6 @@ internal sealed class StorageWatchForm : WizardWindow
             int height = _status.Measure(room);
             _status.SetBounds(pad, y, room, height);
             y += height + gap;
-        }
-        if (ShowKnowledge)
-        {
-            var button = _checkKnowledge.Needed;
-            int textWidth = room - button.Width - gap;
-            if (textWidth >= scale.S(150))
-            {
-                int height = _knowledgeStatus.Measure(textWidth);
-                int rowHeight = Math.Max(height, button.Height);
-                _knowledgeStatus.SetBounds(pad, y + (rowHeight - height) / 2, textWidth, height);
-                _checkKnowledge.SetBounds(width - pad - button.Width, y + (rowHeight - button.Height) / 2, button.Width, button.Height);
-                y += rowHeight + gap;
-            }
-            else
-            {
-                int height = _knowledgeStatus.Measure(room);
-                _knowledgeStatus.SetBounds(pad, y, room, height);
-                y += height + gap;
-                _checkKnowledge.SetBounds(pad, y, Math.Min(room, button.Width), button.Height);
-                y += button.Height + gap;
-            }
         }
         int nextWidth = Math.Min(room, _next.Needed.Width), backWidth = Math.Min(room, _back.Needed.Width);
         int secondaryWidth = Math.Min(room, _secondary.Needed.Width);
@@ -380,6 +367,7 @@ internal sealed class StorageWatchForm : WizardWindow
     {
         base.OnShown(e);
         _page?.Heading.Focus();
+        if (_railCurrent is { } row) _rail.ScrollControlIntoView(row);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -399,10 +387,26 @@ internal sealed class StorageWatchForm : WizardWindow
         ? control.ContainsFocus
         : control.Controls.Cast<Control>().Any(EditorHasFocus);
 
+    protected override bool ProcessDialogKey(Keys keyData)
+    {
+        if (keyData != Keys.Escape) return base.ProcessDialogKey(keyData);
+        RequestClose();
+        return true;
+    }
+
+    private void RequestClose()
+    {
+        if (!MayLeaveDraft() || !_session.SaveForLater()) return;
+        _closingApproved = true;
+        try { Close(); }
+        finally { _closingApproved = false; }
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing) _session.SaveForLater();
         base.OnFormClosing(e);
+        if (!e.Cancel && !_closingApproved && e.CloseReason == CloseReason.UserClosing)
+            e.Cancel = !MayLeaveDraft() || !_session.SaveForLater();
     }
 
     private void ShowPreview()
@@ -459,9 +463,26 @@ internal sealed class StorageWatchForm : WizardWindow
 
     private void ShowCurrentFindings()
     {
-        using var window = Auxiliary("Current Storage Watch findings", out _);
+        var state = _session.State;
+        using var window = Auxiliary("Storage Watch evidence", out _);
         var area = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-        var content = _pages.CurrentFindings(_session.State);
+        var content = new StorageColumn(WindowScale.S(12));
+        content.Controls.Add(_pages.CurrentFindings(state));
+        if (state.SupersededReview is { } previous)
+        {
+            string reason = previous.Reason switch
+            {
+                StorageReviewChange.UsageChanged => "Your current-use answers changed.",
+                StorageReviewChange.EnvironmentRechecked => "A new drive and Linux check changed the results.",
+                _ => "A new coding app check changed the results.",
+            };
+            content.Controls.Add(new TextBlock { Font = _fonts!.Bold, Text = "Earlier agent answer" });
+            content.Controls.Add(new TextBlock { Font = _fonts!.Body, Text = reason + " Setup uses the current results." });
+            content.Controls.Add(_pages.CurrentFindings(new StorageBaseline
+            {
+                Inventory = previous.Inventory, PlanConfirmed = true, Findings = previous.Findings,
+            }));
+        }
         area.Controls.Add(content);
         area.Resize += (_, _) => ArrangeScroll(area, content);
         window.Controls.Add(area);
@@ -501,11 +522,8 @@ internal sealed class StorageWatchForm : WizardWindow
     {
         if (disposing)
         {
-            if (!_close.IsCancellationRequested)
-            {
-                _close.Cancel();
-                _close.Dispose();
-            }
+            _draftResponse = "";
+            _session.ConfirmDiscard = null;
             _session.Changed -= Sync;
             _session.Dispose();
         }

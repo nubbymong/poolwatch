@@ -225,6 +225,12 @@ public class StorageWatchWizardTests
             return false;
         });
 
+        using var warning = form.DiscardWindow("Synthetic discard question");
+        var keep = Assert.IsType<Button>(warning.AcceptButton);
+        Assert.Equal("Keep answer", keep.Text);
+        Assert.Same(keep, warning.CancelButton);
+        Assert.Equal(DialogResult.Cancel, keep.DialogResult);
+
         Click(Assert.Single(Children(form), c => c.Text == action));
         Assert.Single(questions);
         Assert.Equal(accepted, session.State);
@@ -235,6 +241,10 @@ public class StorageWatchWizardTests
     [InlineData("Back")]
     [InlineData("Save for later")]
     [InlineData("Use local results")]
+    [InlineData("Escape")]
+    [InlineData("Close window")]
+    [InlineData("Consent")]
+    [InlineData("Provider")]
     public async Task DraftSurvivesCancelledExit(string action)
     {
         using var session = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
@@ -247,10 +257,208 @@ public class StorageWatchWizardTests
         editor.Text = "synthetic unsubmitted response";
         var before = session.State;
 
-        Click(Assert.Single(Children(form), c => c.Text == action));
+        switch (action)
+        {
+            case "Escape":
+                Assert.True(PressEscape(form));
+                break;
+            case "Close window":
+                var closing = new FormClosingEventArgs(CloseReason.UserClosing, cancel: false);
+                typeof(Form).GetMethod("OnFormClosing", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(form, [closing]);
+                Assert.True(closing.Cancel);
+                break;
+            case "Consent":
+                Assert.Single(Children(form).OfType<CheckBox>()).Checked = false;
+                break;
+            case "Provider":
+                Assert.Single(Children(form).OfType<ComboBox>()).SelectedIndex = 0;
+                break;
+            default:
+                Click(Assert.Single(Children(form), c => c.Text == action));
+                break;
+        }
         Assert.Equal(1, questions);
         Assert.Equal(before, session.State);
         Assert.Equal("synthetic unsubmitted response", editor.Text);
+    }
+
+    [Fact]
+    public async Task DraftSurvivesRejectedPasteAndFailedWriteUntilTheUserCloses()
+    {
+        var store = new Store(ForAgent());
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        session.SelectAgent(AgentChoice.Codex);
+        session.Consent(true);
+        Preview(session);
+        string request = session.State.RequestId;
+        int questions = 0;
+        using var form = new StorageWatchForm(session, confirmDiscard: _ => { questions++; return true; });
+        var editor = Assert.Single(Children(form).OfType<TextBox>(), c => c.AccessibleName == "Agent response");
+
+        editor.Text = "invalid response";
+        await session.NextAsync(editor.Text);
+        Assert.NotEmpty(session.Error);
+        Assert.Equal("invalid response", editor.Text);
+
+        editor.Text = Reply(request);
+        store.AllowSave = false;
+        await session.NextAsync(editor.Text);
+        Assert.NotEmpty(session.Error);
+        Assert.Equal(Reply(request), editor.Text);
+        Assert.Equal(StorageStep.AgentCheck, session.State.Step);
+        Assert.Empty(session.State.Findings);
+        Assert.Equal(0, questions);
+
+        Click(Assert.Single(Children(form), c => c.Text == "Back"));
+        Assert.Equal(1, questions);
+        Assert.Equal(StorageStep.AgentCheck, session.State.Step);
+        Assert.Equal(Reply(request), editor.Text);
+        store.AllowSave = true;
+        Assert.True(PressEscape(form));
+        Assert.Equal(2, questions);
+
+        using var reopened = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        using var resumedForm = new StorageWatchForm(reopened);
+        Assert.Equal(request, reopened.State.RequestId);
+        Assert.Empty(Assert.Single(Children(resumedForm).OfType<TextBox>(), c => c.AccessibleName == "Agent response").Text);
+        Assert.Empty(reopened.State.Findings);
+    }
+
+    [Fact]
+    public async Task ASecondSupersededAnswerRequiresConsentBeforeReplacingTheFirst()
+    {
+        var store = new Store(ForAgent());
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        await AcceptAnswer();
+        Assert.True(session.Back());
+        Assert.True(session.Back());
+        session.SetUse("v05", ToolUse.Unsure);
+        var earlier = Assert.IsType<SupersededStorageReview>(session.State.SupersededReview);
+        Assert.Equal(StorageReviewChange.UsageChanged, earlier.Reason);
+
+        Assert.True(session.OpenAgentReview());
+        await AcceptAnswer();
+        var newer = session.State.RequestId;
+        Assert.True(session.Back());
+        Assert.True(session.Back());
+        int questions = 0;
+        bool discard = false;
+        using var form = new StorageWatchForm(session, confirmDiscard: _ => { questions++; return discard; });
+
+        session.SetUse("v05", ToolUse.InUse);
+        Assert.Equal(1, questions);
+        Assert.Equal(ToolUse.Unsure, session.State.Usage["v05"]);
+        Assert.Same(earlier, session.State.SupersededReview);
+        Assert.Equal(newer, session.State.RequestId);
+
+        discard = true;
+        session.SetUse("v05", ToolUse.InUse);
+        Assert.Equal(2, questions);
+        Assert.Equal(ToolUse.InUse, session.State.Usage["v05"]);
+        Assert.Equal(newer, session.State.SupersededReview?.RequestId);
+        Assert.Empty(session.State.RequestId);
+        Assert.Empty(session.State.Findings);
+        Assert.True(StorageReview.IsValid(store.Value));
+
+        async Task AcceptAnswer()
+        {
+            session.SelectAgent(AgentChoice.Codex);
+            session.Consent(true);
+            Preview(session);
+            await session.NextAsync(Reply(session.State.RequestId));
+            Assert.Equal(StorageStep.Review, session.State.Step);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetupRailDescribesActualPhaseAndSkipsInapplicableSteps(bool empty)
+    {
+        var discovery = new Discovery();
+        var inventory = empty ? Installations with { Rows = [] } : Installations;
+        using var session = new StorageWizardSession(discovery, new Store(At(StorageStep.Environment) with
+        {
+            Inventory = inventory,
+        }), upgrade: true);
+        using var form = new StorageWatchForm(session);
+        AssertRail("Check drives and Linux");
+        await session.NextAsync();
+        AssertRail("Drive and Linux results");
+        await session.NextAsync();
+        AssertRail("Check coding apps");
+        await session.NextAsync();
+        AssertRail("Installed app results");
+        await session.NextAsync();
+        if (!empty)
+        {
+            AssertRail("Current use");
+            session.SetUse("v04", ToolUse.InUse);
+            Assert.True(session.OpenAgentReview());
+            AssertRail("Optional agent review", agent: true);
+            session.ReviewLocally();
+        }
+        AssertRail("Setup summary", agent: !empty);
+        Assert.Empty(discovery.Calls);
+
+        void AssertRail(string current, bool agent = false)
+        {
+            var rail = Assert.Single(Children(form), c => c.AccessibleName == "Storage Watch progress");
+            var labels = Children(rail).Where(c => !string.IsNullOrWhiteSpace(c.Text)).ToArray();
+            var active = Assert.Single(labels, c => c.AccessibleDescription?.StartsWith("Current step.", StringComparison.Ordinal) == true);
+            Assert.Equal($"Current step. {current}", active.AccessibleDescription);
+            Assert.Equal(!empty, labels.Any(c => c.Text == "Current use"));
+            Assert.Equal(agent, labels.Any(c => c.Text == "Optional agent review"));
+            Assert.DoesNotContain(labels, c => c.Text is "Welcome" or "Our purpose" or "App overview");
+        }
+    }
+
+    [Fact]
+    public async Task ChangedObservationRevisionRetainsAnAcceptedAnswerOutsideTheActiveReview()
+    {
+        var previous = Installations with { ObservationRevision = "2037-03-15.2" };
+        var refreshed = previous with { ObservationRevision = "2037-03-15.3" };
+        var discovery = new Discovery { NextInventory = refreshed };
+        var store = new Store(ForAgent() with { Inventory = previous });
+        string request, fingerprint;
+        using (var session = new StorageWizardSession(discovery, store, upgrade: true))
+        {
+            session.SelectAgent(AgentChoice.Codex);
+            session.Consent(true);
+            Preview(session);
+            request = session.State.RequestId;
+            fingerprint = session.State.RequestFingerprint;
+            await session.NextAsync(Reply(request));
+            foreach (var step in new[] { StorageStep.AgentCheck, StorageStep.CurrentUse, StorageStep.InstalledApps, StorageStep.FindApps })
+            {
+                Assert.True(session.Back());
+                Assert.Equal(step, session.State.Step);
+            }
+            Assert.Empty(discovery.Calls);
+            await session.CheckAgainAsync();
+            Assert.Equal(StorageStep.InstalledApps, session.State.Step);
+            Assert.True(session.SaveForLater());
+        }
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        var earlier = Assert.IsType<SupersededStorageReview>(resumed.State.SupersededReview);
+        Assert.Equal(request, earlier.RequestId);
+        Assert.Equal(fingerprint, earlier.InputFingerprint);
+        Assert.Equal(StorageReviewChange.InventoryRechecked, earlier.Reason);
+        Assert.Equal(previous.ObservationRevision, earlier.Inventory.ObservationRevision);
+        Assert.Equal(refreshed.ObservationRevision, resumed.State.Inventory?.ObservationRevision);
+        Assert.NotEmpty(earlier.Findings);
+        Assert.Equal(ToolUse.InUse, resumed.State.Usage["v04"]);
+        Assert.Empty(resumed.State.RequestId);
+        Assert.Empty(resumed.State.Findings);
+        Assert.False(resumed.State.PlanConfirmed);
+        await resumed.NextAsync();
+        await resumed.NextAsync();
+        await resumed.NextAsync();
+        Assert.Equal(StorageStep.Confirmed, resumed.State.Step);
+        Assert.Same(earlier, resumed.State.SupersededReview);
+        Assert.Equal(["installations"], discovery.Calls);
     }
 
     [Fact]
@@ -403,7 +611,7 @@ public class StorageWatchWizardTests
         Assert.True(session.Back());
         Assert.NotEmpty(session.State.Findings);
 
-        using var form = new StorageWatchForm(session);
+        using var form = new StorageWatchForm(session, confirmDiscard: _ => true);
         Click(Assert.Single(Children(form), c => c.Text == "Use local results"));
 
         Assert.Equal(StorageStep.Review, store.Value.Step);
@@ -444,12 +652,12 @@ public class StorageWatchWizardTests
         Assert.DoesNotContain(Children(form), control => control.Text == "Review results");
 
         session.ReviewLocally();
-        Assert.Equal(agentReview with { Step = StorageStep.InstalledApps }, store.Value);
+        Assert.Equal(agentReview with { Step = StorageStep.InstalledApps, Trail = session.State.Trail }, store.Value);
 
         await session.NextAsync();
         Assert.Equal(StorageStep.CurrentUse, session.State.Step);
         await session.NextAsync();
-        Assert.Equal(agentReview, session.State);
+        Assert.Equal(agentReview with { Trail = session.State.Trail }, session.State);
         await session.NextAsync(accepted ? "" : reply);
         Assert.Equal(StorageStep.Review, session.State.Step);
         Assert.Equal(agentReview.PreviewedRequestId, session.State.PreviewedRequestId);
@@ -646,48 +854,6 @@ public class StorageWatchWizardTests
         Assert.Empty(discovery.Calls);
     }
 
-    [Fact]
-    public async Task ExistingDateEvidenceRemainsVisibleWhenTheAgentReturnsUnknown()
-    {
-        using var session = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
-        session.SelectAgent(AgentChoice.Codex);
-        session.Consent(true);
-        Preview(session);
-        await session.NextAsync(Reply(session.State.RequestId));
-        Assert.Equal(StorageStep.Review, session.State.Step);
-
-        using var form = new StorageWatchForm(session);
-        var table = Assert.Single(Children(form).OfType<StorageTable>(), c => c.AccessibleName == "Dated installation evidence");
-        var rows = table.Rows.Cast<DataGridViewRow>().ToArray();
-        Assert.Equal(["2 Mar 2025", "3 Apr 2025", "Undated"], rows.Select(r => Assert.IsType<string>(r.Cells[0].Value)));
-        Assert.Equal("Windows package record", rows[1].Cells[2].Value);
-        Assert.Equal("Unknown", rows[0].Cells[3].Value);
-    }
-
-    [Fact]
-    public async Task LocalReviewShowsEveryDatedClueBeforeItCanBeSaved()
-    {
-        var store = new Store(new StorageBaseline { Step = StorageStep.FindApps, Environment = EnvironmentFacts });
-        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
-        using var form = new StorageWatchForm(session);
-
-        await session.NextAsync();
-        Assert.Equal(StorageStep.InstalledApps, session.State.Step);
-        Click(Assert.Single(Children(form), c => c.Text == "Review results"));
-        Assert.Equal(StorageStep.Review, session.State.Step);
-        Assert.Null(store.Value.ConfirmedUtc);
-        var table = Assert.Single(Children(form).OfType<StorageTable>(), c => c.AccessibleName == "Dated installation evidence");
-        var rows = table.Rows.Cast<DataGridViewRow>().ToArray();
-        Assert.Equal(["2 Mar 2025", "3 Apr 2025", "Undated"], rows.Select(r => Assert.IsType<string>(r.Cells[0].Value)));
-        Assert.Equal("File creation timestamp", rows[0].Cells[2].Value);
-        Assert.Equal("Windows package record", rows[1].Cells[2].Value);
-        Assert.Equal(3, table.Columns.Count);
-
-        await session.NextAsync();
-        Assert.Equal(StorageStep.Confirmed, store.Value.Step);
-        Assert.Empty(store.Value.Findings);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -759,47 +925,15 @@ public class StorageWatchWizardTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UnreadableProgressCanCheckForKnowledgeUpdatesWithoutRestarting(bool canStartAgain)
-    {
-        var original = At(StorageStep.Confirmed) with { ConfirmedUtc = ConfirmedUtc };
-        var store = new Store(original) { LoadFailed = true, CanStartAgain = canStartAgain };
-        var updates = new KnowledgeUpdate();
-        var discovery = new Discovery();
-        using var session = new StorageWizardSession(discovery, store, upgrade: true);
-        using var form = new StorageWatchForm(session, text: 1.5f, updates: updates);
-        form.FitTo(new Rectangle(0, 0, 1024, 552));
-        var buttons = Children(form).OfType<Button>().Where(WindowFitTests.OwnVisible).Select(control => control.Text);
-        string[] expected = canStartAgain ? ["Check for knowledge updates", "Close", "Start again"] : ["Check for knowledge updates", "Close"];
-        Assert.Equal(expected, buttons.Order(StringComparer.Ordinal));
-        Assert.Equal(0, updates.Checks);
-
-        await CheckKnowledge(form);
-
-        Assert.Equal(1, updates.Checks);
-        Assert.Contains(Children(form).Where(WindowFitTests.OwnVisible), control =>
-            control.Text.Contains("Close and reopen Storage Watch to retry your saved setup", StringComparison.Ordinal));
-        Assert.True(session.LoadFailed);
-        Assert.False(session.CanAdvance);
-        Assert.Equal(1, store.LoadAttempts);
-        Assert.Equal(0, store.RestartAttempts);
-        Assert.Same(original, store.Value);
-        Assert.Empty(discovery.Calls);
-        Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
     public async Task UnverifiedWindowsAccountCanOnlyCloseWithoutOpeningSetupData(bool loadFailed)
     {
         var store = new Store(At(StorageStep.Confirmed) with { ConfirmedUtc = ConfirmedUtc })
         {
             AccountUnavailable = true, LoadFailed = loadFailed,
         };
-        var updates = new KnowledgeUpdate();
         var discovery = new Discovery();
         using var session = new StorageWizardSession(discovery, store, upgrade: true);
-        using var form = new StorageWatchForm(session, updates: updates);
+        using var form = new StorageWatchForm(session);
 
         var visibleButtons = Children(form).OfType<Button>().Where(WindowFitTests.OwnVisible);
         Assert.Equal("Close", Assert.Single(visibleButtons).Text);
@@ -808,8 +942,6 @@ public class StorageWatchWizardTests
         Assert.False(session.CanStartAgain);
         Assert.True(session.SaveForLater());
         await session.NextAsync();
-        await CheckKnowledge(form);
-        Assert.Equal(0, updates.Checks);
         Assert.Equal(0, store.LoadAttempts);
         Assert.Empty(discovery.Calls);
     }
@@ -824,57 +956,6 @@ public class StorageWatchWizardTests
         var row = Assert.Single(table.Rows.Cast<DataGridViewRow>());
         Assert.Equal("Example Linux", row.Cells[0].Value);
         Assert.Equal("WSL 2", row.Cells[1].Value);
-    }
-
-    [Theory]
-    [InlineData(1f, 900, 630)]
-    [InlineData(1.5f, 1024, 552)]
-    public void AOneCopyTimelineFitsItsWrappedHeaderAndRow(float textScale, int width, int height)
-    {
-        var single = Installations.Rows[1] with { Evidence = [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 4, 3))] };
-        var snapshot = At(StorageStep.Review) with
-        {
-            Inventory = Installations with { Rows = [single], Partial = false },
-        };
-        using var session = new StorageWizardSession(new Discovery(), new Store(snapshot), upgrade: true);
-        using var form = new StorageWatchForm(session, textScale);
-        form.FitTo(new Rectangle(0, 0, width, height));
-        var table = Assert.Single(Children(form).OfType<StorageTable>(), c => c.AccessibleName == "Dated installation evidence");
-        var row = Assert.Single(table.Rows.Cast<DataGridViewRow>());
-        Assert.True(table.Height >= table.ColumnHeadersHeight + row.Height + 2);
-        Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
-    }
-
-    [Theory]
-    [InlineData(StorageStep.Invitation)]
-    [InlineData(StorageStep.Confirmed)]
-    public void KnowledgeUpdateControlIsAvailableWithoutStartingAReadOrConnection(StorageStep step)
-    {
-        string root = Path.Combine(Path.GetTempPath(), "pw-storage-update-form-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var paths = new AppPaths(root, outDir: null, secure: false);
-            int handlersCreated = 0;
-            var updates = new StorageCatalogueUpdates(paths, () =>
-            {
-                handlersCreated++;
-                throw new InvalidOperationException("Unexpected HTTP activity.");
-            }, _ => true);
-            var discovery = new Discovery();
-            var state = At(step) with { ConfirmedUtc = step == StorageStep.Confirmed ? ConfirmedUtc : null };
-            using var flow = new StorageWizardSession(discovery, new Store(state), upgrade: true);
-            using var form = new StorageWatchForm(flow, text: 1.5f, updates: updates, knowledgeRevision: "2037-03-15.2");
-            form.FitTo(new Rectangle(0, 0, 1024, 552));
-
-            var controls = Children(form).Where(WindowFitTests.OwnVisible).ToArray();
-            var check = Assert.Single(controls.OfType<Button>(), c => c.Text == "Check for knowledge updates");
-            Assert.Contains("GitHub", check.AccessibleDescription, StringComparison.Ordinal);
-            Assert.Contains(controls, c => c.Text == "Knowledge 2037-03-15.2");
-            Assert.Equal(0, handlersCreated);
-            Assert.Empty(discovery.Calls);
-            Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
-        }
-        finally { Directory.Delete(root, recursive: true); }
     }
 
     [Theory]
@@ -994,11 +1075,12 @@ public class StorageWatchWizardTests
         return distance;
     }
 
+    private static bool PressEscape(Form form) => (bool)typeof(Form)
+        .GetMethod("ProcessDialogKey", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .Invoke(form, [Keys.Escape])!;
+
     private static void Click(Control control) =>
         typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [EventArgs.Empty]);
-
-    private static Task CheckKnowledge(StorageWatchForm form) => (Task)typeof(StorageWatchForm)
-        .GetMethod("CheckKnowledge", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null)!;
 
     private static IEnumerable<Control> Children(Control root)
     {
@@ -1050,17 +1132,6 @@ public class StorageWatchWizardTests
         {
             Calls.Add("installations");
             return Task.FromResult(NextInventory);
-        }
-    }
-
-    private sealed class KnowledgeUpdate : IStorageCatalogueUpdates
-    {
-        public int Checks { get; private set; }
-
-        public Task<StorageCatalogueUpdateResult> CheckAsync(CancellationToken stop)
-        {
-            Checks++;
-            return Task.FromResult(new StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcome.Installed, "2037-03-15.3"));
         }
     }
 
