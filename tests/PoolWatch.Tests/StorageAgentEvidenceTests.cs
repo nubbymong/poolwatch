@@ -12,7 +12,7 @@ public sealed class StorageAgentEvidenceTests
 
         Keep a Confirmed method. For a Likely method, repeat it only if the evidence supports it as a clue, or use "Unknown". Keep an Unknown method as "Unknown". A package format, registration or matching name alone does not identify how a tool was acquired. Do not infer a method from another row.
 
-        Reply with a single JSON object, with no Markdown or extra text. The only fields are version (2), requestId (copy exactly) and findings (an array with one entry for every id, each exactly once). Each entry has exactly id, method and basis. Use the row id. For a supported npm method use "npm" and "GlobalPackage". For an unknown method use "Unknown" and "None". Do not add explanations or fields.
+        Reply with a single JSON object, with no Markdown or extra text. The only fields are version (2), requestId (copy exactly) and findings (an array with one entry for every id, each exactly once). Each entry has exactly id, method and basis. Use the row id. When you report "npm", use "GlobalPackage" as its basis. When you report "Unknown", use "None". Do not add explanations or fields.
 
         {"version":2,"requestId":"f1445af905d8499aa59f55276a642110","evidenceGuide":[{"kind":"GlobalPackage","source":"globalPackageManifest","events":["packageRecord"]}],"installations":[{"id":"i001","product":"ChatGPT","variant":"Desktop app","method":"Unknown","confidence":"Unknown","evidence":[]},{"id":"i002","product":"Codex","variant":"Command line","method":"npm","confidence":"Confirmed","evidence":[{"kind":"GlobalPackage"}]},{"id":"i003","product":"Claude","variant":"Desktop app","method":"Unknown","confidence":"Unknown","evidence":[]},{"id":"i004","product":"Claude Code","variant":"Command line","method":"npm","confidence":"Likely","evidence":[{"kind":"GlobalPackage"}]}]}
         """;
@@ -84,18 +84,19 @@ public sealed class StorageAgentEvidenceTests
     // Recreate exactly what the previous version saved, including its versionless hash input.
     private static StorageBaseline LegacyPending()
     {
+        var grant = new StorageReviewGrant(Knowledge.Recommendation(AgentChoice.Codex)!,
+        [
+            new("GlobalPackage", "globalPackageManifest", ["packageRecord"]),
+            new("PackageDate", "packageRegistration", ["registration", "servicing"]),
+            new("TargetCreated", "fileMetadata", ["creation", "copy", "update"]),
+            new("WindowsPackage", "packageRegistration", ["registration", "servicing"])
+        ]);
         var granted = Snapshot() with
         {
             PlanConfirmed = true,
             RequestId = SyntheticId,
             PreviewedRequestId = SyntheticId,
-            ReviewGrant = new(Knowledge.Recommendation(AgentChoice.Codex)!,
-            [
-                new("GlobalPackage", "globalPackageManifest", ["packageRecord"]),
-                new("PackageDate", "packageRegistration", ["registration", "servicing"]),
-                new("TargetCreated", "fileMetadata", ["creation", "copy", "update"]),
-                new("WindowsPackage", "packageRegistration", ["registration", "servicing"])
-            ])
+            ReviewGrant = grant
         };
         byte[] input = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -103,7 +104,7 @@ public sealed class StorageAgentEvidenceTests
             granted.Agent,
             granted.Environment,
             granted.Inventory,
-            ReviewGrant = new { granted.ReviewGrant.Profile, granted.ReviewGrant.EvidenceGuide },
+            ReviewGrant = new { grant.Profile, grant.EvidenceGuide },
             Usage = granted.Usage.OrderBy(answer => answer.Key, StringComparer.Ordinal)
         });
         return granted with { RequestFingerprint = Convert.ToHexString(SHA256.HashData(input)) };
@@ -302,7 +303,8 @@ public sealed class StorageAgentEvidenceTests
         Assert.Empty(granted.Usage);
         Assert.NotEmpty(StorageReview.BuildPrompt(granted));
 
-        var desktopOnly = state with { Agent = AgentChoice.None, Inventory = state.Inventory! with { Rows = [state.Inventory.Rows[0]] } };
+        var inventory = state.Inventory!;
+        var desktopOnly = state with { Agent = AgentChoice.None, Inventory = inventory with { Rows = [inventory.Rows[0]] } };
         Assert.False(StorageReview.Eligible(desktopOnly, AgentChoice.Codex));
         Assert.False(StorageReview.Eligible(desktopOnly, AgentChoice.ClaudeCode));
         Assert.False(StorageReview.Consent(desktopOnly with { Agent = AgentChoice.Codex }, true).PlanConfirmed);
@@ -497,7 +499,7 @@ public sealed class StorageAgentEvidenceTests
     [InlineData("\"basis\":\"GlobalPackage\"", "\"basis\":\"GlobalPackage\",\"timestamp\":\"2025-11-02T00:00:00Z\"")]
     [InlineData("\"basis\":\"GlobalPackage\"", "\"basis\":\"GlobalPackage\",\"gap\":\"None\"")]
     [InlineData("\"basis\":\"GlobalPackage\"", "\"basis\":\"TargetCreated\"")]
-    [InlineData("\"basis\":\"GlobalPackage\"", "\"basis\":\"C:\\Fixture\\example\"")]
+    [InlineData("\"basis\":\"GlobalPackage\"", "\"basis\":\"C:\\\\Fixture\\\\example\"")]
     [InlineData("\"basis\":\"None\"", "\"basis\":\"PackageDate\"")]
     [InlineData("\"i001\",\"method\":\"Unknown\",\"basis\":\"None\"", "\"i001\",\"method\":\"npm\",\"basis\":\"GlobalPackage\"")]
     [InlineData("\"npm\"", "\"WinGet\"")]

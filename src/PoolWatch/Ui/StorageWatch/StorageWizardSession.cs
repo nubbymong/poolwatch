@@ -21,7 +21,8 @@ internal sealed class StorageWizardSession : IDisposable
         _store = store;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         Upgrade = upgrade;
-        State = _saved = AccountUnavailable ? new StorageBaseline() : store.Load();
+        _saved = AccountUnavailable ? new StorageBaseline() : store.Load();
+        State = StorageReview.WithdrawObsoleteRequest(_saved);
     }
 
     public StorageBaseline State { get; private set; }
@@ -115,7 +116,7 @@ internal sealed class StorageWizardSession : IDisposable
         if (_disposed || !CanStartAgain) return false;
         if (!_store.TryStartAgain())
         {
-            Warn("Couldn’t start again. Try again or close Storage Watch.");
+            Warn("Couldnâ€™t start again. Try again or close Storage Watch.");
             return false;
         }
         _saved = new StorageBaseline();

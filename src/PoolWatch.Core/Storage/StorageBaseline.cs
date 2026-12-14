@@ -8,6 +8,7 @@ public enum MethodEvidence { Unknown, Likely, Confirmed }
 public sealed record StorageEnvironment(DriveFact[] Drives, LinuxFact[] Linux, bool Partial)
 {
     [JsonIgnore] public StorageKnowledge? Knowledge { get; init; }
+    [JsonIgnore] public string? VerifiedWindowsDrive { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ObservationRevision { get; init; }
 }
 public sealed record DriveFact(string Drive, string Label, string FileSystem);
@@ -63,12 +64,20 @@ public sealed record StorageBaseline
     [JsonRequired] public DateTime? ConfirmedUtc { get; init; }
 }
 
-public sealed record StorageReviewGrant(StorageAgentRecommendation Profile, StorageEvidenceGuide[] EvidenceGuide);
+public sealed record StorageReviewGrant(StorageAgentRecommendation Profile, StorageEvidenceGuide[] EvidenceGuide)
+{
+    // Beta 2 omitted this property. Keep its serialized fingerprint input byte-for-byte compatible.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ProtocolVersion { get; init; }
+}
 
-public sealed record AgentFinding(string Id, string Method, DateOnly? Date, string Basis, string Gap);
+// Date and Gap are only read for previously accepted beta 2 results.
+public sealed record AgentFinding(string Id, string Method, DateOnly? Date, string Basis, string? Gap);
 
 public enum StorageReviewChange { UsageChanged, EnvironmentRechecked, InventoryRechecked }
 
 /// <summary>A bounded previous answer from a different set of inputs. It carries no permission to use a plan.</summary>
 public sealed record SupersededStorageReview(string RequestId, string InputFingerprint, AgentChoice Agent,
-    InstallationInventory Inventory, AgentFinding[] Findings, StorageReviewChange Reason);
+    InstallationInventory Inventory, AgentFinding[] Findings, StorageReviewChange Reason)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ProtocolVersion { get; init; }
+}

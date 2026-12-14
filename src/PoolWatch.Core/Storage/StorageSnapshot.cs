@@ -107,7 +107,8 @@ public static class StorageSnapshot
         StorageStep.Environment => next == StorageStep.EnvironmentFacts,
         StorageStep.EnvironmentFacts => next == StorageStep.FindApps,
         StorageStep.FindApps => next == StorageStep.InstalledApps,
-        StorageStep.InstalledApps => rows == 0 ? next == StorageStep.Review : rows > 0 && next == StorageStep.CurrentUse,
+        StorageStep.InstalledApps => rows >= 0 && (next is (StorageStep.Review or StorageStep.Confirmed) ||
+            (rows > 0 && next is (StorageStep.CurrentUse or StorageStep.AgentCheck))),
         StorageStep.CurrentUse => next is StorageStep.AgentCheck or StorageStep.Review,
         StorageStep.AgentCheck => next == StorageStep.Review,
         StorageStep.Review => next == StorageStep.Confirmed,

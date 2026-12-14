@@ -445,7 +445,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task AnApprovedPackCanNarrowDetectionConfidenceAndDateGuidance()
+    public async Task AnApprovedPackCanNarrowDetectionConfidenceWithoutSharingWeakerClues()
     {
         byte[] initial = Pack(Compatible);
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(initial)).CheckAsync(default)).Outcome);
@@ -477,11 +477,22 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
             Agent = AgentChoice.Codex,
             Usage = new() { ["v04"] = ToolUse.InUse },
         };
-        var grant = Assert.IsType<StorageReviewGrant>(StorageReview.Consent(state, confirmed: true).ReviewGrant);
+        var consent = StorageReview.Consent(state, confirmed: true);
+        var grant = Assert.IsType<StorageReviewGrant>(consent.ReviewGrant);
         Assert.Empty(grant.EvidenceGuide);
-        string prompt = StorageReview.BuildPrompt(StorageReview.Consent(state, confirmed: true));
+        string prompt = StorageReview.BuildPrompt(consent);
         Assert.DoesNotContain("RegistrationDate", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("GlobalPackage", prompt[(prompt.LastIndexOf('\n') + 1)..], StringComparison.Ordinal);
+        var previewed = StorageReview.MarkPreviewed(consent, consent.RequestId);
+        string fabricated = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            version = 2,
+            requestId = previewed.RequestId,
+            findings = inventory.Rows.Select(item => item.Id == row.Id
+                ? new { id = item.Id, method = "npm", basis = "GlobalPackage" }
+                : new { id = item.Id, method = "Unknown", basis = "None" }),
+        });
+        Assert.False(StorageReview.TryRead(previewed, fabricated, out _, out _));
     }
 
     [Fact]
