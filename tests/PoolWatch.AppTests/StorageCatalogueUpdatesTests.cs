@@ -77,12 +77,14 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     [InlineData("storage approval")]
     [InlineData("storage body")]
     [InlineData("digest mismatch")]
+    [InlineData("same revision with different bytes")]
     [InlineData("replay")]
     public async Task MemoryRejectsInvalidApprovalBodyAndReplay(string invalid)
     {
         await Knowledge(ForPack(MemoryPack(Compatible), memory: true)).CheckAsync(KnowledgeKind.Memory, default);
         byte[] accepted = File.ReadAllBytes(MemoryFile);
         byte[] candidate = MemoryPack(invalid == "replay" ? Older : Future);
+        if (invalid == "same revision with different bytes") candidate = [.. MemoryPack(Compatible), (byte)' '];
         var handler = ForPack(invalid == "storage body" ? Pack(Future) : candidate, memory: true,
             storageApproval: invalid == "storage approval",
             served: invalid == "digest mismatch" ? MemoryPack(Compatible) : null);
@@ -92,6 +94,28 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         Assert.Equal(Compatible, rejected.Revision);
         Assert.Equal(accepted, File.ReadAllBytes(MemoryFile));
         if (invalid == "storage approval") Assert.DoesNotContain((MemoryPackUrl, Raw), handler.Requests);
+    }
+
+    [Fact]
+    public async Task AnInvalidMemoryApprovalDoesNotBlockStorageAndTheSameMemoryBytesAreCurrent()
+    {
+        byte[] approved = MemoryPack(Compatible);
+        var responses = new Queue<FakeHttp>([
+            ForPack(approved, invalid: "committer", memory: true),
+            ForPack(Pack(Future)),
+            ForPack(approved, memory: true),
+            ForPack(approved, memory: true),
+        ]);
+        var updates = new KnowledgeUpdates(_paths, () => responses.Dequeue(), _ => true, () => DateTimeOffset.UtcNow);
+        Assert.Equal(KnowledgeOutcome.Unavailable, (await updates.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        Assert.Null(updates.ReadStatus(KnowledgeKind.Memory).LastSuccessfulCheckUtc);
+        Assert.Equal(KnowledgeOutcome.Installed, (await updates.CheckAsync(KnowledgeKind.Storage, default)).Outcome);
+        Assert.Equal(Future, updates.ReadStatus(KnowledgeKind.Storage).Revision);
+        Assert.Equal(KnowledgeOutcome.Installed, (await updates.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        var snapshot = updates.MemoryKnowledge();
+        Assert.Equal(KnowledgeOutcome.Current, (await updates.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        Assert.Same(snapshot, updates.MemoryKnowledge());
+        Assert.Equal(KnowledgeOutcome.Installed, updates.ReadStatus(KnowledgeKind.Storage).Outcome);
     }
 
     [Theory]
@@ -126,7 +150,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         Assert.Equal(KnowledgeOutcome.Cancelled, (await Knowledge(cancelling).CheckAsync(KnowledgeKind.Memory, stop.Token)).Outcome);
         Assert.Equal(accepted, File.ReadAllBytes(MemoryFile));
         var interrupted = Knowledge(ForPack(MemoryPack(Future), memory: true), entry =>
-            !NoFollow.FinalPath(entry).EndsWith(".tmp", StringComparison.OrdinalIgnoreCase));
+            NoFollow.FinalPath(entry)?.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) != true);
         Assert.Equal(KnowledgeOutcome.Unavailable, (await interrupted.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
         Assert.Equal(accepted, File.ReadAllBytes(MemoryFile));
         Assert.Empty(Directory.GetFiles(_paths.DataRoot, "*.tmp"));
@@ -837,7 +861,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
             Assert.False(request.Headers.Contains("Referer"));
             var uri = Assert.IsType<Uri>(request.RequestUri);
             Requests.Add((uri.AbsoluteUri, Assert.IsType<string>(Assert.Single(request.Headers.Accept).MediaType)));
-            if (uri.AbsoluteUri is PackUrl or MemoryPackUrl && beforePack is not null) await beforePack(token);
+            if ((uri.AbsoluteUri is PackUrl or MemoryPackUrl) && beforePack is not null) await beforePack(token);
             return reply(uri.AbsoluteUri);
         }
     }

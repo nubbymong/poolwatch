@@ -1,6 +1,8 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
 namespace PoolWatch.Core.Knowledge;
@@ -10,14 +12,17 @@ namespace PoolWatch.Core.Knowledge;
 /// and checked once. PoolWatch runs as administrator, so a pack is read as untrusted even though each one is reviewed in
 /// the repository: a file is at most <see cref="MaxPackChars"/> characters, its JSON is read with strict types and no
 /// repeated fields, and every value is checked against the limits in docs/knowledge-packs.md and knowledge/schema.json.
-/// Fields this version does not know are ignored, so a pack written for a newer PoolWatch still loads. A pack that fails
-/// a check is left out whole, with the reason in <see cref="Problems"/>; the others are not affected.
+/// Embedded packs can include fields this version does not know. One that fails a check is left out with the reason
+/// in <see cref="Problems"/>. An independent snapshot must pass every check for every issue before it can replace them.
 /// </summary>
 public sealed partial class KnowledgeBase
 {
     /// <summary>The pack format this version reads ("format": 1); a pack of another format is left out.</summary>
     public const int Format = 1;
+    private const int SnapshotSchemaVersion = 1;
     public const int MaxPackChars = 32 * 1024, MaxEntries = 100;
+    public const int MaxSnapshotBytes = 128 * 1024;
+    public const string BundledRevision = "2026-12-14.1";
     public const int MaxId = 64, MaxTitle = 60, MaxExplanation = 600, MaxWorkaround = 400, MaxSuggestion = 160, MaxName = 40,
         MaxLinkTitle = 100, MaxCreditWhat = 200, MaxUrl = 300;
     public const int MaxRules = 8, MaxTags = 16, MaxPrograms = 16, MaxFileSystems = 8, MaxActions = 3, MaxLinks = 8, MaxCredits = 8;
@@ -25,19 +30,22 @@ public sealed partial class KnowledgeBase
     public const double MaxMB = 1 << 30;
 
     /// <summary>The sites a pack's links may point at: the public reports and Microsoft's documentation.</summary>
-    public static readonly IReadOnlySet<string> LinkHosts = new HashSet<string>(StringComparer.Ordinal) { "github.com", "learn.microsoft.com", "support.microsoft.com" };
+    public static readonly IReadOnlySet<string> LinkHosts =
+        new[] { "github.com", "learn.microsoft.com", "support.microsoft.com" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>The embedded packs' resource names start with this (PoolWatch.Core.csproj).</summary>
     private const string ResourcePrefix = "knowledge/";
 
-    private KnowledgeBase(IReadOnlyList<KnownIssue> entries, IReadOnlyList<string> problems)
+    private KnowledgeBase(IReadOnlyList<KnownIssue> entries, IReadOnlyList<string> problems, string? revision)
     {
-        Entries = entries;
-        Problems = problems;
-        GrowthTags = entries.SelectMany(e => e.Evidence).SelectMany(r => r.TagGrowth?.Tags ?? []).Select(PoolTag.Parse).ToHashSet();
+        Entries = Frozen(entries.Select(Freeze));
+        Problems = Frozen(problems);
+        Revision = revision;
+        GrowthTags = Entries.SelectMany(e => e.Evidence).SelectMany(r => r.TagGrowth?.Tags ?? []).Select(PoolTag.Parse).ToFrozenSet();
     }
 
     public IReadOnlyList<KnownIssue> Entries { get; }
+    public string? Revision { get; }
     /// <summary>Why a pack was left out, "name: reason", for the log.</summary>
     public IReadOnlyList<string> Problems { get; }
     /// <summary>The pool tags a growth rule names: the only tags whose growth the evidence needs.</summary>
@@ -50,11 +58,13 @@ public sealed partial class KnowledgeBase
     {
         var assembly = typeof(KnowledgeBase).Assembly;
         return Load(assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)
-            .Select(n => (n[ResourcePrefix.Length..], ReadBounded(assembly.GetManifestResourceStream(n)!))));
+            .Select(n => (n[ResourcePrefix.Length..], ReadBounded(assembly.GetManifestResourceStream(n)!))), BundledRevision);
     });
 
     /// <summary>The packs, in order; one that fails a check, repeats an id or comes after <see cref="MaxEntries"/> is left out.</summary>
-    public static KnowledgeBase Load(IEnumerable<(string Name, string Json)> packs)
+    public static KnowledgeBase Load(IEnumerable<(string Name, string Json)> packs) => Load(packs, revision: null);
+
+    private static KnowledgeBase Load(IEnumerable<(string Name, string Json)> packs, string? revision)
     {
         var entries = new List<KnownIssue>();
         var problems = new List<string>();
@@ -66,7 +76,53 @@ public sealed partial class KnowledgeBase
             if (problem is null) entries.Add(issue!);
             else problems.Add($"{name}: {problem}");
         }
-        return new KnowledgeBase(entries, problems);
+        return new KnowledgeBase(entries, problems, revision);
+    }
+
+    /// <summary>Reads a complete independent Memory Watch snapshot. Any incompatible issue rejects the update.</summary>
+    public static KnowledgeBase? ParseSnapshot(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.Length is 0 or > MaxSnapshotBytes) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 10, AllowDuplicateProperties = false });
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 3 ||
+                !root.TryGetProperty("schemaVersion", out var schema) || !NumberIs(schema, SnapshotSchemaVersion) ||
+                !root.TryGetProperty("revision", out var stamp) || stamp.ValueKind != JsonValueKind.String ||
+                stamp.GetString() is not { } revision || !TryRevision(revision, out _) ||
+                !root.TryGetProperty("issues", out var issues) || issues.ValueKind != JsonValueKind.Array ||
+                issues.GetArrayLength() is < 1 or > MaxEntries) return null;
+
+            var entries = new List<KnownIssue>(issues.GetArrayLength());
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in issues.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object || entry.GetRawText().Length > MaxPackChars ||
+                    !entry.TryGetProperty("format", out var format) || !NumberIs(format, Format) ||
+                    entry.Deserialize<KnownIssue>(SnapshotIssueOptions) is not { } issue ||
+                    Invalid(issue) is not null || !ids.Add(issue.Id)) return null;
+                entries.Add(issue);
+            }
+            return new KnowledgeBase(entries, [], revision);
+        }
+        catch (Exception ex) when (InvalidJson(ex)) { return null; }
+    }
+
+    /// <summary>Canonical, ordered revision used by independent knowledge channels.</summary>
+    public static bool TryRevision(string? revision, out (int DateNumber, int Sequence) version)
+    {
+        version = default;
+        if (revision is not { Length: >= 12 and <= 21 } || revision[10] != '.' || revision[11] == '0' ||
+            !DateOnly.TryParseExact(revision.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return false;
+
+        var sequence = revision.AsSpan(11);
+        foreach (char digit in sequence)
+            if (!char.IsAsciiDigit(digit)) return false;
+        if (!int.TryParse(sequence, NumberStyles.None, CultureInfo.InvariantCulture, out int number)) return false;
+        version = (date.DayNumber, number);
+        return true;
     }
 
     /// <summary>One pack: the known issue it holds, or why it is not used. Never throws.</summary>
@@ -83,7 +139,7 @@ public sealed partial class KnowledgeBase
             return Invalid(issue) is { } problem ? (null, problem) : (issue, null);
         }
         // ArgumentException: text with half of a surrogate pair cannot be read as JSON at all.
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or ArgumentException) { return (null, "not a valid pack: " + ex.Message); }
+        catch (Exception ex) when (InvalidJson(ex)) { return (null, "not a valid pack: " + ex.Message); }
     }
 
     /// <summary>Whether a web address is one of the packs' links or credits (a page PoolWatch may open from a note).</summary>
@@ -107,6 +163,51 @@ public sealed partial class KnowledgeBase
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
+    private static readonly JsonSerializerOptions SnapshotIssueOptions = new(SerializerOptions)
+    {
+        // `format` and `$schema` belong to the issue file. Every behaviour field, including nested conditions,
+        // must be understood by this reader before it accepts an entire snapshot.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers =
+            {
+                type =>
+                {
+                    if (type.Type != typeof(KnownIssue)) return;
+                    var format = type.CreateJsonPropertyInfo(typeof(int), "format");
+                    format.Set = (_, _) => { };
+                    type.Properties.Add(format);
+                    var schema = type.CreateJsonPropertyInfo(typeof(string), "$schema");
+                    schema.Set = (_, _) => { };
+                    type.Properties.Add(schema);
+                },
+            },
+        },
+    };
+
+    private static bool NumberIs(JsonElement value, int expected) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) && number == expected;
+
+    private static bool InvalidJson(Exception ex) =>
+        ex is JsonException or NotSupportedException or InvalidOperationException or ArgumentException;
+
+    private static IReadOnlyList<T> Frozen<T>(IEnumerable<T> items) => Array.AsReadOnly(items.ToArray());
+
+    private static KnownIssue Freeze(KnownIssue issue) => issue with
+    {
+        Evidence = Frozen(issue.Evidence.Select(rule => rule with
+        {
+            TagGrowth = rule.TagGrowth is { } growth ? growth with { Tags = Frozen(growth.Tags) } : null,
+            ClearFreed = rule.ClearFreed is { } clear ? clear with { Tags = Frozen(clear.Tags) } : null,
+            Running = rule.Running is { } running ? Frozen(running) : null,
+            FileSystems = rule.FileSystems is { } systems ? Frozen(systems) : null,
+        })),
+        Actions = Frozen(issue.Actions),
+        Links = Frozen(issue.Links),
+        Credits = Frozen(issue.Credits),
+    };
+
     // ------------------------------------------------------------------ the checks (each says which field and why)
 
     private static string? Invalid(KnownIssue e) =>
@@ -128,6 +229,7 @@ public sealed partial class KnowledgeBase
 
     private static string? Rule(EvidenceRule r) =>
         (r.TagGrowth is null && r.ClearFreed is null ? "evidence: each rule needs tagGrowth or clearFreed, so an issue is named only on what PoolWatch measured" : null)
+        ?? (r.TagGrowth is { } rule && !Enum.IsDefined(rule.Pool) ? "tagGrowth pool: any, paged or nonPaged" : null)
         ?? (r.TagGrowth is { } g ? Tags("tagGrowth", g.Tags) ?? Text("tagGrowth name", g.Name, MaxName) ?? Amount("tagGrowth minMBPerHour", g.MinMBPerHour) : null)
         ?? (r.ClearFreed is { } c ? Tags("clearFreed", c.Tags) ?? Text("clearFreed name", c.Name, MaxName) ?? Amount("clearFreed minMB", c.MinMB) : null)
         ?? (r.Running is { } running ? Count("running", running.Count, 1, MaxPrograms) ?? First("running", running, Program) : null)

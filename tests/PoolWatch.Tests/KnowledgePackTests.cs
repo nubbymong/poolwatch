@@ -65,6 +65,7 @@ public class KnowledgePackTests
     [InlineData("action")]
     [InlineData("duplicate id")]
     [InlineData("duplicate property")]
+    [InlineData("pool combination")]
     [InlineData("link")]
     [InlineData("issue size")]
     [InlineData("snapshot size")]
@@ -81,6 +82,7 @@ public class KnowledgePackTests
         {
             case "condition": other["evidence"]![0]!["futureCondition"] = true; break;
             case "action": other["actions"] = new JsonArray(JsonValue.Create("new-action")); break;
+            case "pool combination": other["evidence"]![0]!["tagGrowth"]!["pool"] = "paged, nonPaged"; break;
             case "duplicate id": other["id"] = valid["id"]!.GetValue<string>(); break;
             case "link": other["links"]![0]!["url"] = "https://example.invalid/test"; break;
             case "issue size": other["$schema"] = new string('a', KnowledgeBase.MaxPackChars); break;
