@@ -259,6 +259,13 @@ public sealed class StorageAgentEvidenceTests
         Assert.Empty(StorageReview.BuildPrompt(restored));
         Assert.False(StorageReview.TryRead(restored, Response(previous), out _, out _));
 
+        var fabricatedShortcut = previous with
+        {
+            Trail = [StorageStep.Welcome, StorageStep.Invitation, StorageStep.Environment, StorageStep.EnvironmentFacts,
+                StorageStep.FindApps, StorageStep.InstalledApps, StorageStep.CurrentUse],
+        };
+        Assert.False(StorageReview.IsValid(fabricatedShortcut));
+
         var mismatched = earlier with { Findings = earlier.Findings[..^1] };
         Assert.False(StorageReview.IsValid(restored with { SupersededReview = mismatched }));
         var confirmed = StorageReview.Confirm(restored with { Step = StorageStep.Review, Agent = AgentChoice.None }, DateTime.UtcNow);

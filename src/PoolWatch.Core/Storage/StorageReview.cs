@@ -216,6 +216,9 @@ public static class StorageReview
                 state.RequestFingerprint.Length == 0 && state.PreviewedRequestId.Length == 0 &&
                 state.ReviewGrant is null && state.Findings.Length == 0;
 
+        if (state.Step >= StorageStep.Review && state.Trail is { } paidRoute && !paidRoute.Contains(StorageStep.AgentCheck))
+            return false;
+
         if (state.Agent == AgentChoice.None || !IsRequestId(state.RequestId) ||
             !ValidGrant(state, state.ReviewGrant) || state.RequestFingerprint != Fingerprint(state))
             return false;

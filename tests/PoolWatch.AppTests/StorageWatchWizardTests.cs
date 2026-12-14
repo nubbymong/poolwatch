@@ -52,7 +52,6 @@ public class StorageWatchWizardTests
     [InlineData(true)]
     public async Task AnAgreedModelStaysVisibleUntilConsentIsRevoked(bool checkAgain)
     {
-        byte[] deployed = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
         var currentCatalogue = CatalogueWithModel("Example Earlier Model", "Max");
         var nextCatalogue = CatalogueWithModel("Example Revised Model", "High");
         var originalInventory = Installations with { Knowledge = currentCatalogue.Knowledge };
@@ -99,16 +98,6 @@ public class StorageWatchWizardTests
         Assert.Equal("Codex CLI (Example Revised Model, High)", chooser.SelectedItem?.ToString());
         Assert.True(flow.CanPreview);
         Assert.False(flow.CanAdvance);
-
-        StorageInstallationCatalogue CatalogueWithModel(string model, string effort)
-        {
-            var json = System.Text.Json.Nodes.JsonNode.Parse(deployed)!;
-            var choice = json["agentRecommendations"]!.AsArray().Single(item => (string?)item!["variant"] == "v04")!;
-            choice["model"] = model;
-            choice["effort"] = effort;
-            return Assert.IsType<StorageInstallationCatalogue>(
-                StorageInstallationCatalogue.Parse(JsonSerializer.SerializeToUtf8Bytes(json)));
-        }
     }
 
     [Fact]
@@ -196,7 +185,12 @@ public class StorageWatchWizardTests
             Assert.True(opening.SaveForLater());
         }
 
-        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        var laterCatalogue = CatalogueWithModel("Example Revised Model", "High");
+        var reloaded = new Store(store.Value with
+        {
+            Inventory = store.Value.Inventory! with { Knowledge = laterCatalogue.Knowledge },
+        });
+        using var resumed = new StorageWizardSession(discovery, reloaded, upgrade: true);
         Assert.True(resumed.Back());
         Assert.Equal(StorageStep.AgentCheck, resumed.State.Step);
         Assert.False(resumed.State.PlanConfirmed);
@@ -219,10 +213,11 @@ public class StorageWatchWizardTests
         Assert.True(session.Back());
         var accepted = session.State;
         var questions = new List<string>();
+        bool discard = false;
         using var form = new StorageWatchForm(session, confirmDiscard: question =>
         {
             questions.Add(question);
-            return false;
+            return discard;
         });
 
         using var warning = form.DiscardWindow("Synthetic discard question");
@@ -235,6 +230,14 @@ public class StorageWatchWizardTests
         Assert.Single(questions);
         Assert.Equal(accepted, session.State);
         Assert.Equal(accepted, store.Value);
+
+        discard = true;
+        store.AllowSave = false;
+        Click(Assert.Single(Children(form), c => c.Text == action));
+        Assert.Equal(2, questions.Count);
+        Assert.Equal(accepted, session.State);
+        Assert.Equal(accepted, store.Value);
+        Assert.NotEmpty(session.Error);
     }
 
     [Theory]
@@ -1089,6 +1092,17 @@ public class StorageWatchWizardTests
             yield return child;
             foreach (var nested in Children(child)) yield return nested;
         }
+    }
+
+    private static StorageInstallationCatalogue CatalogueWithModel(string model, string effort)
+    {
+        byte[] deployed = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var json = System.Text.Json.Nodes.JsonNode.Parse(deployed)!;
+        var choice = json["agentRecommendations"]!.AsArray().Single(item => (string?)item!["variant"] == "v04")!;
+        choice["model"] = model;
+        choice["effort"] = effort;
+        return Assert.IsType<StorageInstallationCatalogue>(
+            StorageInstallationCatalogue.Parse(JsonSerializer.SerializeToUtf8Bytes(json)));
     }
 
     private static StorageBaseline At(StorageStep step) =>
