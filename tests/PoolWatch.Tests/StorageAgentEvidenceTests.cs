@@ -291,20 +291,65 @@ public sealed class StorageAgentEvidenceTests
     }
 
     [Fact]
-    public void UnsupportedOrUnansweredToolsCannotGrantConsent()
+    public void DetectedCommandLineVariantsCanGrantConsentWithoutUsageAnswers()
     {
-        var state = Snapshot() with { Usage = new() { ["v01"] = ToolUse.InUse, ["v06"] = ToolUse.Unsure } };
-        Assert.False(StorageReview.Eligible(state, AgentChoice.Codex));
-        Assert.False(StorageReview.Eligible(state, AgentChoice.ClaudeCode));
-        Assert.False(StorageReview.Consent(state, true).PlanConfirmed);
-        Assert.Empty(StorageReview.BuildPrompt(state));
-
-        state = StorageReview.SetUse(state, "v06", ToolUse.InUse);
+        var state = Snapshot() with { Usage = new() };
+        Assert.True(StorageReview.Eligible(state, AgentChoice.Codex));
         Assert.True(StorageReview.Eligible(state, AgentChoice.ClaudeCode));
+
+        var granted = StorageReview.Consent(state, true);
+        Assert.True(granted.PlanConfirmed);
+        Assert.Empty(granted.Usage);
+        Assert.NotEmpty(StorageReview.BuildPrompt(granted));
+
+        var desktopOnly = state with { Agent = AgentChoice.None, Inventory = state.Inventory! with { Rows = [state.Inventory.Rows[0]] } };
+        Assert.False(StorageReview.Eligible(desktopOnly, AgentChoice.Codex));
+        Assert.False(StorageReview.Eligible(desktopOnly, AgentChoice.ClaudeCode));
+        Assert.False(StorageReview.Consent(desktopOnly with { Agent = AgentChoice.Codex }, true).PlanConfirmed);
         Assert.False(StorageReview.Eligible(state with { Inventory = new([], true) }, AgentChoice.ClaudeCode));
-        state = StorageReview.SelectAgent(state, AgentChoice.ClaudeCode);
-        Assert.Equal(AgentChoice.ClaudeCode, state.Agent);
-        Assert.True(StorageReview.Consent(state, true).PlanConfirmed);
+    }
+
+    [Fact]
+    public void TheInstalledAppsStepCanFinishLocallyWithOrWithoutDetectedApps()
+    {
+        var installed = Snapshot() with
+        {
+            Step = StorageStep.InstalledApps,
+            Trail = [StorageStep.Invitation, StorageStep.Environment, StorageStep.EnvironmentFacts, StorageStep.FindApps],
+            Usage = new(),
+            Agent = AgentChoice.None
+        };
+        foreach (var inventory in new[] { installed.Inventory!, new InstallationInventory([], false) })
+        {
+            var local = installed with { Inventory = inventory };
+            Assert.True(StorageReview.IsValid(local));
+            var confirmed = StorageReview.Confirm(local, DateTime.UtcNow);
+            Assert.Equal(StorageStep.Confirmed, confirmed.Step);
+            Assert.Equal(new[] { StorageStep.Invitation, StorageStep.Environment, StorageStep.EnvironmentFacts,
+                StorageStep.FindApps, StorageStep.InstalledApps }, confirmed.Trail);
+            Assert.True(StorageReview.IsValid(confirmed));
+            Assert.Empty(confirmed.Findings);
+        }
+    }
+
+    [Fact]
+    public void AManualMethodReviewCanFollowInstalledAppsDirectly()
+    {
+        var checkedApps = Snapshot() with
+        {
+            Trail = [StorageStep.Invitation, StorageStep.Environment, StorageStep.EnvironmentFacts,
+                StorageStep.FindApps, StorageStep.InstalledApps],
+            Usage = new()
+        };
+        var state = StorageReview.Consent(checkedApps, true);
+        state = StorageReview.MarkPreviewed(state, state.RequestId);
+        Assert.True(StorageReview.TryRead(state, Response(state), out var findings, out var error), error);
+        var reviewed = state with { Step = StorageStep.Review, Trail = [.. state.Trail!, StorageStep.AgentCheck], Findings = findings };
+        Assert.True(StorageReview.IsValid(reviewed));
+        var confirmed = StorageReview.Confirm(reviewed, DateTime.UtcNow);
+        Assert.Equal(StorageStep.Confirmed, confirmed.Step);
+        Assert.True(StorageReview.IsValid(confirmed));
+        Assert.Empty(confirmed.Usage);
     }
 
     [Fact]
