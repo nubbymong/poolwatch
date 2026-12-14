@@ -570,6 +570,66 @@ public sealed class StorageDiscoveryTests
     }
 
     [Fact]
+    public async Task OpenCodeDesktopTargetsStaySeparateFromNpmAndIgnoreTheBundledCli()
+    {
+        const string prefix = @"D:\ExampleGlobal";
+        var reads = new Reads { Prefixes = [prefix] };
+        string current = reads.LocalAppData + @"\Programs\@opencodedesktop";
+        string legacy = reads.LocalAppData + @"\Programs\@opencode-aidesktop";
+        string bundled = current + @"\resources\opencode-cli.exe";
+        reads.File(current + @"\OpenCode.exe");
+        reads.File(legacy + @"\OpenCode.exe");
+        reads.File(bundled);
+        reads.Manifest(prefix, "opencode-ai", """{"name":"opencode-ai","bin":{"opencode":"./bin/opencode"}}""");
+        reads.File(prefix + @"\node_modules\opencode-ai\bin\opencode");
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+
+        Assert.False(result.Partial);
+        Assert.Equal(["v09", "v22", "v22"], result.Rows.Select(row => row.VariantId));
+        var cli = Assert.Single(result.Rows, row => row.VariantId == "v09");
+        Assert.Equal("npm", cli.Method);
+        Assert.Equal(MethodEvidence.Likely, cli.Confidence);
+        Assert.All(result.Rows.Where(row => row.VariantId == "v22"), row =>
+        {
+            Assert.Equal("Desktop app", row.Variant);
+            Assert.Equal("Unknown", row.Method);
+            Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+            Assert.Equal(new TimelineFact("TargetCreated", Clue), Assert.Single(row.Evidence));
+        });
+        Assert.DoesNotContain(bundled, reads.FileQueries);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AntigravityTopLevelTargetsStayDistinctWithoutGuessingAnInstaller(bool ideHasRegistryEntry)
+    {
+        var reads = new Reads();
+        string ide = reads.LocalAppData + @"\Programs\Antigravity IDE";
+        reads.File(ide + @"\Antigravity IDE.exe");
+        reads.File(reads.LocalAppData + @"\agy\bin\agy.exe");
+        reads.File(reads.LocalAppData + @"\Programs\Antigravity\Antigravity.exe");
+        if (ideHasRegistryEntry)
+            reads.Uninstall = [new("Antigravity IDE", "Google LLC", ide, "20251003")];
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+
+        Assert.False(result.Partial);
+        Assert.Equal(["v12", "v23", "v24"], result.Rows.Select(row => row.VariantId));
+        Assert.Equal(["IDE", "Command line", "App or earlier IDE"], result.Rows.Select(row => row.Variant));
+        Assert.All(result.Rows, row =>
+        {
+            Assert.Equal("Antigravity", row.Product);
+            Assert.Equal("Unknown", row.Method);
+            Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+            Assert.Contains(new TimelineFact("TargetCreated", Clue), row.Evidence);
+            Assert.DoesNotContain(row.Evidence, fact => fact.Kind is "WindowsPackage" or "GlobalPackage");
+        });
+        Assert.Equal(ideHasRegistryEntry, result.Rows[0].Evidence.Any(fact => fact.Kind == "WindowsEntry"));
+    }
+
+    [Fact]
     public void CatalogueRejectsInvalidFormatUnsafeRuleAndUnsourcedEvidence()
     {
         string deployed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
