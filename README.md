@@ -226,7 +226,8 @@ and Memory Watch explanations from GitHub. Turn it off or check manually in **Se
 Knowledge updates**. It starts on for new installations. If you had turned release checks off before
 upgrading, automatic knowledge checks start off too. GitHub sees your IP address. The app sends no
 inventory, paths, usage answers or account details. New rules never start a scan or change a saved result.
-If you choose an agent review, you send the installation summary to your own agent.
+To review how a tool was installed, you can copy a request into your own agent and paste the answer
+back. This optional check omits dates. The app never connects to a coding agent.
 [Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you share it.
 
 The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer

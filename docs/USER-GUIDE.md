@@ -30,15 +30,16 @@ You can pause, close the app and restart Windows without losing saved progress. 
 repeat a confirmed check or recover from an unreadable setup. This asks first and keeps one backup of
 the current Storage Watch record, replacing any earlier backup for the account.
 
-### Optional agent review
+### Optional review by copy and paste
 
-If you mark a detected Codex CLI or Claude Code CLI as in use, you can ask it to review the evidence.
+If you mark a detected Codex CLI or Claude Code CLI as in use, you can ask it to review the installation
+method. It can flag a weak match as unknown. It cannot investigate your PC or establish installation dates.
 This can count towards your plan. Check the model and effort in your own session. Preview the request,
 send it yourself and paste the reply back into Storage Watch. Using the local results requires no agent.
 The app asks before discarding an answer. It keeps accepted findings locally and never saves raw pasted text.
 
 An optional agent request contains a random review identifier, each copy’s short reference, product and variant,
-the installation method and how certain it is, and the types and dates of the evidence. It leaves out
+the proposed installation method, its confidence and supporting evidence types. It leaves out dates,
 drive letters, paths, account details and your usage answers. You control what goes to your provider.
 Use a fresh session with file and command tools turned off. The agent only needs the supplied text.
 

@@ -9,6 +9,8 @@ Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
   Memory Watch settings, recorded changes and reports stay in place. Ordinary restarts keep setup progress.
 - **Back** follows the pages you visited, even after a pause. Review your installed tools and current use
   before confirming. You can finish offline. The app asks before discarding an agent answer.
+- Optional reviews use copy and paste. They check the installation method only. The request omits dates
+  and cannot establish when you first used a tool.
 - Storage Watch uses the Companion colours, identifies an unlabelled Windows system drive and keeps
   file and update dates out of the setup summary.
 - **Knowledge updates** can refresh Memory Watch explanations and Storage Watch recognition rules

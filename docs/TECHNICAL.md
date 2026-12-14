@@ -52,10 +52,10 @@ Installation evidence has three distinct limits.
 
 A local review can be confirmed with no matching installations and no agent. Each installation has its
 own evidence, even when the vendor supplies both a desktop app and a command-line tool. Current use is
-a separate user answer. An optional agent review covers every copy. Its prompt includes a random
+a separate user answer. An optional check by copy and paste covers the method for each copy. Its prompt includes a random
 request ID and limited evidence for each copy. The app does not sign in, query an account or send the request.
 The user transfers text to and from their own tool. The reply must match the pending request and cover each
-copy exactly once. Dates must agree with the supplied evidence. This check can establish consistency with the
+copy exactly once. A new request omits timestamps and refuses dated replies. It can establish consistency with the
 snapshot. It cannot verify the responding model, subscription, authorship or completeness of the inventory.
 
 [Codex model and effort options](https://developers.openai.com/codex/config-reference/) depend on the
