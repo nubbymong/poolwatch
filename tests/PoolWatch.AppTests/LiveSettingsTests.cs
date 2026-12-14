@@ -1,6 +1,7 @@
 using PoolWatch.Core;
 using PoolWatch.Core.Services;
 using PoolWatch.Engine;
+using PoolWatch.Ui;
 
 namespace PoolWatch.AppTests;
 
@@ -10,6 +11,35 @@ public sealed class LiveSettingsTests : IDisposable
     private readonly ChangeFixture _f = new();
 
     public void Dispose() => _f.Dispose();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APreviousReleaseChoiceSeedsKnowledgeUpdatesAndSubsequentSavesKeepThemIndependent(bool oldReleaseChoice)
+    {
+        Assert.True(new Settings().CheckForKnowledgeUpdates);
+        File.WriteAllText(_f.Paths.SettingsFile, oldReleaseChoice ? "{\"checkForUpdates\":true}" : "{\"checkForUpdates\":false}");
+        var running = _f.Saved();
+        Assert.Equal(oldReleaseChoice, running.CheckForKnowledgeUpdates);
+        var live = _f.Live(running);
+        live.Apply("release notices", s => s.CheckForUpdates = !oldReleaseChoice);
+        Assert.Equal(oldReleaseChoice, _f.Saved().CheckForKnowledgeUpdates);
+
+        var editor = new SettingsEditor(analysis: null!, actions: null!, live, shell: null!);
+        editor.Edit.CheckForKnowledgeUpdates = !oldReleaseChoice;
+        Assert.True(editor.Commit(editor.ToApply()));
+        Assert.Equal(!oldReleaseChoice, running.CheckForKnowledgeUpdates);
+        Assert.Equal(!oldReleaseChoice, SettingsEditor.StartingCopy(live).CheckForKnowledgeUpdates);
+        live.Apply("release notices", s => s.CheckForUpdates = oldReleaseChoice);
+        Assert.Equal(!oldReleaseChoice, _f.Saved().CheckForKnowledgeUpdates);
+    }
+
+    [Fact]
+    public void AConfigThatDisablesReleaseChecksAlsoStartsKnowledgeUpdatesOffUnlessExplicitlyEnabled()
+    {
+        Assert.False(Settings.Parse("""{"checkForUpdates":false}""", explicitConfig: true).CheckForKnowledgeUpdates);
+        Assert.True(Settings.Parse("""{"checkForUpdates":false,"checkForKnowledgeUpdates":true}""", explicitConfig: true).CheckForKnowledgeUpdates);
+    }
 
     [Fact]
     public void AppliesToTheRunningSettingsAndTheFileAndKeepsTheRest()

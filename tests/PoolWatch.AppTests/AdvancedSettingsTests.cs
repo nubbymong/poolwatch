@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using PoolWatch.Core;
+using PoolWatch.Engine;
 using PoolWatch.Ui;
 
 namespace PoolWatch.AppTests;
@@ -13,6 +14,22 @@ namespace PoolWatch.AppTests;
 /// </summary>
 public class AdvancedSettingsTests
 {
+    [Fact]
+    public void KnowledgeRowsShowEachActiveRevisionAndLastSuccessfulCheckEvenWhenOffline()
+    {
+        var last = new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero);
+        string storage = AdvancedSettingsDialog.KnowledgeLine("Storage Watch", new("2026-10-25.2", last, KnowledgeOutcome.Unavailable));
+        Assert.Contains("Storage Watch", storage);
+        Assert.Contains("2026-10-25.2", storage);
+        Assert.Contains("2026-10-28 09:00 UTC", storage);
+        Assert.Contains("Could not check", storage);
+        string memory = AdvancedSettingsDialog.KnowledgeLine("Memory Watch", new("2026-10-28.1", null, KnowledgeOutcome.Installed));
+        Assert.Contains("Memory Watch", memory);
+        Assert.Contains("2026-10-28.1", memory);
+        Assert.Contains("Never checked successfully", memory);
+        Assert.Contains("Updated", memory);
+    }
+
     /// <summary>The properties the grid shows (its default filter: browsable ones), in its own order (by name: the settings have no categories).</summary>
     private static List<PropertyDescriptor> Shown(object o) =>
         TypeDescriptor.GetProperties(o, [BrowsableAttribute.Yes]).Cast<PropertyDescriptor>().OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
@@ -35,7 +52,7 @@ public class AdvancedSettingsTests
         Assert.Equal("How often the app counts the running processes of each program and owner, to find helpers that are started and never exit, " +
             "in seconds (5 to 3,600; default 300).", shown[0].Description);
         Assert.All(Shown(new GrowthRule()), p => Assert.False(string.IsNullOrWhiteSpace(p.Description), p.Name));
-        Assert.Equal(["AutoClearUrgentAsk", "ServiceProfiles", "SettingsVersion", "ShowRam"],
+        Assert.Equal(["AutoClearUrgentAsk", "CheckForKnowledgeUpdates", "ServiceProfiles", "SettingsVersion", "ShowRam"],
             TypeDescriptor.GetProperties(typeof(Settings)).Cast<PropertyDescriptor>().Where(p => !p.IsBrowsable).Select(p => p.Name).Order(StringComparer.Ordinal));
         foreach (var p in shown)
         {
