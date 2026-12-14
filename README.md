@@ -11,7 +11,7 @@ grow and can clear the standby cache. You choose which fixes to apply and can re
 **Windows 11 preview.** See the [releases list](https://github.com/nubbymong/poolwatch/releases) for
 published builds. The preview upgrades PoolWatch in place.
 
-**In development for 1.2.0-beta.2** · **Memory Watch** keeps the existing PoolWatch tools and settings.
+**In 1.2.0-beta.2** · **Memory Watch** keeps the existing PoolWatch tools and settings.
 [Storage Watch](docs/USER-GUIDE.md#storage-watch) adds a one-time review of installed coding tools. You can
 pause at any step. Memory Watch keeps working while you decide whether to finish.
 

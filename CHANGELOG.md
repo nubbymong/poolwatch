@@ -2,9 +2,7 @@
 
 Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 
-## Unreleased
-
-### 1.2.0-beta.2
+## 1.2.0-beta.2 - 2026-12-14
 
 - **Memory Watch** brings together the existing PoolWatch tools. Your settings, recorded changes and choice
   of Simple or Advanced view carry over.
