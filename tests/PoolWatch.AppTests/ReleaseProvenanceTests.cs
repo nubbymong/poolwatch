@@ -177,6 +177,9 @@ public sealed class ReleaseProvenanceTests
         Assert.Equal(TagOnly, Key(provenance, "if"));
         Assert.Equal(["publish", "sign"], (Key(provenance, "needs") ?? "").Trim('[', ']').Split(',').Select(n => n.Trim()).Order(StringComparer.Ordinal));
 
+        Assert.Contains("if [[ \"$GITHUB_REF_NAME\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+-beta\\.[0-9]+$ ]]; then", publish);
+        Assert.Contains("Installing or reinstalling this beta resets Storage Watch", publish);
+        Assert.Contains("--title \"AI Dev Companion $GITHUB_REF_NAME\" --generate-notes \"${notes[@]}\"", publish);
         var published = Listed(publish, @"\n *files=""(?<v>[^""]+)""\n", "$GITHUB_REF_NAME");
         Assert.Equal([
             "AI-Dev-Companion-TAG-setup-win-x64.exe",
