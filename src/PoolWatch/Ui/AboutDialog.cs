@@ -35,8 +35,8 @@ internal sealed class AboutDialog : Form
 
     /// <summary>GitHub checks and links the user can open in a browser.</summary>
     internal const string Network =
-        "The daily GitHub check for app updates can be turned off in Settings. Storage Watch checks GitHub for new knowledge " +
-        "only when you ask. GitHub sees your IP address. Neither check sends details about your PC. There is no telemetry. " +
+        "Daily GitHub checks cover app releases and knowledge for Memory Watch and Storage Watch. Turn off release notices " +
+        "in Settings and knowledge checks in Advanced. GitHub sees your IP address. No PC details or telemetry are sent. " +
         "Links open in your browser. Report an issue copies text for you to paste. It becomes public only when you submit it.";
 
     private readonly ToolTip _tips = new();

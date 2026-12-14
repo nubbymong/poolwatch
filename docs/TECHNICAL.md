@@ -7,7 +7,7 @@ The preview requires Windows 11 build 22000 or later for the installer and ordin
 commands `--stop-running`, `--uninstall-cleanup` and `--changes-dump` remain available below that floor, subject
 to the usual launcher and installation checks. The preview updates the existing PoolWatch installation in place.
 
-## Storage Watch in beta 2
+## Storage Watch in beta 3
 
 The window uses two separate, on-demand reads. Normal monitoring never calls either one. Neither read
 starts a Linux distribution or a coding tool. The first checks fixed Windows volumes and current-user Linux
@@ -20,7 +20,10 @@ Linux registration versions, brands, products, variants, installation evidence, 
 and recommended model settings. The [research and publication guide](knowledge-packs.md#storage-watch)
 explains which sources support a rule and how to update the catalogue independently of the executable.
 The copy shipped with the app works offline. A newer accepted copy takes precedence for future checks.
-Neither the daily release check nor ordinary monitoring fetches knowledge.
+Knowledge checks have their own preference under **Settings → Advanced**. They never trigger discovery.
+The account checkpoint records the route taken. Back and resume use that route without repeating a check.
+A populated inventory leads to Current use before review. With no installations, the usage page is skipped.
+The summary omits dates because local records cannot establish a first installation.
 
 Each check has a four-second wait limit. Installation results are capped at 32 copies. The global package
 reader normally accepts up to 64 KiB per manifest. A rule can raise that limit to 256 KiB for a package
@@ -72,13 +75,22 @@ resuming setup. It does not prevent another administrator from reading the data.
 
 A checkpoint can refer to a tool added by a downloaded catalogue. If the cached catalogue becomes
 unreadable, the bundled rules might no longer recognise the saved tool. A verified user can still choose
-**Check for knowledge updates**. After a compatible update, reopening Storage Watch loads the new rules
+**Check now** in **Settings → Advanced → Knowledge updates**. After a compatible update, reopening Storage Watch loads the new rules
 and retries the original checkpoint without repeating discovery.
 
 **Start again** asks first. For this account only, it moves the confirmed or unreadable checkpoint to
 a single `.previous` file, replacing the earlier backup. The app checks the file identity and the digest
 of its contents against the loaded copy before setting it aside. A file over 64 KiB, an unsafe location,
 a busy file or a changed record can prevent a restart. Closing and reopening retries the read.
+
+### Temporary beta installer reset
+
+A completed beta installation has a fresh identifier, including a same-version reinstall. Each matching
+Windows account clears its Storage Watch checkpoint and previous backup once when it next opens Storage
+Watch. A restart that finishes file replacement must activate the new installation first. Opening the
+app again within that installation preserves setup. The reset leaves the knowledge cache, network choices,
+Memory Watch settings, change records and reports alone. Running a ZIP or a stable release does not request
+this reset. Silent beta installs require `/ACKSTORAGERESET`. Uninstall switches are unchanged.
 
 ## Why it needs administrator rights
 
@@ -460,34 +472,37 @@ The hashes in `SHA256SUMS.txt` are in lower case and `Get-FileHash` prints upper
 changed file still names its signer, so check `Status` as well as the thumbprint. When the certificate is renewed, its
 thumbprint changes; this section then shows the new one.
 
-Releases after 1.0.0 also carry their SLSA build provenance, `PoolWatch-<tag>.intoto.jsonl`: a statement of the
+Releases after 1.0.0 also carry their SLSA build provenance, `PoolWatch-<tag>.intoto.jsonl` or `AI-Dev-Companion-<tag>.intoto.jsonl` from beta 3 onwards: a statement of the
 SHA-256 of the setup, both zips and `SHA256SUMS.txt`, and of the workflow run and the commit that built them, signed
 by the release workflow through GitHub's artifact attestations (Sigstore). GitHub keeps the same attestation. With the
 [GitHub CLI](https://cli.github.com/), in PowerShell:
 
 ```powershell
-gh attestation verify .\PoolWatch-vX.Y.Z-setup-win-x64.exe --repo nubbymong/poolwatch --signer-workflow nubbymong/poolwatch/.github/workflows/ci.yml --source-ref refs/tags/vX.Y.Z --deny-self-hosted-runners
+gh attestation verify .\AI-Dev-Companion-vX.Y.Z-setup-win-x64.exe --repo nubbymong/poolwatch --signer-workflow nubbymong/poolwatch/.github/workflows/ci.yml --source-ref refs/tags/vX.Y.Z --deny-self-hosted-runners
 ```
 
-Put the name of the file you downloaded in place of `PoolWatch-vX.Y.Z-setup-win-x64.exe`, and the release's tag (the
+Put the name of the file you downloaded in place of `AI-Dev-Companion-vX.Y.Z-setup-win-x64.exe`, and the release's tag (the
 `vX.Y.Z` in its file names) in `refs/tags/vX.Y.Z`. With `--source-ref`, it accepts only provenance from the release
 workflow's run for that tag, not from a run on a branch or a pull request; with `--deny-self-hosted-runners`, only
 provenance made on GitHub's own runners, where the release is built. This asks GitHub for the attestation; add
-`--bundle .\PoolWatch-vX.Y.Z.intoto.jsonl` (the release's own copy) to check against that file instead. It fails for a
+`--bundle .\AI-Dev-Companion-vX.Y.Z.intoto.jsonl` (the release's own copy) to check against that file instead. It fails for a
 file the release workflow did not attest.
 
 ### Preview assets
 
-The existing release workflow uses the PoolWatch filenames and repository for the AI Dev Companion preview.
-These are the expected asset names when beta 2 is tagged.
+Starting with beta 3, the download names use AI Dev Companion. Earlier releases retain their original
+names. The installed launcher stays `PoolWatch.exe` for existing shortcuts. Version 1.1.2 and beta 2 link
+to the release page for newer stable releases and never select files by name. Choose a beta manually.
 
-- `PoolWatch-v1.2.0-beta.2-setup-win-x64.exe`
-- `PoolWatch-v1.2.0-beta.2-win-x64.zip`
-- `PoolWatch-v1.2.0-beta.2-win-x64-selfcontained.zip`
+The expected files for beta 3 are
+
+- `AI-Dev-Companion-v1.2.0-beta.3-setup-win-x64.exe`
+- `AI-Dev-Companion-v1.2.0-beta.3-win-x64.zip`
+- `AI-Dev-Companion-v1.2.0-beta.3-win-x64-selfcontained.zip`
 - `SHA256SUMS.txt`
-- `PoolWatch-v1.2.0-beta.2.intoto.jsonl`
+- `AI-Dev-Companion-v1.2.0-beta.3.intoto.jsonl`
 
-Use `refs/tags/v1.2.0-beta.2` with the provenance check above for that preview. The workflow and provenance
+Use `refs/tags/v1.2.0-beta.3` with the provenance check above for that preview. The workflow and provenance
 repository remain `nubbymong/poolwatch` for these assets.
 
 ## Build from source

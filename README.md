@@ -11,9 +11,12 @@ grow and can clear the standby cache. You choose which fixes to apply and can re
 **Windows 11 preview.** See the [releases list](https://github.com/nubbymong/poolwatch/releases) for
 published builds. The preview upgrades PoolWatch in place.
 
-**In 1.2.0-beta.2** · **Memory Watch** keeps the existing PoolWatch tools and settings.
-[Storage Watch](docs/USER-GUIDE.md#storage-watch) adds a one-time review of installed coding tools. You can
-pause at any step. Memory Watch keeps working while you decide whether to finish.
+> **Installing or reinstalling 1.2.0-beta.3 resets Storage Watch.** Each Windows account starts fresh
+> the next time it opens Storage Watch. This clears saved setup, inventory, usage answers and agent
+> reviews, including the previous setup backup. **Memory Watch** settings, recorded changes and reports stay in place.
+
+[Storage Watch](docs/USER-GUIDE.md#storage-watch) reviews the coding tools installed on this PC. You can
+pause, resume and finish offline. Closing the app or restarting Windows keeps your progress.
 
 <p align="center">
   <a href="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img alt="Tests on main: status" src="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
@@ -159,8 +162,8 @@ changes, which also puts back the setting it changed when Windows allows it (one
 you sign out). A restart frees what has already leaked. When setup did not find the leak, the app keeps watching for
 it, checks again after a Windows update, and offers the guard if it appears.
 
-The known issues live in [`knowledge/`](knowledge), one file each, built into every release; the app does not
-download them. A file holds only text, pool tags, program names, numbers and links: nothing the app would run. Know
+The known issues live in [`knowledge/`](knowledge), one file each. The app comes with an offline copy
+and can download reviewed updates. Each file holds text, pool tags, program names, numbers and links. Know
 another one? Add it with a pull request ([how to write a known-issue file](docs/knowledge-packs.md)), or describe it
 with the [known-issue form](https://github.com/nubbymong/poolwatch/issues/new?template=known_issue.yml).
 
@@ -218,17 +221,19 @@ signed build provenance, a record of the commit and the workflow run that built 
 
 ## Privacy
 
-You can finish Storage Watch setup offline. **Check for knowledge updates** asks GitHub for
-[reviewed detection rules](docs/knowledge-packs.md#storage-watch) when you click it. GitHub sees your IP
-address. The app sends no inventory, paths, usage answers or account details. A knowledge update never
-starts a search. If you choose an agent review, you send the installation summary to your own agent.
+The daily [knowledge check](docs/knowledge-packs.md) gets approved Storage Watch recognition rules
+and Memory Watch explanations from GitHub. Turn it off or check manually in **Settings → Advanced →
+Knowledge updates**. It starts on for new installations. If you had turned release checks off before
+upgrading, automatic knowledge checks start off too. GitHub sees your IP address. The app sends no
+inventory, paths, usage answers or account details. New rules never start a scan or change a saved result.
+If you choose an agent review, you send the installation summary to your own agent.
 [Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you share it.
 
 The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer
 stable release is out.
 
 - It sends one request for the app's latest release on GitHub, which carries the app's own version in its
-  User-Agent line (`PoolWatch/1.1.2` on stable, `PoolWatch/1.2.0-beta.2` in this build). No sign-in,
+  User-Agent line (`PoolWatch/1.1.2` on stable, `PoolWatch/1.2.0-beta.3` in this build). No sign-in,
   no cookies, nothing about you or your PC. The full request is in
   [SECURITY.md](SECURITY.md#security-model).
 - GitHub sees your IP address and the time, as it does for any web page.
@@ -290,7 +295,9 @@ version when the repository moves, find the current installer in GitHub Releases
 
 Find the preview installer in the [GitHub releases list](https://github.com/nubbymong/poolwatch/releases). Choose it manually to opt in.
 It requires Windows 11 build 22000 or later and administrator rights. The installer updates an existing PoolWatch
-installation in place and keeps settings, reports and recorded changes in `%ProgramData%\PoolWatch`. The Start
+installation in place. For beta 3, choose `AI-Dev-Companion-v1.2.0-beta.3-setup-win-x64.exe`.
+This beta resets **Storage Watch** on each installation, even over the same version. It keeps
+Memory Watch settings, reports and recorded changes in `%ProgramData%\PoolWatch`. The Start
 shortcut remains **PoolWatch**. Windows on Arm runs the x64 build through emulation. CI exercises selected x64
 scenarios on a Windows 11 Arm runner. Use the installer or the self-contained zip on Arm.
 

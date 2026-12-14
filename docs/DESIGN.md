@@ -52,8 +52,8 @@ built-in table (`src/PoolWatch.Core/Tags/BuiltinTags.cs`) holds these and common
    (project, account profile, workflow, sub-agent) started an offending process.
 
 Non-goals: no kernel driver; no third-party monitoring tools (PoolMon, RAMMap and the like are neither shipped nor
-required); no telemetry, and no network call but the daily update check (on by default, easy to turn off; section
-18). PoolWatch reads by default; every change it can make to the system is listed in SECURITY.md. Apart from securing
+required). The only network calls are the separately controlled release and knowledge checks (sections
+17 and 18). There is no telemetry. SECURITY.md lists each change to the system. Apart from securing
 its own data folder and removing what an older PoolWatch left behind, each needs your action (or a setting you turn
 on), and every lasting one is listed under Active changes, where it can be put back (section 13).
 
@@ -2336,11 +2336,17 @@ else, a venv in a client's project say, is not named), are shown for the user to
 
 ## 17. Known issues (knowledge packs)
 
-One JSON file per known issue in `knowledge/`, embedded in PoolWatch.Core and read once on first use, as untrusted: at
+The offline fallback embeds one JSON file per known issue in `knowledge/` in PoolWatch.Core.
+It reads these files once on first use as untrusted input. Each file is at
 most 32 KB, strict JSON, nested at most 8 deep, every field checked against its limits, links only to github.com,
 learn.microsoft.com and support.microsoft.com; fields PoolWatch does not know are ignored (so a newer pack loads in an
 older PoolWatch), and a pack that fails a check is left out with the reason in the log. The format is in
 [knowledge-packs.md](knowledge-packs.md).
+
+A separate knowledge preference controls the daily GitHub checks for an approved Memory Watch snapshot
+and Storage Watch catalogue. Each has an independent revision, approval message and protected cache.
+A downloaded snapshot must validate in full. Each operation uses one set of issues. The executable
+retains control of action eligibility. Refreshing knowledge never triggers a discovery or system change.
 
 The evidence is gathered from memory under the history lock, only while the window is visible and at most once a
 minute: the cached PC facts, the live processes (Store packages by their folder name), the live foreground lock timeout,
