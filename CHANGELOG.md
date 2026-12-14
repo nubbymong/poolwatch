@@ -4,6 +4,12 @@ Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 
 ## Unreleased
 
+- **Memory Watch** brings together the existing PoolWatch tools. Your settings, recorded changes and choice
+  of Simple or Advanced view carry over.
+- **Storage Watch** helps you identify installed coding apps and command-line tools. You can pause setup
+  and return to the same step. To finish, review the installation evidence once in your own coding tool
+  and confirm the list and timeline. The app does not monitor new installations or remove files.
+
 - The violet key in the installer header has even spacing around it at each display scale.
 
 ## 1.2.0-beta.1 - 2026-12-13

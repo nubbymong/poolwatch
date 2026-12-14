@@ -11,6 +11,7 @@ using PoolWatch.Core.Model;
 using PoolWatch.Core.Recommendations;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Changes;
+using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.Ui;
 
@@ -49,7 +50,8 @@ internal sealed class MainForm : Form
     // The two views and the footer they share.
     private readonly SimpleView _simple = new() { Dock = DockStyle.Fill };
     private readonly TableLayoutPanel _advanced = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = SystemColors.Window };
-    private readonly TableLayoutPanel _footer = new() { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 5, RowCount = 1 };
+    private readonly TableLayoutPanel _footer = new() { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 6, RowCount = 1 };
+    private readonly WatchNavigation _watchNavigation;
     /// <summary>Active changes: the window that lists every change in effect, with the count beside it.</summary>
     private readonly LinkLabel _activeChanges = new() { Text = "Active changes", AutoSize = true, UseMnemonic = false, LinkBehavior = LinkBehavior.HoverUnderline };
     private readonly CountBadge _changesCount = new();
@@ -193,6 +195,7 @@ internal sealed class MainForm : Form
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _changesIcon.Size = new Size(S(16), S(16));
@@ -211,14 +214,20 @@ internal sealed class MainForm : Form
             SafeRefresh(() => SetView(_advancedBox.Checked));
         };
         _tips.SetToolTip(_advancedBox, "Pool causes, background services, exports and every setting.");
-        _updateNotice.Margin = new Padding(S(16), S(5), S(12), 0);
+        _watchNavigation = new WatchNavigation(
+            () => _actions.Guarded(this, "Open Memory Watch", _context.Shell.ShowMemoryWatch),
+            () => _actions.Guarded(this, "Open Storage Watch", _context.Shell.ShowStorageWatch), S);
+        _updateNotice.Margin = new Padding(S(10), S(5), S(8), 0);
         _updateNotice.LinkClicked += (_, _) => _actions.Guarded(this, "Open the release page", () => { if (_shownUpdate is { } r) UiActions.OpenWebPage(r.PageUrl); });
         _tips.SetToolTip(_updateNotice, "Opens the release's page on GitHub in your browser. AI Dev Companion never downloads or installs anything itself.");
         _footer.Controls.Add(_changesIcon, 0, 0);
         _footer.Controls.Add(_activeChanges, 1, 0);
         _footer.Controls.Add(_changesCount, 2, 0);
-        _footer.Controls.Add(_updateNotice, 3, 0);
-        _footer.Controls.Add(_advancedBox, 4, 0);
+        _footer.Controls.Add(_watchNavigation, 3, 0);
+        _footer.Controls.Add(_updateNotice, 4, 0);
+        _footer.Controls.Add(_advancedBox, 5, 0);
+        _footer.SizeChanged += (_, _) => FitUpdateNotice();
+        _changesCount.SizeChanged += (_, _) => FitUpdateNotice();
 
         Controls.Add(_simple); // fill first, then the docked edges
         Controls.Add(_advanced);
@@ -1348,6 +1357,20 @@ internal sealed class MainForm : Form
         const string link = "See what's new";
         _updateNotice.Text = $"{release.Text}. {link}";
         _updateNotice.LinkArea = new LinkArea(_updateNotice.Text.Length - link.Length, link.Length);
+        FitUpdateNotice();
+    }
+
+    private void FitUpdateNotice()
+    {
+        if (_shownUpdate is null) return;
+        int width = _footer.ClientSize.Width - _footer.Padding.Horizontal - _updateNotice.Margin.Horizontal;
+        foreach (Control item in _footer.Controls)
+        {
+            if (item != _updateNotice && (item != _changesCount || _changesCount.Count is not null))
+                width -= item.GetPreferredSize(Size.Empty).Width + item.Margin.Horizontal;
+        }
+        var maximum = new Size(Math.Max(1, width), 0);
+        if (_updateNotice.MaximumSize != maximum) _updateNotice.MaximumSize = maximum;
     }
 
     /// <summary>The update notice as shown, or null (CI).</summary>
@@ -1612,6 +1635,7 @@ internal sealed class MainForm : Form
         {
             buttons = VisibleButtons(),
             footer = new[] { _activeChanges.Text, _advancedBox.Text },
+            watches = VisibleWatches(),
             activeChanges = _changesCount.Count,
             tabsShown = _tabs.Visible,
             view = _simple.SmokeStats(_headerView.Facts.NextTitle),
@@ -1620,6 +1644,7 @@ internal sealed class MainForm : Form
         SetView(true);
         Application.DoEvents();
         var advancedButtons = VisibleButtons();
+        var advancedWatches = VisibleWatches();
         _tabs.SelectedIndex = 1;
         RefreshNow(force: true);
         int serviceRows = _servicesTab.Rows;
@@ -1727,6 +1752,7 @@ internal sealed class MainForm : Form
             chartTitle = _chart.LastTitle, chartBand = _chart.BandWords,
             tabs = _tabs.TabPages.Cast<TabPage>().Select(p => p.Text).ToList(),
             buttons = advancedButtons,
+            watches = advancedWatches,
             rows, causeKinds = kinds, detailsTitle, details = details.Length > 600 ? details[..600] : details,
             likelyCauses, unrankedTagRows, stormRows,
             identityKept, selectionKept, copyMatches, copiedSample = copied,
@@ -1735,6 +1761,9 @@ internal sealed class MainForm : Form
             timerWhileVisible, timerWhileHidden, rowsAfterHide,
         };
     }
+
+    private string[] VisibleWatches() => _watchNavigation.Controls.Cast<Control>()
+        .Where(c => c.Visible).Select(c => c.AccessibleName ?? c.Text).ToArray();
 
     /// <summary>
     /// CI: text that does not fit, controls outside their parent or on a sibling (<see cref="ClippedControls"/>), the status

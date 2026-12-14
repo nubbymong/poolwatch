@@ -47,6 +47,49 @@ public sealed class RecommendationStoreTests : IDisposable
     }
 
     [Fact]
+    public void ACompletedLegacyGuideKeepsTheUpgradeWelcomeAfterAnExistingSave()
+    {
+        const string old = """{ "guideCompletedUtc": "2026-10-28T09:00:00Z" }""";
+        File.WriteAllText(File_, old);
+        var store = new RecommendationStore(_paths, _log);
+        Assert.True(store.GuideCompleted);
+        Assert.True(store.ShowLegacyStorageWelcome);
+        Assert.Equal(old, File.ReadAllText(File_));
+
+        store.HideFeature(Discovery.All.First().Key);
+        var again = new RecommendationStore(_paths, _log);
+        again.MarkGuideCompleted(DateTime.UtcNow);
+        Assert.True(new RecommendationStore(_paths, _log).ShowLegacyStorageWelcome);
+    }
+
+    [Fact]
+    public void FirstSetupKeepsTheCleanWelcomeWhenReopened()
+    {
+        var fresh = new RecommendationStore(_paths, _log);
+        Assert.False(File.Exists(File_));
+        fresh.MarkRecordsChosen(DateTime.UtcNow);
+        fresh.MarkGuideCompleted(DateTime.UtcNow);
+
+        var again = new RecommendationStore(_paths, _log);
+        Assert.True(again.GuideCompleted);
+        Assert.True(again.RecordsChosen);
+        Assert.False(again.ShowLegacyStorageWelcome);
+    }
+
+    [Theory]
+    [InlineData("""{ "legacyStorageWelcome": true }""", false)]
+    [InlineData("""{ "guideCompletedUtc": "invalid", "legacyStorageWelcome": true }""", false)]
+    [InlineData("""{ "guideCompletedUtc": "2026-10-28T09:00:00Z", "legacyStorageWelcome": "true" }""", true)]
+    public void AStaleOrMalformedWelcomeFlagDoesNotChangeGuideCompletion(string contents, bool guideCompleted)
+    {
+        File.WriteAllText(File_, contents);
+        var store = new RecommendationStore(_paths, _log);
+        Assert.Equal(guideCompleted, store.GuideCompleted);
+        Assert.False(store.ShowLegacyStorageWelcome);
+        Assert.Equal(contents, File.ReadAllText(File_));
+    }
+
+    [Fact]
     public void HidesOlderThanThirtyDaysAreForgotten()
     {
         var c = new TwoClocks();

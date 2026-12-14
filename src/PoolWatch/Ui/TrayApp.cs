@@ -2,8 +2,10 @@ using PoolWatch.Analysis;
 using PoolWatch.Core.Detection;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Changes;
+using PoolWatch.Engine.Storage;
 using PoolWatch.Native;
 using PoolWatch.Ui.Setup;
+using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.Ui;
 
@@ -61,6 +63,8 @@ internal sealed class TrayApp : ApplicationContext, IShell
     /// <summary>The guard-notices mark of this app's session (<see cref="TokenLeakGuard.HoldGuardNoticesMark"/>), held from the first <see cref="StartTokenGuard"/> until this app exits.</summary>
     private Mutex? _guardNoticesMark;
     private SetupWizardForm? _guide;
+    private StorageWatchForm? _storageWatch;
+    private readonly bool _storageUpgrade;
     /// <summary>Where each way into the app leads: setup until it was completed once (never in the CI UI test).</summary>
     private readonly FirstRunGate _gate;
     private ActiveChangesForm? _activeChanges;
@@ -113,6 +117,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _staying = new StayingNotice(ShowWindow, engine.Log.Info);
         _urgentQuestion = new UrgentQuestion(live, engine.Log.Info);
         Setup =new SetupContext(engine, analysis, _actions, live, ledger, this, smoke, new UpdateSwitch(live));
+        _storageUpgrade = Setup.Store.ShowLegacyStorageWelcome;
         _settings = new SettingsWindow(Setup.NewSettings, ShowSettingsDialog, Bring);
         if (!smoke)
         {
@@ -400,6 +405,32 @@ internal sealed class TrayApp : ApplicationContext, IShell
         Form.Show();
         if (Form.WindowState == FormWindowState.Minimized) Form.WindowState = FormWindowState.Normal;
         Form.Activate();
+    }
+
+    public void ShowMemoryWatch()
+    {
+        if (_storageWatch is { IsDisposed: false } storage) storage.Close();
+        ShowMain();
+    }
+
+    public void ShowStorageWatch()
+    {
+        if (Setup.Smoke) return;
+        if (_storageWatch is { IsDisposed: false } current) { Bring(current); return; }
+        var session = new StorageWizardSession(new WindowsStorageDiscovery(), new StorageStore(_engine.Paths), _storageUpgrade);
+        try
+        {
+            var form = _storageWatch = new StorageWatchForm(session);
+            form.FormClosed += (_, _) => _storageWatch = null;
+            Open(form);
+        }
+        catch
+        {
+            _storageWatch?.Dispose();
+            _storageWatch = null;
+            session.Dispose();
+            throw;
+        }
     }
 
     /// <summary>The main window when it shows (a window opened from it sits on it), else null (the window gets a taskbar button).</summary>
@@ -704,6 +735,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _icon.Visible = false;
         _icon.Dispose();
         _menu.Dispose();
+        _storageWatch?.Dispose();
         _form?.Dispose();
         _guardNoticesMark?.Dispose();
         base.ExitThreadCore();

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace PoolWatch.Core.Storage;
 
 public enum MethodEvidence { Unknown, Likely, Confirmed }
@@ -34,16 +36,16 @@ public enum AgentChoice { None, Codex, ClaudeCode }
 
 public sealed record StorageBaseline
 {
-    public StorageStep Step { get; init; } = StorageStep.Welcome;
-    public StorageEnvironment? Environment { get; init; }
-    public InstallationInventory? Inventory { get; init; }
-    public Dictionary<string, ToolUse> Usage { get; init; } = new(StringComparer.Ordinal);
-    public AgentChoice Agent { get; init; }
-    public bool PlanConfirmed { get; init; }
-    public string RequestId { get; init; } = "";
-    public string RequestFingerprint { get; init; } = "";
-    public AgentFinding[] Findings { get; init; } = [];
-    public DateTime? ConfirmedUtc { get; init; }
+    [JsonRequired] public StorageStep Step { get; init; } = StorageStep.Welcome;
+    [JsonRequired] public StorageEnvironment? Environment { get; init; }
+    [JsonRequired] public InstallationInventory? Inventory { get; init; }
+    [JsonRequired] public Dictionary<string, ToolUse> Usage { get; init; } = new(StringComparer.Ordinal);
+    [JsonRequired] public AgentChoice Agent { get; init; }
+    [JsonRequired] public bool PlanConfirmed { get; init; }
+    [JsonRequired] public string RequestId { get; init; } = "";
+    [JsonRequired] public string RequestFingerprint { get; init; } = "";
+    [JsonRequired] public AgentFinding[] Findings { get; init; } = [];
+    [JsonRequired] public DateTime? ConfirmedUtc { get; init; }
 }
 
 public sealed record AgentFinding(string Id, string Method, DateOnly? Date, string Basis, string Gap);

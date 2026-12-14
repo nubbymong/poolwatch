@@ -1,11 +1,13 @@
 # Application artwork
 
-AI Dev Companion 1.2.0-beta.1 uses a two-line wordmark and a separate AIC mark. The app and tray use the static
+AI Dev Companion uses a two-line wordmark and a separate AIC mark. The app and tray use the static
 violet key. Installer artwork shows Shift's steel toolbox. The app's violet colours are `#A374FF` and `#6A3FD6`.
 Risk colours stay distinct from action colours.
 
 - [Shared banner](../../src/PoolWatch/Assets/companion-banner.png) for the repository README, the setup guide and
   About. Keep its proportions. The app draws a text version in high-contrast mode.
+- The Storage Watch upgrade welcome pairs the original [PoolWatch binoculars](poolwatch-emblem-512.png)
+  with the AI Dev Companion app icon. It reuses the artwork from the stable release.
 - `src/PoolWatch/Assets/poolwatch.ico` supplies the window and taskbar icon in sizes from 16 to 256 px.
   The tray uses the four `tray-*.ico` files. The badges are green for healthy, amber for warning, red for
   critical and grey before the first reading.

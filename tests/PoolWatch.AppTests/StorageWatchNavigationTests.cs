@@ -1,5 +1,6 @@
 using System.Reflection;
-using PoolWatch.Ui;
+using PoolWatch.Core.Storage;
+using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.AppTests;
 
@@ -9,12 +10,8 @@ public class StorageWatchNavigationTests
     [Fact]
     public void BothWatchesHaveIndependentlyAccessibleEntriesAndRoutes()
     {
-        // A late-bound fixture keeps the test runnable before the application has a watch bar.
-        var type = typeof(MainForm).Assembly.GetType("PoolWatch.Ui.StorageWatch.WatchNavigation");
-        Assert.NotNull(type);
         int memory = 0, storage = 0;
-        using var navigation = (Control)Activator.CreateInstance(type,
-            (Action)(() => memory++), (Action)(() => storage++), (Func<int, int>)(value => value))!;
+        using var navigation = new WatchNavigation(() => memory++, () => storage++, value => value);
 
         var memoryButton = Assert.Single(navigation.Controls.Cast<Control>(), c => c.AccessibleName == "Memory Watch");
         var storageButton = Assert.Single(navigation.Controls.Cast<Control>(), c => c.AccessibleName == "Storage Watch");
@@ -26,6 +23,25 @@ public class StorageWatchNavigationTests
         Assert.Equal((0, 1), (memory, storage));
         Click(memoryButton);
         Assert.Equal((1, 1), (memory, storage));
+    }
+
+    [Fact]
+    public void TheUiJobChecksEveryStorageStepAndBothViews()
+    {
+        var script = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "ci", "m4-ui.ps1"));
+        const string smoke = "if (Test-Path $smokeFile) {", prefix = "$names = ";
+        var list = Assert.Single(ScriptCode.StatementsIn(script, prefix, smoke));
+        var files = ScriptCode.StringList(list[prefix.Length..]);
+        Assert.NotNull(files);
+        Assert.Contains("11-storage-00-clean-welcome.png", files);
+        Assert.Contains("11-storage-13-request-preview.png", files);
+        foreach (var step in Enum.GetValues<StorageStep>())
+            Assert.Contains($"11-storage-{(int)step + 1:00}-{step.ToString().ToLowerInvariant()}.png", files);
+        foreach (string view in new[] { "$simple", "$f" })
+        {
+            string start = "Assert-True ((@(" + view + ".watches) -join '|') -eq 'Memory Watch|Storage Watch')";
+            Assert.Single(ScriptCode.StatementsIn(script, start, smoke));
+        }
     }
 
     private static void Click(Control control) => typeof(Control)

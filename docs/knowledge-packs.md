@@ -1,5 +1,11 @@
 # Knowledge packs
 
+Storage Watch uses a [separate installation catalogue](../knowledge/storage/). It describes known coding
+products, their variants and the evidence for recognising them. It ships alongside the app in beta 2.
+See [how the checks work](TECHNICAL.md#storage-watch-in-beta-2) for the limits of that evidence.
+
+## Memory Watch
+
 A knowledge pack describes one known cause of kernel pool growth: what it is, the evidence that shows it on a PC, what
 helps, where to read more, and who found it. The packs live in [`knowledge/`](../knowledge), one JSON file per known
 issue, and are built into PoolWatch. Anyone can add one with a pull request, or describe one with the

@@ -1,0 +1,387 @@
+using System.Reflection;
+using System.Text.Json;
+using PoolWatch.Core.Storage;
+using PoolWatch.Engine.Storage;
+using PoolWatch.Ui.StorageWatch;
+
+namespace PoolWatch.AppTests;
+
+[Collection(nameof(WholeWindowLayout))]
+public class StorageWatchWizardTests
+{
+    private static readonly DateTime ConfirmedUtc = new(2026, 12, 14, 9, 30, 0, DateTimeKind.Utc);
+    private static readonly StorageEnvironment EnvironmentFacts = new(
+        [new("Q:", "Work drive", "ReFS"), new("R:", "Local disk", "NTFS")],
+        [new("Example Linux", "WSL 2", "Unknown")], Partial: true);
+    private static readonly InstallationInventory Installations = new(
+    [
+        new("i001", "v04", "Codex", "Command line", "npm", "Q:", MethodEvidence.Likely, [new("GlobalPackage", null)]),
+        new("i002", "v05", "Claude", "Desktop app", "Unknown", "R:", MethodEvidence.Unknown,
+            [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 4, 3)),
+                new("TargetCreated", new DateOnly(2025, 3, 2))]),
+    ], Partial: true);
+
+    [Fact]
+    public async Task OnlyNextOnTheTwoPreflightsStartsDiscovery()
+    {
+        var discovery = new Discovery();
+        var store = new Store(new StorageBaseline());
+        using var opening = new StorageWizardSession(discovery, store, upgrade: true);
+        Assert.Equal(StorageStep.Welcome, opening.State.Step);
+        Assert.False(opening.Back());
+        foreach (var step in new[] { StorageStep.Purpose, StorageStep.Memory, StorageStep.Drives,
+            StorageStep.Causes, StorageStep.Overview, StorageStep.Invitation, StorageStep.Environment })
+        {
+            await opening.NextAsync();
+            Assert.Equal(step, opening.State.Step);
+        }
+        Assert.Empty(discovery.Calls);
+
+        await opening.NextAsync();
+        Assert.Equal(StorageStep.EnvironmentFacts, opening.State.Step);
+        Assert.True(opening.Back());
+        Assert.Equal(StorageStep.Environment, opening.State.Step);
+        Assert.True(opening.SaveForLater());
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        Assert.Equal(StorageStep.Environment, resumed.State.Step);
+        Assert.Equal(["environment"], discovery.Calls);
+        await resumed.NextAsync();
+        Assert.Same(EnvironmentFacts, resumed.State.Environment);
+        await resumed.NextAsync();
+        Assert.Equal(StorageStep.FindApps, resumed.State.Step);
+        Assert.Equal(["environment"], discovery.Calls);
+        await resumed.NextAsync();
+        Assert.Equal(StorageStep.InstalledApps, resumed.State.Step);
+        Assert.Same(Installations, resumed.State.Inventory);
+        Assert.Equal(["environment", "installations"], discovery.Calls);
+    }
+
+    [Fact]
+    public async Task ClosingDuringAReadResumesAtThePreflight()
+    {
+        var pending = new TaskCompletionSource<StorageEnvironment>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var discovery = new Discovery { PendingEnvironment = pending.Task };
+        var store = new Store(new StorageBaseline { Step = StorageStep.Environment });
+        using var opening = new StorageWizardSession(discovery, store, upgrade: true);
+        var read = opening.NextAsync();
+        Assert.True(opening.Busy);
+        Assert.False(opening.Back());
+        Assert.True(opening.SaveForLater());
+        opening.Dispose();
+        Assert.True(discovery.Cancellation.IsCancellationRequested);
+        pending.SetResult(EnvironmentFacts);
+        await read;
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true);
+        Assert.Equal(StorageStep.Environment, resumed.State.Step);
+        Assert.Null(resumed.State.Environment);
+        Assert.Equal(["environment"], discovery.Calls);
+    }
+
+    [Fact]
+    public async Task OnlyAnExplicitCheckAgainCanReplaceCachedInstallations()
+    {
+        var discovery = new Discovery();
+        var store = new Store(ForAgent() with { Step = StorageStep.FindApps });
+        using var flow = new StorageWizardSession(discovery, store, upgrade: true);
+        await flow.NextAsync();
+        Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
+        Assert.Empty(discovery.Calls);
+        Assert.True(flow.Back());
+        await flow.CheckAgainAsync();
+        Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
+        Assert.Equal(ToolUse.InUse, flow.State.Usage["v04"]);
+
+        Assert.True(flow.Back());
+        discovery.NextInventory = new InstallationInventory([], Partial: true);
+        await flow.CheckAgainAsync();
+        Assert.Equal(StorageStep.FindApps, flow.State.Step);
+        Assert.Same(Installations, flow.State.Inventory);
+        Assert.Equal(ToolUse.InUse, flow.State.Usage["v04"]);
+
+        discovery.NextInventory = new InstallationInventory([Installations.Rows[1]], Partial: false);
+        await flow.CheckAgainAsync();
+        Assert.Equal(StorageStep.InstalledApps, flow.State.Step);
+        Assert.Single(flow.State.Inventory!.Rows);
+        Assert.Empty(flow.State.Usage);
+    }
+
+    [Fact]
+    public async Task OptionalUsageAllowsDeferWithThePartialFacts()
+    {
+        var discovery = new Discovery();
+        var store = new Store(At(StorageStep.CurrentUse));
+        using var first = new StorageWizardSession(discovery, store, upgrade: false);
+        Assert.Empty(first.State.Usage);
+        first.SetUse("v05", ToolUse.InUse);
+        await first.NextAsync();
+        first.SelectAgent(AgentChoice.Codex);
+        first.Consent(true);
+        Assert.False(first.CanPreview);
+        Assert.False(first.CanAdvance);
+        Assert.True(first.SaveForLater());
+
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: false);
+        Assert.Equal(StorageStep.AgentCheck, resumed.State.Step);
+        Assert.Equal(ToolUse.InUse, resumed.State.Usage["v05"]);
+        Assert.True(resumed.State.Inventory!.Partial);
+        Assert.Equal(2, resumed.State.Inventory.Rows.Length);
+        Assert.Null(resumed.State.ConfirmedUtc);
+        Assert.Empty(discovery.Calls);
+    }
+
+    [Fact]
+    public async Task EveryInstallationMustBeValidatedAndReviewedBeforeConfirmation()
+    {
+        var store = new Store(ForAgent());
+        using var flow = new StorageWizardSession(new Discovery(), store, upgrade: true, () => ConfirmedUtc);
+        flow.SelectAgent(AgentChoice.Codex);
+        Assert.False(flow.CanPreview);
+        flow.Consent(true);
+        Assert.True(flow.CanPreview);
+
+        string requestId = flow.State.RequestId;
+        string reply = Reply(requestId);
+        await flow.NextAsync(reply);
+        Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
+        Assert.Empty(flow.State.Findings);
+
+        string prompt = flow.PreviewPrompt();
+        Assert.Contains(requestId, prompt, StringComparison.Ordinal);
+        Assert.Contains("i001", prompt, StringComparison.Ordinal);
+        Assert.Contains("i002", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Q:", prompt, StringComparison.Ordinal);
+        await flow.NextAsync(Reply(requestId, omitInactive: true));
+        Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
+        Assert.NotEmpty(flow.Error);
+        await flow.NextAsync(reply);
+        Assert.Equal(StorageStep.Review, flow.State.Step);
+        Assert.Null(store.Value.ConfirmedUtc);
+
+        Assert.True(flow.Back());
+        Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
+        Assert.Equal(2, flow.State.Findings.Length);
+        await flow.NextAsync();
+        Assert.Equal(StorageStep.Review, flow.State.Step);
+        await flow.NextAsync();
+
+        Assert.Equal(StorageStep.Confirmed, flow.State.Step);
+        Assert.Equal(ConfirmedUtc, store.Value.ConfirmedUtc);
+        Assert.Equal("Unknown", store.Value.Findings.Single(f => f.Id == "i002").Method);
+        Assert.False(flow.Back());
+    }
+
+    [Fact]
+    public async Task EditingUsageRevokesConsentAndRejectsTheEarlierReply()
+    {
+        using var flow = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
+        flow.SelectAgent(AgentChoice.Codex);
+        flow.Consent(true);
+        var old = flow.State.RequestId;
+        Assert.NotEmpty(flow.PreviewPrompt());
+        Assert.True(flow.Back());
+        flow.SetUse("v04", ToolUse.Unsure);
+        await flow.NextAsync();
+        Assert.False(flow.CanPreview);
+        Assert.False(flow.State.PlanConfirmed);
+        Assert.Empty(flow.State.RequestId);
+
+        Assert.True(flow.Back());
+        flow.SetUse("v04", ToolUse.InUse);
+        await flow.NextAsync();
+        flow.SelectAgent(AgentChoice.Codex);
+        flow.Consent(true);
+        Assert.NotEqual(old, flow.State.RequestId);
+        Assert.NotEmpty(flow.PreviewPrompt());
+        await flow.NextAsync(Reply(old));
+        Assert.Equal(StorageStep.AgentCheck, flow.State.Step);
+        Assert.Empty(flow.State.Findings);
+    }
+
+    [Fact]
+    public async Task AFailedSaveDoesNotConfirmAndTheReviewCanBeRetried()
+    {
+        var store = new Store(ForAgent());
+        using (var first = new StorageWizardSession(new Discovery(), store, upgrade: true))
+        {
+            first.SelectAgent(AgentChoice.Codex);
+            first.Consent(true);
+            first.PreviewPrompt();
+            await first.NextAsync(Reply(first.State.RequestId));
+            Assert.True(first.SaveForLater());
+        }
+
+        var discovery = new Discovery();
+        using var resumed = new StorageWizardSession(discovery, store, upgrade: true, () => ConfirmedUtc);
+        Assert.Equal(StorageStep.Review, resumed.State.Step);
+        store.AllowSave = false;
+        await resumed.NextAsync();
+        Assert.Equal(StorageStep.Review, resumed.State.Step);
+        Assert.Null(resumed.State.ConfirmedUtc);
+        Assert.NotEmpty(resumed.Error);
+
+        store.AllowSave = true;
+        await resumed.NextAsync();
+        Assert.Equal(ConfirmedUtc, store.Value.ConfirmedUtc);
+        Assert.Empty(discovery.Calls);
+    }
+
+    [Fact]
+    public async Task ExistingDateEvidenceRemainsVisibleWhenTheAgentReturnsUnknown()
+    {
+        using var session = new StorageWizardSession(new Discovery(), new Store(ForAgent()), upgrade: true);
+        session.SelectAgent(AgentChoice.Codex);
+        session.Consent(true);
+        session.PreviewPrompt();
+        await session.NextAsync(Reply(session.State.RequestId));
+        Assert.Equal(StorageStep.Review, session.State.Step);
+
+        using var form = new StorageWatchForm(session);
+        var table = Assert.Single(Children(form).OfType<StorageTable>(), c => c.AccessibleName == "Dated installation evidence");
+        var rows = table.Rows.Cast<DataGridViewRow>().ToArray();
+        Assert.Equal(["2 Mar 2025", "3 Apr 2025", "Undated"], rows.Select(r => (string)r.Cells[0].Value));
+        Assert.Equal("Windows package record", rows[1].Cells[2].Value);
+        Assert.Equal("Unknown", rows[0].Cells[3].Value);
+    }
+
+    [Fact]
+    public async Task UnreadableProgressIsKeptAndTheUserCanStillSeeTheCurrentPage()
+    {
+        var store = new Store(new StorageBaseline()) { LoadFailed = true, AllowSave = false };
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: false);
+        Assert.Contains("Close Storage Watch and reopen it to try again.", session.Error, StringComparison.Ordinal);
+        await session.NextAsync();
+        Assert.Equal(StorageStep.Purpose, session.State.Step);
+        Assert.Equal(StorageStep.Welcome, store.Value.Step);
+        Assert.False(session.SaveForLater());
+    }
+
+    [Theory]
+    [InlineData(1f, 900, 630)]
+    [InlineData(1.5f, 1024, 552)]
+    public void AOneCopyTimelineFitsItsWrappedHeaderAndRow(float textScale, int width, int height)
+    {
+        var single = Installations.Rows[1] with { Evidence = [new("PackageDate", new DateOnly(2025, 4, 3))] };
+        var snapshot = At(StorageStep.Review) with
+        {
+            Inventory = new InstallationInventory([single], Partial: false),
+            Findings = [new AgentFinding(single.Id, "Unknown", new DateOnly(2025, 4, 3), "PackageDate", "Method")],
+        };
+        using var session = new StorageWizardSession(new Discovery(), new Store(snapshot), upgrade: true);
+        using var form = new StorageWatchForm(session, textScale);
+        form.FitTo(new Rectangle(0, 0, width, height));
+        var table = Assert.Single(Children(form).OfType<StorageTable>(), c => c.AccessibleName == "Dated installation evidence");
+        var row = Assert.Single(table.Rows.Cast<DataGridViewRow>());
+        Assert.True(table.Height >= table.ColumnHeadersHeight + row.Height + 2);
+        Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+    }
+
+    [Theory]
+    [InlineData(1f, 900, 630)]
+    [InlineData(1.5f, 1024, 552)]
+    public async Task NativePagesFitWithNoSidewaysScrolling(float textScale, int width, int height)
+    {
+        var store = new Store(ForAgent() with { Step = StorageStep.Welcome });
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade: true);
+        using var form = new StorageWatchForm(session, textScale);
+        form.FitTo(new Rectangle(0, 0, width, height));
+
+        foreach (var step in Enum.GetValues<StorageStep>())
+        {
+            Assert.Equal(step, session.State.Step);
+            Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+            switch (step)
+            {
+                case StorageStep.AgentCheck:
+                    session.SelectAgent(AgentChoice.Codex);
+                    session.Consent(true);
+                    Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+                    session.PreviewPrompt();
+                    await session.NextAsync(Reply(session.State.RequestId));
+                    break;
+                case StorageStep.Confirmed:
+                    break;
+                default:
+                    await session.NextAsync();
+                    break;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "PoolWatch is now AI Dev Companion")]
+    [InlineData(false, "Welcome to AI Dev Companion")]
+    public void WelcomeMatchesTheEntryAndNextIsWired(bool upgrade, string title)
+    {
+        var store = new Store(new StorageBaseline());
+        using var session = new StorageWizardSession(new Discovery(), store, upgrade);
+        using var form = new StorageWatchForm(session);
+        var all = Children(form).ToArray();
+        Assert.Contains(all, c => c.AccessibleName == title);
+        var next = Assert.Single(all, c => c is Button && c.Text == "Next");
+        typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(next, [EventArgs.Empty]);
+        Assert.Equal(StorageStep.Purpose, session.State.Step);
+    }
+
+    private static IEnumerable<Control> Children(Control root)
+    {
+        foreach (Control child in root.Controls)
+        {
+            yield return child;
+            foreach (var nested in Children(child)) yield return nested;
+        }
+    }
+
+    private static StorageBaseline At(StorageStep step) =>
+        new() { Step = step, Environment = EnvironmentFacts, Inventory = Installations };
+
+    private static StorageBaseline ForAgent() => At(StorageStep.AgentCheck) with
+    {
+        Usage = new Dictionary<string, ToolUse> { ["v04"] = ToolUse.InUse, ["v05"] = ToolUse.NotInUse },
+    };
+
+    private static string Reply(string requestId, bool omitInactive = false)
+    {
+        var active = new { id = "i001", method = "npm", date = (string?)null, basis = "GlobalPackage", gap = "Date" };
+        var inactive = new { id = "i002", method = "Unknown", date = (string?)null, basis = "None", gap = "MethodAndDate" };
+        return JsonSerializer.Serialize(new { requestId, findings = omitInactive ? [active] : new[] { active, inactive } });
+    }
+
+    private sealed class Discovery : IStorageDiscovery
+    {
+        public readonly List<string> Calls = [];
+        public Task<StorageEnvironment>? PendingEnvironment;
+        public InstallationInventory NextInventory = Installations;
+        public CancellationToken Cancellation;
+
+        public Task<StorageEnvironment> ReadEnvironmentAsync(CancellationToken token)
+        {
+            Calls.Add("environment");
+            Cancellation = token;
+            return PendingEnvironment ?? Task.FromResult(EnvironmentFacts);
+        }
+
+        public Task<InstallationInventory> ReadInstallationsAsync(CancellationToken token)
+        {
+            Calls.Add("installations");
+            return Task.FromResult(NextInventory);
+        }
+    }
+
+    private sealed class Store(StorageBaseline initial) : IStorageStore
+    {
+        public StorageBaseline Value { get; private set; } = initial;
+        public bool LoadFailed { get; init; }
+        public bool AllowSave { get; set; } = true;
+
+        public StorageBaseline Load() => Value;
+
+        public bool Save(StorageBaseline state)
+        {
+            if (!AllowSave) return false;
+            Value = state;
+            return true;
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Win32;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine.Storage;
 
@@ -162,20 +163,33 @@ public sealed class StorageDiscoveryTests
     }
 
     [Fact]
+    public async Task MalformedManifestIsPartialAndKeepsValidCopiesFromOtherPrefixes()
+    {
+        var reads = new Reads { Prefixes = [@"E:\BadGlobal", @"F:\GoodGlobal"] };
+        reads.Manifest(@"E:\BadGlobal", "@openai/codex", """{"name":"\uD800","bin":{"codex":"bin/codex.js"}}""");
+        reads.File(@"E:\BadGlobal\node_modules\@openai\codex\bin\codex.js");
+        reads.Manifest(@"F:\GoodGlobal", "@openai/codex", """{"name":"@openai/codex","bin":{"codex":"bin/codex.js"}}""");
+        reads.File(@"F:\GoodGlobal\node_modules\@openai\codex\bin\codex.js");
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+        Assert.True(result.Partial);
+        Assert.Equal("F:", Assert.Single(result.Rows).Drive);
+    }
+
+    [Fact]
     public async Task AStalledReadReturnsAvailableFactsAndDoesNotStartAnotherWorker()
     {
         var available = new DriveFact("E:", "Available", "ReFS");
         var stalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
-        var reads = new Reads
-        {
-            DriveSource = () => BeforeStall()
-        };
+        var reads = new Reads { DriveSource = BeforeStall };
         IEnumerable<DriveFact> BeforeStall()
         {
             yield return available;
             stalled.TrySetResult();
             release.Wait(TimeSpan.FromSeconds(10));
+            stopped.TrySetResult();
         }
 
         var gate = new StorageDiscoveryGate();
@@ -183,17 +197,19 @@ public sealed class StorageDiscoveryTests
         try
         {
             await stalled.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            var result = await first.WaitAsync(TimeSpan.FromSeconds(8));
+            Assert.True(result.Partial);
+            Assert.Equal(available, Assert.Single(result.Drives));
+
             var secondReads = new Reads();
             var second = await Discovery(secondReads, gate).ReadInstallationsAsync(default);
             Assert.True(second.Partial);
             Assert.Equal(0, secondReads.InstallQueries);
-            var result = await first.WaitAsync(TimeSpan.FromSeconds(8));
-            Assert.True(result.Partial);
-            Assert.Equal(available, Assert.Single(result.Drives));
         }
         finally
         {
             release.Set();
+            await stopped.Task.WaitAsync(TimeSpan.FromSeconds(8));
         }
     }
 
@@ -210,15 +226,200 @@ public sealed class StorageDiscoveryTests
     public async Task MissingCatalogueIsPartialAndDoesNotQueryInstallationSources()
     {
         var reads = new Reads();
-        var discovery = new WindowsStorageDiscovery(reads, () => null, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
+        var discovery = new WindowsStorageDiscovery(reads, _ => null, new StorageDiscoveryGate(), TimeSpan.FromSeconds(5));
         var result = await discovery.ReadInstallationsAsync(default);
         Assert.True(result.Partial);
         Assert.Empty(result.Rows);
         Assert.Equal(0, reads.InstallQueries);
     }
 
+    [Theory]
+    [InlineData(AgentChoice.Codex)]
+    [InlineData(AgentChoice.ClaudeCode)]
+    public async Task DeployedCatalogueBuildsATimelinePromptForBothEligibleAgents(AgentChoice agent)
+    {
+        const string prefix = @"E:\Private example prefix";
+        const string desktop = @"F:\Private example package";
+        var reads = new Reads
+        {
+            Drives = [new("F:", "Private example drive", "NTFS")],
+            Linux = [new("Private example distro", 2)],
+            Packages = [new("Claude_1.0.0.0_x64__pzs8sxrjxfjjc", desktop)],
+            Prefixes = [prefix],
+            Profile = @"F:\Private example profile"
+        };
+        reads.Manifest(prefix, "@openai/codex", """{"name":"@openai/codex","bin":{"codex":"bin/codex.js"}}""");
+        reads.File(prefix + @"\node_modules\@openai\codex\bin\codex.js");
+        reads.File(desktop + @"\app\Claude.exe");
+        reads.File(reads.Profile + @"\.local\bin\claude.exe");
+        var discovery = new WindowsStorageDiscovery(reads, StorageInstallationCatalogue.LoadDeployed,
+            new StorageDiscoveryGate(), TimeSpan.FromSeconds(8));
+        var inventory = await discovery.ReadInstallationsAsync(default);
+        var baseline = new StorageBaseline
+        {
+            Step = StorageStep.AgentCheck,
+            Environment = await discovery.ReadEnvironmentAsync(default),
+            Inventory = inventory,
+            Usage = new() { ["v04"] = ToolUse.InUse, ["v06"] = ToolUse.InUse },
+            Agent = agent
+        };
+        Assert.False(inventory.Partial);
+        Assert.True(StorageReview.Eligible(baseline, agent));
+        var approved = StorageReview.Consent(baseline, true);
+        Assert.True(approved.PlanConfirmed);
+
+        string prompt = StorageReview.BuildPrompt(approved);
+        Assert.DoesNotContain("Private example", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("E:", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("F:", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("InUse", prompt, StringComparison.Ordinal);
+        using var payload = System.Text.Json.JsonDocument.Parse(prompt[(prompt.LastIndexOf("\n\n", StringComparison.Ordinal) + 2)..]);
+        var items = payload.RootElement.GetProperty("installations").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "Codex", "Claude", "Claude Code" }, items.Select(i => i.GetProperty("product").GetString()));
+        Assert.Equal(new[] { "npm", "Unknown", "Unknown" }, items.Select(i => i.GetProperty("method").GetString()));
+        Assert.All(items, item => Assert.Contains(item.GetProperty("evidence").EnumerateArray(),
+            fact => fact.GetProperty("kind").GetString() == "TargetCreated" && fact.GetProperty("date").GetString() == "2025-10-03"));
+    }
+
+    [Fact]
+    public async Task CopilotAndBothPublishedOpenCodeNamesUseTheirOwnManifestTargets()
+    {
+        var reads = new Reads { Prefixes = [@"E:\Global"] };
+        reads.Manifest(@"E:\Global", "@github/copilot", """{"name":"@github/copilot","bin":{"copilot":"index.js"}}""");
+        reads.Manifest(@"E:\Global", "@opencode/cli", """{"name":"@opencode/cli","bin":{"opencode":"bin/opencode.exe"}}""");
+        reads.Manifest(@"E:\Global", "opencode-ai", """{"name":"opencode-ai","bin":{"opencode":"./bin/opencode"}}""");
+        reads.File(@"E:\Global\node_modules\@github\copilot\index.js");
+        reads.File(@"E:\Global\node_modules\@opencode\cli\bin\opencode.exe");
+        reads.File(@"E:\Global\node_modules\opencode-ai\bin\opencode");
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+        Assert.Equal(new[] { "v07", "v09", "v09" }, result.Rows.Select(row => row.VariantId));
+        Assert.All(result.Rows, row => Assert.Equal(MethodEvidence.Likely, row.Confidence));
+    }
+
+    [Fact]
+    public void CatalogueRejectsInvalidFormatUnsafeRuleAndUnsourcedEvidence()
+    {
+        string deployed = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath));
+        var catalogue = Assert.IsType<StorageInstallationCatalogue>(StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(deployed)));
+        Assert.Contains(catalogue.Variants, row => (row.Brand, row.Product, row.Id) == ("OpenAI", "Codex", "v04"));
+        Assert.Contains(catalogue.Rules, row => (row.Variant, row.Method) == ("v04", "npm"));
+
+        string[] invalid =
+        [
+            deployed.Replace("\"format\": 1", "\"format\": 9", StringComparison.Ordinal),
+            deployed.Replace("\"format\": 1", "\"format\": 1, \"format\": 1", StringComparison.Ordinal),
+            deployed.Replace("\"method\": \"Unknown\"", "\"method\": \"Microsoft Store\"", StringComparison.Ordinal),
+            deployed.Replace("app\\\\ChatGPT.exe", "..\\\\ChatGPT.exe", StringComparison.Ordinal),
+            deployed.Replace("\"product\": \"Codex\"", "\"product\": \"Example\"", StringComparison.Ordinal),
+            deployed.Replace("https://", "http://", StringComparison.Ordinal)
+        ];
+        foreach (string text in invalid) Assert.Null(StorageInstallationCatalogue.Parse(Encoding.UTF8.GetBytes(text)));
+        Assert.Null(StorageInstallationCatalogue.Parse(new byte[StorageInstallationCatalogue.MaxBytes + 1]));
+    }
+
+    [Theory]
+    [InlineData(@"\Device\HarddiskVolume3", true)]
+    [InlineData(@"\Device\Mup\example.invalid\share", false)]
+    [InlineData(@"\??\E:\Example", false)]
+    [InlineData(@"\Device\HarddiskVolume3\Example", false)]
+    [InlineData(@"\Device\CdRom0", false)]
+    public void TheFileReaderOnlyOpensAnExactLocalVolumeDevice(string target, bool expected) =>
+        Assert.Equal(expected, StorageDiscoveryDisk.IsVolumeDevice(target));
+
+    [Fact]
+    public void ExactFileReadsRefuseIntermediateJunctionsAndOversizedContents()
+    {
+        string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "storage-discovery-" + Guid.NewGuid().ToString("N"))).FullName;
+        string link = Path.Combine(root, "linked");
+        try
+        {
+            string real = Directory.CreateDirectory(Path.Combine(root, "real")).FullName;
+            string file = Path.Combine(real, "package.json");
+            File.WriteAllBytes(file, [1, 2, 3]);
+            var good = new StorageDiscoveryBudget(default);
+            Assert.Equal(new byte[] { 1, 2, 3 }, StorageDiscoveryDisk.FileAt(file, good, 3)?.Content);
+            Assert.False(good.Partial);
+
+            Links.Junction(link, real);
+            Assert.Null(StorageDiscoveryDisk.FileAt(Path.Combine(link, "package.json"), new StorageDiscoveryBudget(default), 3));
+            var tooSmall = new StorageDiscoveryBudget(default);
+            Assert.Null(StorageDiscoveryDisk.FileAt(file, tooSmall, 2));
+            Assert.True(tooSmall.Partial);
+        }
+        finally
+        {
+            if (Links.DeleteLinkOnly(link)) Directory.Delete(root, recursive: true);
+        }
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public async Task InventoryStopsAtTheSupportedCopyCountAndReturnsPartial()
+    {
+        var reads = new Reads
+        {
+            Uninstall = Enumerable.Range(1, 33).Select(i =>
+                new UninstallRegistration("Antigravity IDE", "Google LLC", $@"E:\Example{i:00}", null)).ToArray()
+        };
+        foreach (var entry in reads.Uninstall)
+            reads.File(entry.Location + @"\Antigravity IDE.exe");
+
+        var inventory = await Discovery(reads).ReadInstallationsAsync(default);
+        Assert.True(inventory.Partial);
+        Assert.Equal(32, inventory.Rows.Length);
+        Assert.Equal("i001", inventory.Rows[0].Id);
+        Assert.Equal("i032", inventory.Rows[^1].Id);
+    }
+
+    [Fact]
+    public async Task ConflictingRegistrationDatesDoNotHideTheCopyOrItsOtherEvidence()
+    {
+        const string location = @"E:\Example IDE";
+        var reads = new Reads
+        {
+            Uninstall =
+            [
+                new("Antigravity IDE", "Google LLC", location, "20250930"),
+                new("Antigravity IDE", "Google LLC", location, "20251003")
+            ]
+        };
+        reads.File(location + @"\Antigravity IDE.exe");
+
+        var row = Assert.Single((await Discovery(reads).ReadInstallationsAsync(default)).Rows);
+        Assert.DoesNotContain(row.Evidence, fact => fact.Kind == "RegistrationDate");
+        Assert.Contains(new TimelineFact("WindowsEntry", null), row.Evidence);
+        Assert.Contains(new TimelineFact("TargetCreated", Clue), row.Evidence);
+    }
+
+    [Fact]
+    public void RegistryRootsHaveTheExpectedMachineViewOrCurrentUserHive()
+    {
+        const string uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+        const string native = @"\REGISTRY\MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall";
+        const string redirected = @"\REGISTRY\MACHINE\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+        Assert.True(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(native, RegistryHive.LocalMachine,
+            RegistryView.Registry64, uninstall, null, is64BitWindows: true));
+        Assert.True(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(redirected, RegistryHive.LocalMachine,
+            RegistryView.Registry32, uninstall, null, is64BitWindows: true));
+        Assert.False(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(native, RegistryHive.LocalMachine,
+            RegistryView.Registry32, uninstall, null, is64BitWindows: true));
+        Assert.True(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(native, RegistryHive.LocalMachine,
+            RegistryView.Registry32, uninstall, null, is64BitWindows: false));
+
+        const string account = "ExampleAccount";
+        const string repository = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+        const string classes = @"\REGISTRY\USER\ExampleAccount_Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+        Assert.True(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(classes, RegistryHive.CurrentUser,
+            RegistryView.Registry64, repository, account, is64BitWindows: true));
+        Assert.False(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(classes, RegistryHive.CurrentUser,
+            RegistryView.Registry64, repository, "OtherExampleAccount", is64BitWindows: true));
+        Assert.False(WindowsStorageDiscoveryReads.IsExpectedRegistryRoot(classes, RegistryHive.CurrentUser,
+            RegistryView.Registry64, "Environment", account, is64BitWindows: true));
+    }
+
     private static WindowsStorageDiscovery Discovery(Reads reads, StorageDiscoveryGate? gate = null, TimeSpan? timeout = null) =>
-        new(reads, () => StorageInstallationCatalogue.LoadDeployed(), gate ?? new StorageDiscoveryGate(), timeout ?? TimeSpan.FromSeconds(5));
+        new(reads, _ => StorageInstallationCatalogue.Parse(File.ReadAllBytes(
+            Path.Combine(AppContext.BaseDirectory, StorageInstallationCatalogue.RelativePath))), gate ?? new StorageDiscoveryGate(), timeout ?? TimeSpan.FromSeconds(5));
 
     private sealed class Reads : IStorageDiscoveryReads
     {
@@ -247,10 +448,10 @@ public sealed class StorageDiscoveryTests
             return Linux;
         }
 
-        public IEnumerable<UninstallRegistration> UninstallEntries(StorageDiscoveryBudget budget)
+        public IEnumerable<UninstallRegistration> UninstallEntries(IReadOnlySet<string> selectedNames, StorageDiscoveryBudget budget)
         {
             InstallQueries++;
-            return Uninstall;
+            return Uninstall.Where(entry => selectedNames.Contains(entry.Name));
         }
 
         public IEnumerable<PackagedRegistration> RegisteredPackages(string family, StorageDiscoveryBudget budget)

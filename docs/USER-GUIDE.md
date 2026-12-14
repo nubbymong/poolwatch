@@ -3,6 +3,37 @@
 This guide covers the opt-in AI Dev Companion preview. For the stable interface, see the
 [PoolWatch 1.1.2 screenshot gallery](POOLWATCH-1.1.2.md). [Install and upgrade instructions](../README.md#install)
 
+## Storage Watch
+
+In beta 2, **Memory Watch** is the familiar PoolWatch view. Open **Storage Watch** from either Simple or
+Advanced to review coding tools installed on this PC. You can keep coding during both checks. You can also
+leave setup and return to Storage Watch later. Your memory rules stay in effect either way.
+
+1. **Check the environment.** Read the notice and choose **Next** to list local Windows drives, their file
+   systems and existing registrations for Linux on Windows. The app leaves Linux, virtual machines and
+   containers alone.
+2. **Find installed tools.** Choose **Next** after the second notice. The app checks installation records and
+   a short list of known locations. A desktop app and its command-line tool can have different installation
+   methods and drives. The drive shows where that copy is installed. Projects can be anywhere.
+3. **Record current use.** Mark the tools you still use. An inactive copy stays on the list. Using a tool
+   does not tell the app whether you pay for it or have access to a particular model.
+4. **Review the evidence once.** This is required to finish Storage Watch, even when every installation
+   method is known. Choose an active, supported command-line tool and check the model and effort in your own
+   session. Review the request before you send it. Your provider can count it against your allowance.
+   If you cannot use a supported agent, save your progress and continue using Memory Watch.
+5. **Confirm the inventory and timeline.** Paste the agent’s response back into Storage Watch. Compare the
+   suggestions with the original evidence before confirming. A repair, update or file copy can explain a
+   recent date for an old installation. An unknown date is a valid result.
+
+The request contains a random review identifier, each copy’s short reference, product and variant,
+the installation method and how certain it is, and the types and dates of the evidence. It leaves out
+drive letters, paths, account details and your usage answers. You control what goes to your provider.
+Use a fresh session with file and command tools turned off. The agent only needs the supplied text.
+
+This check can miss portable tools, custom locations and tools inside Linux or virtual machines. A partial
+result means some checks could not finish. Confirmation saves the reviewed snapshot. It cannot prove that
+every installation was found. This beta does not monitor new installations, search projects or delete files.
+
 <a id="at-first-start-set-up-poolwatch"></a>
 
 ## At first start

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using PoolWatch.Core.Storage;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Storage;
@@ -6,6 +7,7 @@ namespace PoolWatch.AppTests;
 
 public sealed class StorageStoreTests : IDisposable
 {
+    private const string Account = "Example Storage Account";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "pw-storage-" + Guid.NewGuid().ToString("N"));
     private readonly AppPaths _paths;
     private readonly StorageStore _store;
@@ -13,10 +15,10 @@ public sealed class StorageStoreTests : IDisposable
     public StorageStoreTests()
     {
         _paths = new AppPaths(Path.Combine(_root, "data"), outDir: null, secure: false);
-        _store = new StorageStore(_paths);
+        _store = new StorageStore(_paths, Account);
     }
 
-    private string BaselineFile => Path.Combine(_paths.DataRoot, StorageStore.FileName);
+    private string BaselineFile => _store.FilePath!;
 
     public void Dispose()
     {
@@ -31,7 +33,7 @@ public sealed class StorageStoreTests : IDisposable
         var draft = GrantedSnapshot();
 
         Assert.True(_store.Save(draft));
-        var resumed = new StorageStore(_paths).Load();
+        var resumed = new StorageStore(_paths, Account).Load();
         Assert.Equal(StorageStep.AgentCheck, resumed.Step);
         Assert.Equal(draft.RequestId, resumed.RequestId);
         Assert.Equal(StorageReview.BuildPrompt(draft), StorageReview.BuildPrompt(resumed));
@@ -39,14 +41,70 @@ public sealed class StorageStoreTests : IDisposable
         var confirmed = StorageReview.Confirm(resumed with { Findings = findings, Step = StorageStep.Review }, DateTime.UtcNow);
         Assert.True(_store.Save(confirmed));
 
-        var result = new StorageStore(_paths).Load();
+        var result = new StorageStore(_paths, Account).Load();
         Assert.Equal(StorageStep.Confirmed, result.Step);
         Assert.Equal(confirmed.ConfirmedUtc, result.ConfirmedUtc);
         Assert.Equal(confirmed.Findings[0], Assert.Single(result.Findings));
         Assert.Equal(ToolUse.InUse, result.Usage["v04"]);
+        Assert.False(_store.Save(draft));
+        Assert.Equal(StorageStep.Confirmed, _store.Load().Step);
         Assert.False(StorageReview.TryRead(result, Reply(resumed), out _, out _));
         Assert.Equal("""{"fixture":true}""", File.ReadAllText(setup));
         Assert.Equal(2, Directory.GetFiles(_paths.DataRoot).Length);
+    }
+
+    [Fact]
+    public void ABackStepRetainsVerifiedFindingsForTheSameSnapshot()
+    {
+        var granted = GrantedSnapshot();
+        Assert.True(StorageReview.TryRead(granted, Reply(granted), out var findings, out var error), error);
+        var earlier = granted with { Step = StorageStep.FindApps, Findings = findings };
+        Assert.True(_store.Save(earlier));
+
+        var resumed = _store.Load();
+        Assert.Equal(StorageStep.FindApps, resumed.Step);
+        Assert.Equal(Assert.Single(findings), Assert.Single(resumed.Findings));
+        Assert.Empty(StorageReview.BuildPrompt(resumed));
+        Assert.False(StorageReview.TryRead(resumed with { Step = StorageStep.AgentCheck }, Reply(granted), out _, out _));
+    }
+
+    [Fact]
+    public void AnInterruptedReplacementLeavesTheOldCheckpointAndNoTemporaryFile()
+    {
+        Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
+        using var lockFile = File.Open(BaselineFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        Assert.False(_store.Save(new() { Step = StorageStep.Purpose }));
+        Assert.Equal(StorageStep.Drives, _store.Load().Step);
+        Assert.Single(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
+    public void EachAccountResumesItsOwnBaseline()
+    {
+        Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+        Assert.False(_store.LoadFailed);
+        Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
+
+        var other = new StorageStore(_paths, "Another Storage Account");
+        Assert.Equal(StorageStep.Welcome, other.Load().Step);
+        Assert.False(other.LoadFailed);
+        Assert.True(other.Save(new() { Step = StorageStep.Purpose }));
+
+        Assert.Equal(StorageStep.Drives, _store.Load().Step);
+        Assert.Equal(StorageStep.Purpose, other.Load().Step);
+        Assert.DoesNotContain(Account, BaselineFile, StringComparison.Ordinal);
+        Assert.DoesNotContain(Account, File.ReadAllText(BaselineFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MissingAccountDoesNotUseSharedData()
+    {
+        var withoutAccount = new StorageStore(_paths, account: null);
+        Assert.Equal(StorageStep.Welcome, withoutAccount.Load().Step);
+        Assert.True(withoutAccount.LoadFailed);
+        Assert.False(withoutAccount.Save(new() { Step = StorageStep.Purpose }));
+        Assert.Empty(Directory.GetFiles(_paths.DataRoot));
     }
 
     [Fact]
@@ -70,7 +128,28 @@ public sealed class StorageStoreTests : IDisposable
     {
         File.WriteAllText(BaselineFile, content);
         Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+        Assert.True(_store.LoadFailed);
+        Assert.False(_store.Save(new() { Step = StorageStep.Environment }));
         Assert.Equal(content, File.ReadAllText(BaselineFile));
+    }
+
+    [Fact]
+    public void ATemporarilyUnreadableBaselineIsKept()
+    {
+        Assert.True(_store.Save(new() { Step = StorageStep.Drives }));
+        using (File.Open(BaselineFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+            Assert.True(_store.LoadFailed);
+            Assert.False(_store.Save(new() { Step = StorageStep.Purpose }));
+        }
+
+        Assert.False(_store.Save(new() { Step = StorageStep.Purpose }));
+        Assert.True(_store.LoadFailed);
+        Assert.Equal(StorageStep.Drives, _store.Load().Step);
+        Assert.False(_store.LoadFailed);
+        Assert.True(_store.Save(new() { Step = StorageStep.Purpose }));
+        Assert.Equal(StorageStep.Purpose, _store.Load().Step);
     }
 
     [Fact]
@@ -87,10 +166,9 @@ public sealed class StorageStoreTests : IDisposable
         Assert.True(StorageReview.TryRead(granted, Reply(granted), out var findings, out var error), error);
         var confirmed = StorageReview.Confirm(granted with { Findings = findings, Step = StorageStep.Review }, DateTime.UtcNow);
         Assert.True(_store.Save(confirmed));
-        string content = File.ReadAllText(BaselineFile);
-        int lastDate = content.LastIndexOf("2025-08-08", StringComparison.Ordinal);
-        Assert.True(lastDate >= 0);
-        File.WriteAllText(BaselineFile, content[..lastDate] + "2025-08-09" + content[(lastDate + 10)..]);
+        var saved = JsonNode.Parse(File.ReadAllText(BaselineFile))!;
+        saved["baseline"]!["findings"]![0]!["date"] = "2025-08-09";
+        File.WriteAllText(BaselineFile, saved.ToJsonString());
 
         Assert.Equal(StorageStep.Welcome, _store.Load().Step);
     }
@@ -103,10 +181,14 @@ public sealed class StorageStoreTests : IDisposable
         string marker = Path.Combine(other, "marker.txt");
         File.WriteAllText(marker, "fixture");
         Links.Junction(BaselineFile, other);
-
-        Assert.Equal(StorageStep.Welcome, _store.Load().Step);
-        Assert.False(_store.Save(new() { Step = StorageStep.Environment }));
-        Assert.Equal("fixture", File.ReadAllText(marker));
+        try
+        {
+            Assert.Equal(StorageStep.Welcome, _store.Load().Step);
+            Assert.True(_store.LoadFailed);
+            Assert.False(_store.Save(new() { Step = StorageStep.Environment }));
+            Assert.Equal("fixture", File.ReadAllText(marker));
+        }
+        finally { Links.DeleteLinkOnly(BaselineFile); }
     }
 
     private static StorageBaseline GrantedSnapshot() => StorageReview.Consent(new StorageBaseline

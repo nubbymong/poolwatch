@@ -7,6 +7,61 @@ The preview requires Windows 11 build 22000 or later for the installer and ordin
 commands `--stop-running`, `--uninstall-cleanup` and `--changes-dump` remain available below that floor, subject
 to the usual launcher and installation checks. The preview updates the existing PoolWatch installation in place.
 
+## Storage Watch in beta 2
+
+The window uses two separate, on-demand reads. Normal monitoring never calls either one. Neither read
+starts a Linux distribution or a coding tool. The first checks fixed Windows volumes and current-user Linux
+registrations. A distribution version cannot establish its file system. The second checks local installation
+records and a short list of exact file locations. A slow source can leave a partial result. Only one worker
+can be in these checks at a time, even if a Windows call outlasts the wait in the window.
+
+The [installation catalogue](../knowledge/storage/installation-catalogue.json) ships as a data file under
+the app directory. Its rules link to sources for package names and layouts. This beta has no catalogue
+downloader. These are the initial checks.
+
+| Product | Variant | Evidence checked |
+|---|---|---|
+| ChatGPT | Desktop | Windows package family used by the newer app and its desktop executable |
+| Codex | Command line | Global package or the native launcher in its known location |
+| Claude | Desktop | Windows package family and desktop executable |
+| Claude Code | Command line | Global package or the native launcher in its known location |
+| GitHub Copilot | Command line | Global package |
+| OpenCode | Command line | Current and earlier global package names |
+| Antigravity | IDE | Windows uninstall entry, publisher and installed executable |
+
+A catalogue match is deliberately narrow. For example, a bundled command inside a desktop package does
+not count as a separate CLI installation. Custom package prefixes, older layouts, linked paths, portable
+copies and tools inside guest systems can be missed. A missing command on PATH never rules out a package.
+The check reads no project folders, search indexes, transcripts, package credentials or download history.
+
+Installation evidence has three distinct limits.
+
+- A Windows package registration identifies a package. The registration alone does not tell us which store
+  or installer put it there.
+- A matching [global package](https://docs.npmjs.com/cli/v11/configuring-npm/folders/) and its command target
+  suggest npm. Another tool can create the same layout. The check does not run npm or assume it is on PATH.
+- A [Windows Installer date](https://learn.microsoft.com/en-us/windows/win32/msi/uninstall-registry-key)
+  can change after servicing. A [file timestamp](https://learn.microsoft.com/en-us/windows/win32/sysinfo/file-times)
+  describes the file. The date of a Windows package record is its last registry write. None of these
+  proves the first time a person installed or used the product.
+
+A review covers every installation in a snapshot. A desktop app and a command-line tool have distinct
+evidence even if they share a vendor. Current use is a separate user answer. The prompt includes a random
+request ID and limited evidence for each copy. The app does not sign in, query an account or send the request.
+The user transfers text to and from their own tool. The reply must match the pending request and cover each
+copy exactly once. Dates must agree with the supplied evidence. This check can establish consistency with the
+snapshot. It cannot verify the responding model, subscription, authorship or completeness of the inventory.
+
+[Codex model and effort options](https://developers.openai.com/codex/config-reference/) depend on the
+client and plan. [Claude Code model settings](https://code.claude.com/docs/en/model-config) also depend on
+the selected model. The user runs the request in their own tool. The app never handles credentials or routes
+requests through the user's subscription. See [Anthropic's usage policy for Claude Code](https://code.claude.com/docs/en/legal-and-compliance).
+
+The account-specific checkpoint goes in the protected data directory. Its filename uses a digest of the
+Windows account identifier so different accounts resume their own progress. It stores the local facts,
+answers and accepted findings, without storing prompt text or the raw reply. This separates accounts for
+resuming setup. It does not prevent another administrator from reading the data.
+
 ## Why it needs administrator rights
 
 Reading the kernel pool by tag, seeing every program that starts, recording a trace and clearing the standby cache
@@ -406,15 +461,15 @@ file the release workflow did not attest.
 ### Preview assets
 
 The existing release workflow uses the PoolWatch filenames and repository for the AI Dev Companion preview.
-The workflow uses these asset names for the preview.
+These are the expected asset names when beta 2 is tagged.
 
-- `PoolWatch-v1.2.0-beta.1-setup-win-x64.exe`
-- `PoolWatch-v1.2.0-beta.1-win-x64.zip`
-- `PoolWatch-v1.2.0-beta.1-win-x64-selfcontained.zip`
+- `PoolWatch-v1.2.0-beta.2-setup-win-x64.exe`
+- `PoolWatch-v1.2.0-beta.2-win-x64.zip`
+- `PoolWatch-v1.2.0-beta.2-win-x64-selfcontained.zip`
 - `SHA256SUMS.txt`
-- `PoolWatch-v1.2.0-beta.1.intoto.jsonl`
+- `PoolWatch-v1.2.0-beta.2.intoto.jsonl`
 
-Use `refs/tags/v1.2.0-beta.1` with the provenance check above for that preview. The workflow and provenance
+Use `refs/tags/v1.2.0-beta.2` with the provenance check above for that preview. The workflow and provenance
 repository remain `nubbymong/poolwatch` for these assets.
 
 ## Build from source

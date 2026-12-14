@@ -2,7 +2,7 @@
 # ui-screenshots artifact) and checked: About and Report an issue first, then the main window's Simple view (the header
 # with the next clear, Clear now, the graph, up to three suggestions) and Advanced view (Clear now and Settings; the Pool
 # causes, Services and Tasks and startup apps tabs), the plain Settings form and its Advanced grid, each step of setup
-# and How AI Dev Companion works, Active changes and the update notice.
+# and How AI Dev Companion works, Active changes, the update notice and Storage Watch with a fictional inventory.
 # Nothing in them is clipped or overlaps, no internal name shows, everything taken off the window is in the tray menu,
 # every window made for the test is closed again, and the app exits cleanly. Runs a small File-handle leak meanwhile so
 # Pool causes has content, and beside it a short burst of short commands, a spawn storm, which with Reports only (the
@@ -73,7 +73,13 @@ if (Test-Path $smokeFile) {
     $names = '1-simple-view.png', '2-advanced-view.png', '3-services.png', '3b-tasks-and-startup-apps.png', '4-settings.png', '5-settings-advanced.png',
              '6-setup-1-welcome.png', '6-setup-2-your-pc.png', '6-setup-3-safety.png', '6-setup-4-standby-cache.png', '6-setup-5-fixes.png', '6-setup-6-services.png',
              '6-setup-7-records.png', '6-setup-8-ready.png', '6-setup-how-it-works.png', '6-setup-records-alone.png',
-             '7-active-changes.png', '8-report-issue.png', '9-about.png', '10-update-notice.png'
+             '7-active-changes.png', '8-report-issue.png', '9-about.png', '10-update-notice.png',
+             '11-storage-00-clean-welcome.png', '11-storage-01-welcome.png', '11-storage-02-purpose.png',
+             '11-storage-03-memory.png', '11-storage-04-drives.png', '11-storage-05-causes.png',
+             '11-storage-06-overview.png', '11-storage-07-invitation.png', '11-storage-08-environment.png',
+             '11-storage-09-environmentfacts.png', '11-storage-10-findapps.png', '11-storage-11-installedapps.png',
+             '11-storage-12-currentuse.png', '11-storage-13-agentcheck.png', '11-storage-14-review.png',
+             '11-storage-15-confirmed.png', '11-storage-13-request-preview.png'
     Assert-True ($shots.Count -eq $names.Count) "$($names.Count) screenshots ($($shots -join ', '))"
     # A CHECK-RAN line follows each check the tests pin: CI fails a run that does not print it (ci/expected-checks.txt).
     foreach ($n in $names) {
@@ -93,6 +99,8 @@ if (Test-Path $smokeFile) {
 
     # The Simple view opens with Clear now and Settings, the footer, no tabs, the next clear and at most three cards.
     $simple = $f.simple
+    Assert-True ((@($simple.watches) -join '|') -eq 'Memory Watch|Storage Watch') "both watches are visible in Simple view"
+    Assert-True ((@($f.watches) -join '|') -eq 'Memory Watch|Storage Watch') "both watches are visible in Advanced view"
     Assert-True ((@($simple.buttons) -join '|') -eq 'Clear now|Settings') "the Simple view has two buttons: $(@($simple.buttons) -join ', ')"
     Assert-True ((@($simple.footer) -join '|') -eq 'Active changes|Advanced view') "the footer has Active changes and Advanced view: $(@($simple.footer) -join ', ')"
     Assert-True ($simple.tabsShown -eq $false) "the Simple view shows no tabs"
