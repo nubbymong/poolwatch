@@ -17,18 +17,12 @@ internal static class StorageWatchSmoke
 
         var example = new Example();
         using var session = new StorageWizardSession(example, new Checkpoint(), upgrade: true);
-        using var form = new StorageWatchForm(session, updates: new ExampleUpdates(example.Revision), knowledgeRevision: example.Revision);
+        using var form = new StorageWatchForm(session);
         form.Show();
-        foreach (var step in Enum.GetValues<StorageStep>())
+        foreach (var step in Enum.GetValues<StorageStep>().Where(step => step != StorageStep.CurrentUse))
         {
             if (session.State.Step != step)
                 throw new InvalidOperationException($"Storage Watch smoke expected {step}. {session.Error}");
-            if (step == StorageStep.CurrentUse)
-            {
-                Answer("v04", ToolUse.InUse);
-                Answer("v06", ToolUse.InUse);
-                Answer("v05", ToolUse.NotInUse);
-            }
             if (step == StorageStep.AgentCheck)
             {
                 session.SelectAgent(AgentChoice.Codex);
@@ -39,10 +33,11 @@ internal static class StorageWatchSmoke
 
             if (step == StorageStep.Welcome)
                 session.OpenDetails();
-            else if (step == StorageStep.CurrentUse)
+            else if (step == StorageStep.InstalledApps)
             {
                 await CaptureLocal(example, session.State, shot);
-                session.OpenAgentReview();
+                if (!session.OpenAgentReview())
+                    throw new InvalidOperationException($"Storage Watch smoke could not open copy-and-paste review. {session.Error}");
             }
             else if (step == StorageStep.AgentCheck)
             {
@@ -56,13 +51,6 @@ internal static class StorageWatchSmoke
                 await session.NextAsync();
         }
         form.Close();
-
-        void Answer(string id, ToolUse use)
-        {
-            form.Controls.Find(id, searchAllChildren: true).OfType<ComboBox>().Single().SelectedIndex = (int)use;
-            if (session.State.Usage.GetValueOrDefault(id) != use)
-                throw new InvalidOperationException("The current-use choice did not reach the Storage Watch session.");
-        }
     }
 
     internal static string ScreenshotName(StorageStep step)
@@ -79,15 +67,11 @@ internal static class StorageWatchSmoke
     private static async Task CaptureLocal(Example example, StorageBaseline starting, Action<Form, string> shot)
     {
         using var local = new StorageWizardSession(example, new Checkpoint(starting), upgrade: true);
-        using var form = new StorageWatchForm(local, updates: new ExampleUpdates(example.Revision), knowledgeRevision: example.Revision);
-        await local.NextAsync();
-        if (local.State.Step != StorageStep.Review || local.State.PlanConfirmed)
-            throw new InvalidOperationException($"Storage Watch smoke expected local review. {local.Error}");
-        form.Show();
-        TakeShot(form, "11-storage-local-review.png", shot);
+        using var form = new StorageWatchForm(local);
         await local.NextAsync();
         if (local.State.Step != StorageStep.Confirmed || local.State.PlanConfirmed)
             throw new InvalidOperationException($"Storage Watch smoke expected local confirmation. {local.Error}");
+        form.Show();
         TakeShot(form, "11-storage-local-confirmed.png", shot);
         form.Close();
     }
@@ -101,14 +85,15 @@ internal static class StorageWatchSmoke
 
     private static string Reply(string id) => $$"""
         {
+          "version": 2,
           "requestId": "{{id}}",
           "findings": [
-            {"id":"i001","method":"Unknown","date":"2025-05-12","basis":"PackageDate","gap":"Method"},
-            {"id":"i002","method":"npm","date":"2025-05-18","basis":"TargetCreated","gap":"None"},
-            {"id":"i003","method":"Unknown","date":null,"basis":"None","gap":"MethodAndDate"},
-            {"id":"i004","method":"npm","date":"2025-03-11","basis":"TargetCreated","gap":"None"},
-            {"id":"i005","method":"Unknown","date":null,"basis":"None","gap":"MethodAndDate"},
-            {"id":"i006","method":"Unknown","date":"2025-10-12","basis":"RegistrationDate","gap":"Method"}
+            {"id":"i001","method":"Unknown","basis":"None"},
+            {"id":"i002","method":"npm","basis":"GlobalPackage"},
+            {"id":"i003","method":"Unknown","basis":"None"},
+            {"id":"i004","method":"npm","basis":"GlobalPackage"},
+            {"id":"i005","method":"Unknown","basis":"None"},
+            {"id":"i006","method":"Unknown","basis":"None"}
           ]
         }
         """;
@@ -118,32 +103,27 @@ internal static class StorageWatchSmoke
         private readonly StorageInstallationCatalogue _catalogue = StorageInstallationCatalogue.LoadDeployed(new StorageDiscoveryBudget(default))
             ?? throw new InvalidOperationException("The Storage Watch example needs the installed catalogue.");
 
-        public string Revision => _catalogue.Revision;
-
         public Task<StorageEnvironment> ReadEnvironmentAsync(CancellationToken token) => Task.FromResult(new StorageEnvironment(
-            [new("C:", "Windows", "NTFS"), new("D:", "Development", "ReFS"), new("E:", "Shared", "exFAT")],
-            [new("Ubuntu", "WSL 2", "Unknown")], Partial: false) { Knowledge = _catalogue.Knowledge });
+            [new("C:", "", "NTFS"), new("D:", "Development", "ReFS"), new("E:", "", "Unknown"), new("F:", "", "NTFS")],
+            [new("Ubuntu", "WSL 2", "Unknown")], Partial: true)
+        {
+            Knowledge = _catalogue.Knowledge, ObservationRevision = _catalogue.Revision, VerifiedWindowsDrive = "F:",
+        });
 
         public Task<InstallationInventory> ReadInstallationsAsync(CancellationToken token) => Task.FromResult(new InstallationInventory(
         [
-            new("i001", "v01", "ChatGPT", "Desktop app", "Unknown", "C:", MethodEvidence.Unknown,
+            new("i001", "v01", "ChatGPT", "Desktop app", "Unknown", "F:", MethodEvidence.Unknown,
                 [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 5, 12))]),
             new("i002", "v04", "Codex", "Command line", "npm", "D:", MethodEvidence.Likely,
                 [new("GlobalPackage", null), new("TargetCreated", new DateOnly(2025, 5, 18))]),
-            new("i003", "v05", "Claude", "Desktop app", "Unknown", "C:", MethodEvidence.Unknown,
+            new("i003", "v05", "Claude", "Desktop app", "Unknown", "F:", MethodEvidence.Unknown,
                 [new("WindowsPackage", null), new("PackageDate", new DateOnly(2025, 6, 13))]),
-            new("i004", "v06", "Claude Code", "Command line", "npm", "C:", MethodEvidence.Likely,
+            new("i004", "v06", "Claude Code", "Command line", "npm", "F:", MethodEvidence.Likely,
                 [new("GlobalPackage", null), new("TargetCreated", new DateOnly(2025, 3, 11))]),
             new("i005", "v07", "GitHub Copilot", "Command line", "Unknown", "D:", MethodEvidence.Unknown, []),
-            new("i006", "v12", "Antigravity", "IDE", "Unknown", "C:", MethodEvidence.Unknown,
+            new("i006", "v12", "Antigravity", "IDE", "Unknown", "F:", MethodEvidence.Unknown,
                 [new("WindowsEntry", null), new("RegistrationDate", new DateOnly(2025, 10, 12))]),
-        ], Partial: false) { Knowledge = _catalogue.Knowledge });
-    }
-
-    private sealed class ExampleUpdates(string revision) : IStorageCatalogueUpdates
-    {
-        public Task<StorageCatalogueUpdateResult> CheckAsync(CancellationToken stop) =>
-            Task.FromResult(new StorageCatalogueUpdateResult(StorageCatalogueUpdateOutcome.Current, revision));
+        ], Partial: false) { Knowledge = _catalogue.Knowledge, ObservationRevision = _catalogue.Revision });
     }
 
     private sealed class Checkpoint(StorageBaseline? initial = null) : IStorageStore

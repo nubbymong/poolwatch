@@ -1,4 +1,3 @@
-using System.Globalization;
 using PoolWatch.Core.Storage;
 using PoolWatch.Ui.Setup;
 
@@ -27,9 +26,10 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
     {
         foreach (var agent in new[] { AgentChoice.Codex, AgentChoice.ClaudeCode })
         {
-            if (!StorageReview.Eligible(state, agent) || StorageReview.Recommendation(state, agent) is not { } choice) continue;
+            if (!StorageReview.Eligible(state, agent)) continue;
             string name = agent == AgentChoice.Codex ? "Codex CLI" : "Claude Code CLI";
-            yield return new Profile(agent, $"{name} ({choice.Model}, {choice.Effort})");
+            var choice = StorageReview.Recommendation(state, agent);
+            yield return new Profile(agent, choice is null ? name : $"{name} ({choice.Model}, {choice.Effort})");
         }
     }
 
@@ -50,8 +50,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             StorageStep.EnvironmentFacts => "Drives and file systems",
             StorageStep.FindApps => "Check coding apps",
             StorageStep.InstalledApps => "Installed coding apps",
-            StorageStep.CurrentUse => "Which coding tools do you still use?",
-            StorageStep.AgentCheck => "Optional agent review",
+            StorageStep.AgentCheck => "Review by copy and paste",
             StorageStep.Review => "Review your results",
             _ => "Storage Watch baseline",
         };
@@ -92,18 +91,24 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             case StorageStep.EnvironmentFacts: EnvironmentResults(page, state.Environment); break;
             case StorageStep.FindApps: InstallationPreflight(page); break;
             case StorageStep.InstalledApps:
-                Inventory(page, state.Inventory);
-                if (!state.PlanConfirmed && state.Inventory is { Rows.Length: > 0 }) Link(page, "Review results", session.ReviewLocally);
+                Inventory(page, state, "Installed coding apps");
+                if (session.HasReviewProvider)
+                {
+                    agentReview = ActionButton(page, "Review by copy and paste");
+                    agentReview.Click += (_, _) => session.OpenAgentReview();
+                }
+                EarlierAnswer(page, state, viewFindings);
                 break;
-            case StorageStep.CurrentUse: agentReview = CurrentUse(page, session); break;
             case StorageStep.AgentCheck: fields = AgentCheck(page, session, preview, viewFindings, editAgent); break;
             case StorageStep.Review:
-                Body(page, state.PlanConfirmed ? "Local records and the agent’s selections." : "Results from local checks.");
-                Findings(page, state);
+                if (state.Findings.Length > 0) Body(page, "Method suggestions use the facts in the request.");
+                Inventory(page, state, "Setup results");
+                EarlierAnswer(page, state, viewFindings);
                 break;
             case StorageStep.Confirmed:
                 Body(page, "Saved on this PC as a one-time snapshot.");
-                Findings(page, state);
+                Inventory(page, state, "Saved setup results");
+                EarlierAnswer(page, state, viewFindings);
                 break;
         }
 
@@ -144,7 +149,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         marks.Controls.AddRange([pool, middle, companion]);
         page.Controls.Add(marks);
         Subhead(page, "Your existing setup");
-        Detail(page, SetupIcon.Check, null, "Your settings and reports carry over.");
+        Detail(page, SetupIcon.Check, null, "Your Memory Watch settings and reports carry over.");
         Detail(page, SetupIcon.Check, null, "Your existing rules keep running as before.");
         Detail(page, SetupIcon.Check, null, "You can review and reverse supported changes in Active changes.");
     }
@@ -221,7 +226,8 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
     private void Invitation(StorageColumn page)
     {
         Lead(page, "Create a one-time baseline of your drives, file systems and installed coding tools.");
-        Body(page, "Setup reads existing records while you work. Checking for knowledge updates contacts GitHub without sending PC data.");
+        Body(page, "Setup works offline with the knowledge already available on this PC.");
+        Body(page, "The app updates its knowledge automatically when online. You can turn off knowledge updates in Advanced.");
     }
 
     private void EnvironmentPreflight(StorageColumn page)
@@ -235,7 +241,8 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         Section(page, SetupIcon.Drive, "Windows drives");
         if (environment is { Drives.Length: > 0 })
             Table(page, "Windows drives", [("Drive", 20), ("Label", 50), ("File system", 30)],
-                environment.Drives.Select(row => new[] { Known(row.Drive), Known(row.Label), Known(row.FileSystem) }));
+                environment.Drives.Select(row => new[] { Known(row.Drive),
+                    DisplayLabel(row.Label, row.FileSystem != "Unknown", row.Drive == environment.VerifiedWindowsDrive), Known(row.FileSystem) }));
         else
             Body(page, "No drive records were found.");
 
@@ -257,61 +264,52 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         Body(page, "You can keep your apps open. The check skips projects and whole-drive searches. It may miss custom or portable installs.");
     }
 
-    private void Inventory(StorageColumn page, InstallationInventory? inventory, bool canRetry = true)
+    internal static string DisplayLabel(string label, bool readable, bool verifiedWindowsRoot)
     {
-        if (inventory is { Rows.Length: > 0 })
+        if (!string.IsNullOrWhiteSpace(label)) return label;
+        if (!readable) return "Unreadable";
+        return verifiedWindowsRoot ? "Windows (system drive)" : "Unlabelled";
+    }
+
+    private void Inventory(StorageColumn page, StorageBaseline state, string name)
+    {
+        if (state.Inventory is { Rows.Length: > 0 } inventory)
         {
-            var display = DisplayNames(inventory.Rows);
-            Table(page, "Installed coding apps", [("Product", 23), ("Variant", 21), ("Installation method", 39), ("Install drive", 17)],
-                inventory.Rows.Select(row => new[] { display[row.Id], row.Variant, Method(row), Known(row.Drive) }));
-            if (inventory.Rows.Any(r => r.Confidence == MethodEvidence.Likely && r.Method == "npm"))
-                Body(page, "Likely npm means that the global package layout matches npm.");
+            var names = DisplayNames(inventory.Rows);
+            var findings = state.Step is StorageStep.Review or StorageStep.Confirmed
+                ? state.Findings.ToDictionary(finding => finding.Id, StringComparer.Ordinal)
+                : null;
+            Table(page, name, [("Product", 24), ("Variant", 22), ("Install method", 38), ("Drive", 16)],
+                inventory.Rows.Select(row => new[] { names[row.Id], row.Variant, ReviewedMethod(row, findings), Known(row.Drive) }));
         }
         else
             Body(page, "No coding app installations were found.");
+
         Body(page, "Tools in Linux weren’t checked. Some custom or portable installs can be missed.");
-        if (inventory is null or { Partial: true })
-            Body(page, canRetry
-                ? "Some sources could not be checked. Return to Check coding apps to retry."
+        if (state.Inventory is null or { Partial: true })
+            Body(page, state.Step == StorageStep.InstalledApps
+                ? "Some sources could not be checked. Go Back to Check coding apps to retry."
                 : "Some sources could not be checked.");
     }
 
-    private SetupButton? CurrentUse(StorageColumn page, StorageWizardSession session)
-    {
-        Body(page, "Optional. Include tools you use today, even occasionally.");
-        foreach (var row in (session.State.Inventory?.Rows ?? []).DistinctBy(row => row.VariantId))
-        {
-            string name = $"{row.Product} · {row.Variant}";
-            var picker = new ComboBox
-            {
-                Name = row.VariantId,
-                AccessibleName = $"Current use of {row.Product} {row.Variant}", DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = fonts.Body, IntegralHeight = true,
-            };
-            picker.Items.AddRange(["Unanswered", "In use", "Not in use", "Unsure"]);
-            picker.SelectedIndex = (int)session.State.Usage.GetValueOrDefault(row.VariantId);
-            picker.SelectedIndexChanged += (_, _) => session.SetUse(row.VariantId, (ToolUse)picker.SelectedIndex);
-            var line = new StorageRow(scale.S(12), 3, 2) { Margin = Padding.Empty };
-            line.Controls.AddRange([Text(name, fonts.Bold), picker]);
-            page.Controls.Add(line);
-        }
-        var codex = StorageKnowledge.AgentVariant(AgentChoice.Codex);
-        var claude = StorageKnowledge.AgentVariant(AgentChoice.ClaudeCode);
-        if (session.State.Inventory?.Rows.Any(row => row.VariantId == codex || row.VariantId == claude) != true) return null;
+    private static string ReviewedMethod(Installation row, IReadOnlyDictionary<string, AgentFinding>? findings) =>
+        findings is not null && findings.TryGetValue(row.Id, out var finding) && finding.Method != "Unknown"
+            ? $"{Method(row)} (reviewed)" : Method(row);
 
-        Body(page, "Mark Codex CLI or Claude Code CLI In use to enable the optional agent review.");
-        var agent = ActionButton(page, "Agent review");
-        agent.Click += (_, _) => session.OpenAgentReview();
-        return agent;
+    private void EarlierAnswer(StorageColumn page, StorageBaseline state, Action viewFindings)
+    {
+        if (state.SupersededReview is not null) Link(page, "View earlier agent answer", viewFindings);
     }
 
     private AgentFields? AgentCheck(StorageColumn page, StorageWizardSession session, Action preview, Action viewFindings, Action<Action> editAgent)
     {
-        Link(page, "Use local results", session.ReviewLocally);
-        Link(page, "View evidence", viewFindings);
+        Link(page, "Use local results", () => editAgent(session.ReviewLocally));
+        Body(page, "This review only checks installation methods from the facts you supply. The app has no direct connection to your agent. Sending the request may count toward your plan.");
+        if (session.State.SupersededReview is not null) EarlierAnswer(page, session.State, viewFindings);
+        else if (session.State.Inventory is { Rows.Length: > 0 }) Link(page, "View method details", viewFindings);
         if (session.State.Findings.Length > 0)
         {
-            Body(page, "Response accepted. Choose Next to review it.");
+            Body(page, "Response accepted. Choose Review results to see the suggestions.");
             var discard = ActionButton(page, "Clear response");
             discard.Click += (_, _) => session.Consent(false);
             return null;
@@ -319,7 +317,7 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
         var available = EligibleProfiles(session.State).ToArray();
         if (available.Length == 0)
         {
-            Body(page, "Agent review requires Codex CLI or Claude Code CLI marked In use.");
+            Body(page, "The review uses Codex CLI or Claude Code CLI when found among your installed apps.");
             return null;
         }
 
@@ -333,7 +331,6 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
             if (choices.SelectedItem is Profile profile) editAgent(() => session.SelectAgent(profile.Agent));
         };
         page.Controls.Add(choices);
-        Body(page, "Send the request yourself. It can count against your plan usage.");
         var consent = new CheckBox
         {
             Text = "I have access and agree to use my plan.",
@@ -360,80 +357,30 @@ internal sealed class StorageWatchPages(SetupScale scale, SetupFonts fonts)
     public StorageColumn CurrentFindings(StorageBaseline state)
     {
         var page = Column(12, 24, 20, 24, 20);
-        Findings(page, state);
+        if (state.Inventory is not { Rows.Length: > 0 } inventory) return page;
+        var names = DisplayNames(inventory.Rows);
+        var findings = state.Findings.ToDictionary(finding => finding.Id, StringComparer.Ordinal);
+        bool reviewed = findings.Count > 0;
+        (string, int)[] columns = reviewed
+            ? [("Installation", 36), ("Local method", 35), ("Suggested method", 29)]
+            : [("Installation", 46), ("Local method", 54)];
+        Table(page, "Installation method details", columns, inventory.Rows.Select(row =>
+        {
+            string name = $"{names[row.Id]} · {row.Variant}";
+            return reviewed
+                ? new[] { name, Method(row), findings.TryGetValue(row.Id, out var finding) ? Known(finding.Method) : "Unknown" }
+                : new[] { name, Method(row) };
+        }));
         return page;
     }
-
-    private void Findings(StorageColumn page, StorageBaseline state)
-    {
-        var inventory = state.Inventory;
-        Section(page, SetupIcon.Layers, "Installation inventory");
-        Inventory(page, inventory, canRetry: state.Step != StorageStep.Confirmed);
-        if (inventory is not { Rows.Length: > 0 }) return;
-        Section(page, SetupIcon.Clock, "Installation timeline");
-        Body(page, "Dates may reflect updates, registrations or copies. First-install dates are unknown.");
-        var names = DisplayNames(inventory.Rows);
-        string ForRow(Installation row) => $"{names[row.Id]} · {row.Variant}";
-        var agent = state.PlanConfirmed && state.Findings.Length > 0
-            ? state.Findings.ToDictionary(row => row.Id, StringComparer.Ordinal)
-            : null;
-        (string, int)[] columns = agent is null
-            ? [("Date", 24), ("Installation", 38), ("Local evidence", 38)]
-            : [("Date", 20), ("Installation", 27), ("Local evidence", 31), ("Agent choice", 22)];
-        var timeline = inventory.Rows.SelectMany(row =>
-                row.Evidence.Where(e => e.Date is not null).DefaultIfEmpty().Select(fact => (Row: row, Fact: fact)))
-            .OrderBy(entry => entry.Fact is null)
-            .ThenBy(entry => entry.Fact?.Date)
-            .ThenBy(entry => entry.Row.Id, StringComparer.Ordinal);
-        Table(page, "Dated installation evidence", columns, timeline.Select(entry =>
-        {
-            var clue = entry.Fact;
-            string[] local = [clue?.Date?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Undated",
-                ForRow(entry.Row), Basis(clue?.Kind)];
-            if (agent is null) return local;
-
-            var suggestion = agent[entry.Row.Id];
-            string review = suggestion.Date is null ? "Unknown" :
-                clue is not null && suggestion.Date == clue.Date && suggestion.Basis == clue.Kind ? "Selected" : "";
-            return [.. local, review];
-        }));
-        if (agent is not null)
-        {
-            Section(page, SetupIcon.List, "Agent’s method review");
-            Table(page, "Agent installation method review", [("Installation", 34), ("Suggested method", 30), ("Still unknown", 36)],
-                inventory.Rows.Select(row =>
-                {
-                    var finding = agent[row.Id];
-                    string gap = finding.Gap switch
-                    {
-                        "Method" => "Installation method",
-                        "Date" => "Dated evidence",
-                        "MethodAndDate" => "Installation method and dated evidence",
-                        _ => "First installation date",
-                    };
-                    return new[] { ForRow(row), Known(finding.Method), gap };
-                }));
-        }
-    }
-
-    private static string Basis(string? basis) => basis switch
-    {
-        "WindowsEntry" or "RegistrationDate" => "Windows registration record",
-        "WindowsPackage" or "PackageDate" => "Windows package record",
-        "GlobalPackage" => "Global package record",
-        "TargetCreated" => "File creation timestamp",
-        null => "No dated record",
-        _ => "Existing record",
-    };
 
     private static string Method(Installation row)
     {
         if (row.Confidence == MethodEvidence.Confirmed) return Known(row.Method);
         if (row.Confidence == MethodEvidence.Likely) return $"Likely {row.Method}";
-        if (row.Evidence.Any(e => e.Kind == "WindowsPackage")) return "Windows package · source unknown";
-        if (row.Evidence.Any(e => e.Kind == "WindowsEntry")) return "Windows installation record · source unknown";
-        if (row.Evidence.Any(e => e.Kind == "GlobalPackage")) return "Global package · source unknown";
-        if (row.Evidence.Any(e => e.Kind == "TargetCreated")) return "Known location · source unknown";
+        if (row.Evidence.Any(e => e.Kind == "WindowsPackage")) return "Windows package, source unknown";
+        if (row.Evidence.Any(e => e.Kind == "WindowsEntry")) return "Windows record, source unknown";
+        if (row.Evidence.Any(e => e.Kind == "GlobalPackage")) return "Global package, source unknown";
         return "Unknown";
     }
 

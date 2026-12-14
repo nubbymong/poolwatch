@@ -31,7 +31,7 @@ public sealed class StoragePresentationTests
             Environment = new([], [], Partial: false),
             Inventory = new(scenario == "empty" ? [] : [Example], Partial: scenario == "partial") { Knowledge = Knowledge },
             PlanConfirmed = reviewed,
-            Findings = reviewed ? [new("i001", "npm", null, "GlobalPackage", "None")] : [],
+            Findings = reviewed ? [new("i001", "npm", null, "GlobalPackage", null)] : [],
         };
 
         using var session = new StorageWizardSession(new NoDiscovery(), new Checkpoint(state), upgrade: false);
@@ -60,6 +60,47 @@ public sealed class StoragePresentationTests
             Assert.Contains(reviewed ? "npm (reviewed)" : "Likely npm", text, StringComparison.Ordinal);
         }
         if (scenario == "partial") Assert.Contains("Some sources could not be checked", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CopyAndPasteReviewAppearsOnlyWhenASupportedCliWasDetected(bool foundProvider)
+    {
+        Installation other = new("i001", "v01", "ChatGPT", "Desktop app", "Unknown", "F:", MethodEvidence.Unknown,
+            [new("WindowsPackage", null)]);
+        var state = new StorageBaseline
+        {
+            Step = StorageStep.InstalledApps,
+            Environment = new([], [], Partial: false),
+            Inventory = new([foundProvider ? Example : other], Partial: false) { Knowledge = Knowledge },
+        };
+
+        using var session = new StorageWizardSession(new NoDiscovery(), new Checkpoint(state), upgrade: false);
+        using var form = new StorageWatchForm(session);
+        var controls = Children(form).ToArray();
+        Assert.Equal(foundProvider, controls.Any(control => control.Text == "Review by copy and paste"));
+        Assert.DoesNotContain(controls, control => control.Text == "Review results");
+        Assert.DoesNotContain(controls, control => control is ComboBox);
+    }
+
+    [Fact]
+    public void EarlierMethodAnswerDisplaysNoDates()
+    {
+        var scale = new SetupScale(96, 1, 96);
+        using var fonts = new SetupFonts(scale);
+        using var content = new StorageWatchPages(scale, fonts).CurrentFindings(new StorageBaseline
+        {
+            Inventory = new([Example], Partial: false) { Knowledge = Knowledge },
+            PlanConfirmed = true,
+            Findings = [new("i001", "npm", new DateOnly(2025, 10, 3), "TargetCreated", "None")],
+        });
+        var table = Assert.Single(Children(content).OfType<StorageTable>());
+        Assert.Equal(["Installation", "Local method", "Suggested method"],
+            table.Columns.Cast<DataGridViewColumn>().Select(c => c.HeaderText));
+        var row = Assert.Single(table.Rows.Cast<DataGridViewRow>());
+        Assert.Equal(["Codex · Command line", "Likely npm", "npm"],
+            row.Cells.Cast<DataGridViewCell>().Select(cell => Assert.IsType<string>(cell.Value)));
     }
 
     [Fact]

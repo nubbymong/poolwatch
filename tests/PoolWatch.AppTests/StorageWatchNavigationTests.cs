@@ -26,7 +26,7 @@ public class StorageWatchNavigationTests
     }
 
     [Fact]
-    public void TheUiJobChecksEveryStorageStepAndBothViews()
+    public void TheUiJobChecksBothStorageRoutesAndBothViews()
     {
         var script = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "ci", "m4-ui.ps1"));
         const string smoke = "if (Test-Path $smokeFile) {", prefix = "$names = ";
@@ -35,9 +35,10 @@ public class StorageWatchNavigationTests
         Assert.NotNull(files);
         Assert.Contains("11-storage-00-clean-welcome.png", files);
         Assert.Contains("11-storage-13-request-preview.png", files);
-        Assert.Contains("11-storage-local-review.png", files);
+        Assert.DoesNotContain("11-storage-local-review.png", files);
+        Assert.DoesNotContain(StorageWatchSmoke.ScreenshotName(StorageStep.CurrentUse), files);
         Assert.Contains("11-storage-local-confirmed.png", files);
-        foreach (var step in Enum.GetValues<StorageStep>())
+        foreach (var step in Enum.GetValues<StorageStep>().Where(step => step != StorageStep.CurrentUse))
             Assert.Contains(StorageWatchSmoke.ScreenshotName(step), files);
         foreach (string view in new[] { "$simple", "$f" })
         {

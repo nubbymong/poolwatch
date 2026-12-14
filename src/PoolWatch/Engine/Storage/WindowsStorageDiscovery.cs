@@ -40,9 +40,14 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
     {
         var drives = new Observations<DriveFact>(26);
         var linux = new Observations<LinuxFact>(StorageSnapshot.MaxRows);
-        StorageKnowledge? knowledge = null;
+        string? windowsDrive = null;
+        StorageInstallationCatalogue? observedCatalogue = null;
         return Capture(budget =>
         {
+            budget.Check();
+            // Use the Windows directory of the running OS. Keep only its root, in memory, for this check.
+            if (StorageDiscoveryPath.Full(_reads.WindowsDirectory, out string directory) && directory.Length > 3)
+                Volatile.Write(ref windowsDrive, directory[..2]);
             foreach (var drive in _reads.FixedDrives(budget))
             {
                 budget.Check();
@@ -58,7 +63,7 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 return;
             }
 
-            Volatile.Write(ref knowledge, catalogue.Knowledge);
+            Volatile.Write(ref observedCatalogue, catalogue);
             foreach (var registration in _reads.WslRegistrations(budget))
             {
                 budget.Check();
@@ -66,13 +71,24 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 string type = catalogue.Knowledge.WslType(registration.Version);
                 linux.Add(name, new(name, type, "Unknown"), budget);
             }
-        }, partial => new StorageEnvironment(drives.Copy(), linux.Copy(), partial) { Knowledge = Volatile.Read(ref knowledge) }, token);
+        }, partial =>
+        {
+            var catalogue = Volatile.Read(ref observedCatalogue);
+            var observedDrives = drives.Copy();
+            string? root = Volatile.Read(ref windowsDrive);
+            return new StorageEnvironment(observedDrives, linux.Copy(), partial)
+            {
+                Knowledge = catalogue?.Knowledge,
+                ObservationRevision = catalogue?.Revision,
+                VerifiedWindowsDrive = observedDrives.Any(drive => drive.Drive == root) ? root : null,
+            };
+        }, token);
     }
 
     public Task<InstallationInventory> ReadInstallationsAsync(CancellationToken token)
     {
         var found = new Observations<Match>(StorageSnapshot.MaxRows, Combine);
-        StorageKnowledge? knowledge = null;
+        StorageInstallationCatalogue? observedCatalogue = null;
         return Capture(budget =>
         {
             if (_catalogue(budget) is not { } catalogue)
@@ -81,7 +97,7 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                 return;
             }
 
-            Volatile.Write(ref knowledge, catalogue.Knowledge);
+            Volatile.Write(ref observedCatalogue, catalogue);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             void Add(StorageInstallationRule rule, string target, params TimelineFact[] evidence)
             {
@@ -183,7 +199,15 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
                     Add(rule, target, new("WindowsEntry", null), new("RegistrationDate", date), new("TargetCreated", file.Created));
                 }
             }
-        }, partial => new InstallationInventory(Rows(found.Copy()), partial) { Knowledge = Volatile.Read(ref knowledge) }, token);
+        }, partial =>
+        {
+            var catalogue = Volatile.Read(ref observedCatalogue);
+            return new InstallationInventory(Rows(found.Copy()), partial)
+            {
+                Knowledge = catalogue?.Knowledge,
+                ObservationRevision = catalogue?.Revision,
+            };
+        }, token);
     }
 
     private async Task<T> Capture<T>(Action<StorageDiscoveryBudget> read, Func<bool, T> result, CancellationToken token)
@@ -296,6 +320,7 @@ internal sealed class WindowsStorageDiscovery : IStorageDiscovery
 
 internal interface IStorageDiscoveryReads
 {
+    string? WindowsDirectory => null;
     IEnumerable<DriveFact> FixedDrives(StorageDiscoveryBudget budget);
     IEnumerable<LinuxRegistration> WslRegistrations(StorageDiscoveryBudget budget);
     IEnumerable<UninstallRegistration> UninstallEntries(IReadOnlySet<string> selectedNames, StorageDiscoveryBudget budget);
@@ -326,5 +351,7 @@ internal sealed class StorageDiscoveryGate
 
 internal sealed record LinuxRegistration(string Name, int? Version);
 internal sealed record UninstallRegistration(string Name, string Publisher, string? Location, string? InstallDate);
+// PackageDate is the package registry key's last write.
 internal sealed record PackagedRegistration(string FullName, string? Location, DateOnly? PackageDate = null);
+// Created records when Windows created the current file.
 internal sealed record StorageDiscoveryFile(DateOnly? Created, byte[]? Content = null);

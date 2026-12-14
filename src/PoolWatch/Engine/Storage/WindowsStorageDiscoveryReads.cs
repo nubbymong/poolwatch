@@ -51,6 +51,8 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
         finally { NativeMethods.CloseHandle(token); }
     }
 
+    public string WindowsDirectory => Environment.SystemDirectory;
+
     public IEnumerable<DriveFact> FixedDrives(StorageDiscoveryBudget budget) => StorageDiscoveryDisk.FixedDrives(budget);
 
     public IEnumerable<LinuxRegistration> WslRegistrations(StorageDiscoveryBudget budget)
@@ -272,7 +274,7 @@ internal sealed class WindowsStorageDiscoveryReads : IStorageDiscoveryReads
 
     private static unsafe DateOnly? PackageDate(RegistryKey? repository, string name, StorageDiscoveryBudget budget)
     {
-        // This is the registration record's last write, which can reflect servicing or an update.
+        // This is the package registry key's last write, which can reflect servicing or an update.
         if (repository is null || !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')) return null;
         using var key = OpenChild(repository.Handle, name, budget, optional: true);
         if (key is null) return null;
