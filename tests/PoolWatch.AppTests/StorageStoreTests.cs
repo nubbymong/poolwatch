@@ -29,6 +29,108 @@ public sealed class StorageStoreTests : IDisposable
     }
 
     [Fact]
+    public void EachAccountClearsBothCheckpointsOnceForTheLatestInstall()
+    {
+        Guid? generation = null;
+        StorageStore Open(string account) => new(_paths, account, TestCatalogue, () => generation);
+        var first = Open(Account);
+        var second = Open("Example Other Account");
+        var draft = PreviewedSnapshot();
+        Assert.True(first.Save(draft));
+        Assert.True(second.Save(draft));
+        File.Copy(first.FilePath!, ArchiveFile);
+        string settings = Path.Combine(_paths.DataRoot, "settings.json");
+        File.WriteAllText(settings, "existing settings");
+
+        generation = Guid.NewGuid();
+        generation = Guid.NewGuid();
+        var fresh = Open(Account);
+        Assert.Equal(StorageStep.Welcome, fresh.Load().Step);
+        Assert.False(fresh.LoadFailed);
+        Assert.False(File.Exists(BaselineFile));
+        Assert.False(File.Exists(ArchiveFile));
+        Assert.True(File.Exists(second.FilePath));
+        Assert.True(fresh.Save(draft));
+        Assert.Equal(draft.RequestId, Open(Account).Load().RequestId);
+        Assert.Equal(StorageStep.Welcome, Open("Example Other Account").Load().Step);
+        Assert.False(File.Exists(second.FilePath));
+        Assert.Equal("existing settings", File.ReadAllText(settings));
+    }
+
+    [Fact]
+    public void AWriterWithNoCheckpointCannotSaveAcrossAnInstall()
+    {
+        Guid? generation = null;
+        var stale = new StorageStore(_paths, Account, TestCatalogue, () => generation);
+        Assert.Equal(StorageStep.Welcome, stale.Load().Step);
+
+        generation = Guid.NewGuid();
+        var fresh = new StorageStore(_paths, Account, TestCatalogue, () => generation);
+        Assert.Equal(StorageStep.Welcome, fresh.Load().Step);
+        Assert.False(stale.Save(PreviewedSnapshot()));
+        Assert.True(fresh.Save(PreviewedSnapshot()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUnsafeOrLockedBackupBlocksOldResultsAndAllowsRetry(bool unsafeDirectory)
+    {
+        Guid? generation = null;
+        var store = new StorageStore(_paths, Account, TestCatalogue, () => generation);
+        Assert.True(store.Save(PreviewedSnapshot()));
+        generation = Guid.NewGuid();
+
+        if (unsafeDirectory) Directory.CreateDirectory(ArchiveFile);
+        using (var held = unsafeDirectory ? null : File.Open(ArchiveFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            Assert.Equal(StorageStep.Welcome, store.Load().Step);
+            Assert.True(store.LoadFailed);
+            Assert.False(store.Save(PreviewedSnapshot()));
+            Assert.True(File.Exists(BaselineFile));
+        }
+
+        if (unsafeDirectory) Directory.Delete(ArchiveFile);
+        Assert.Equal(StorageStep.Welcome, store.Load().Step);
+        Assert.False(store.LoadFailed);
+        Assert.False(File.Exists(BaselineFile));
+        Assert.False(File.Exists(ArchiveFile));
+    }
+
+    [Fact]
+    public void AReceiptWriteInterruptionLeavesNoOldResultsAndRetries()
+    {
+        Guid? generation = null;
+        var store = new StorageStore(_paths, Account, TestCatalogue, () => generation);
+        Assert.True(store.Save(PreviewedSnapshot()));
+        File.Copy(BaselineFile, ArchiveFile);
+        generation = Guid.NewGuid();
+        string temporaryReceipt = BaselineFile + ".generation.tmp";
+        Directory.CreateDirectory(temporaryReceipt);
+
+        Assert.Equal(StorageStep.Welcome, store.Load().Step);
+        Assert.True(store.LoadFailed);
+        Assert.False(File.Exists(BaselineFile));
+        Assert.False(File.Exists(ArchiveFile));
+        Directory.Delete(temporaryReceipt);
+
+        Assert.Equal(StorageStep.Welcome, store.Load().Step);
+        Assert.False(store.LoadFailed);
+        Assert.True(store.Save(PreviewedSnapshot()));
+    }
+
+    [Theory]
+    [InlineData("1.2.0-beta.3", true)]
+    [InlineData("1.2.0-beta.3+df919d", true)]
+    [InlineData("1.2.0", false)]
+    [InlineData("1.2.0-rc.3", false)]
+    [InlineData("1.2.0-beta.3.preview", false)]
+    [InlineData("1.2.0-beta.", false)]
+    [InlineData("1.2.0-beta.3x", false)]
+    public void OnlyTheExactBetaPrereleaseEnablesReset(string version, bool expected) =>
+        Assert.Equal(expected, BetaInstallGeneration.IsBeta(version));
+
+    [Fact]
     public void ResumeAndCompletionRoundTripWithoutTouchingSetup()
     {
         string setup = Path.Combine(_paths.DataRoot, "setup.json");

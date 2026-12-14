@@ -1451,4 +1451,44 @@ foreach ($fixture in $stableInstallers) {
     }
 }
 
+# Upgrade the pinned beta 2 release, then reinstall this beta without changing its version.
+$beta2File = 'PoolWatch-v1.2.0-beta.2-setup-win-x64.exe'
+$beta2Setup = Join-Path $Out $beta2File
+Invoke-WebRequest -Uri "https://github.com/nubbymong/poolwatch/releases/download/v1.2.0-beta.2/$beta2File" -OutFile $beta2Setup
+if ((Get-FileHash -LiteralPath $beta2Setup -Algorithm SHA256).Hash -ne '15abd8d9aec2c2f2ecae17a0940f0980a693f980617331f21ec7432edfa21b0e') {
+    throw "$beta2File does not match the pinned SHA-256"
+}
+$p = Start-Process $beta2Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\install-beta2.log`"") -Wait -PassThru
+Assert-True ($p.ExitCode -eq 0 -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2') 'beta 2 is installed from the pinned release'
+$generationFile = Join-Path $app 'storage-beta-install.txt'
+function Get-BetaGeneration {
+    if (Test-Path -LiteralPath $generationFile -PathType Leaf) {
+        return (Get-Content -LiteralPath $generationFile -TotalCount 1)
+    }
+    return ''
+}
+$beforeBetaUpgrade = Get-ProgramFiles
+$code = Invoke-Setup 'beta3-silent-refusal' -acknowledgeReset:$false
+$afterBetaRefusal = Get-ProgramFiles
+$unchanged = $afterBetaRefusal.Count -eq $beforeBetaUpgrade.Count -and
+    @($beforeBetaUpgrade.Keys | Where-Object { $beforeBetaUpgrade[$_] -ne $afterBetaRefusal[$_] }).Count -eq 0
+Assert-True ($code -ne 0 -and $unchanged -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2' -and
+    (Get-UninstallLog 'beta3-silent-refusal') -match '/ACKSTORAGERESET') 'silent beta setup requires acknowledgement before changing the installed beta'
+Write-Host 'CHECK-RAN: beta-silent-reset-refusal'
+
+Install 'upgrade-beta2-to-beta3'
+$firstGeneration = Get-BetaGeneration
+$currentVersion = (Get-Entry).DisplayVersion
+Assert-True ($firstGeneration -match '^[0-9a-fA-F]{32}$' -and $currentVersion -eq '1.2.0-beta.3') 'beta 2 upgrades to beta 3 and publishes the first generation'
+Write-Host 'CHECK-RAN: beta2-to-beta3-generation'
+$code = Invoke-SetupThatFails 'beta3-generation-rollback'
+Assert-True ($code -ne 0 -and (Get-BetaGeneration) -eq $firstGeneration) 'a failed setup keeps the last successful generation'
+Install 'reinstall-beta3-generation'
+$secondGeneration = Get-BetaGeneration
+Assert-True ($secondGeneration -match '^[0-9a-fA-F]{32}$' -and $secondGeneration -ne $firstGeneration -and
+    (Get-Entry).DisplayVersion -eq $currentVersion) 'reinstalling the same beta publishes a different generation'
+Write-Host 'CHECK-RAN: beta-same-version-generation'
+Uninstall 'uninstall-beta3-generation' @('/DELETEDATA')
+Assert-True (-not (Test-Path -LiteralPath $generationFile)) 'uninstall removes the install generation'
+
 Complete-Assertions 'Installer e2e'
