@@ -227,8 +227,11 @@ Add-Type -IgnoreWarnings -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 public static class HeldExe
 {
@@ -284,6 +287,30 @@ public static class HeldExe
             return process;
         }
         finally { CloseHandle(information.process); }
+    }
+}
+
+public static class BetaReceiptFileIdentity
+{
+    private const int FileIdInfo = 18;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, [Out] byte[] info, uint size);
+
+    public static string Read(string path)
+    {
+        // FILE_ID_INFO contains the 8-byte volume serial followed by the 16-byte file identifier.
+        var bytes = new byte[24];
+        using (var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            if (!GetFileInformationByHandleEx(stream.SafeFileHandle, FileIdInfo, bytes, (uint)bytes.Length))
+                throw new Win32Exception();
+        }
+        var identity = new StringBuilder(48);
+        for (int offset = 0; offset < bytes.Length; offset += 4)
+            identity.Append(BitConverter.ToUInt32(bytes, offset).ToString("x8", CultureInfo.InvariantCulture));
+        return identity.ToString();
     }
 }
 '@
@@ -1462,11 +1489,31 @@ if ((Get-FileHash -LiteralPath $beta2Setup -Algorithm SHA256).Hash -ne '15abd8d9
 $p = Start-Process $beta2Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\install-beta2.log`"") -Wait -PassThru
 Assert-True ($p.ExitCode -eq 0 -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2') 'beta 2 is installed from the pinned release'
 $generationFile = Join-Path $app 'storage-beta-install.txt'
-function Get-BetaGeneration {
-    if (Test-Path -LiteralPath $generationFile -PathType Leaf) {
-        return (Get-Content -LiteralPath $generationFile -TotalCount 1)
+function Read-BetaReceipt([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $length = (Get-Item -LiteralPath $path).Length
+    if ($length -lt 1 -or $length -gt 256) { return }
+    $data = [IO.File]::ReadAllBytes($path)
+    if ($data.Length -ne $length -or @($data | Where-Object { $_ -gt 127 }).Count -ne 0) { return }
+    $text = [Text.Encoding]::ASCII.GetString($data)
+    $lines = $text.Split([char]10)
+    if ($lines.Count -ne 4) { return }
+    $generation = [guid]::Empty
+    if (-not [guid]::TryParseExact($lines[0], 'N', [ref]$generation) -or $generation -eq [guid]::Empty) { return }
+    return [pscustomobject]@{ Text = $text; Generation = $generation; Version = $lines[1]; Identity = $lines[2]; Replacement = $lines[3] }
+}
+
+function Test-BetaReceipt($receipt, [string]$program, [string]$version, [string]$replacement) {
+    if ($null -eq $receipt -or $receipt.Version -cne $version -or $receipt.Replacement -cne $replacement -or
+        $receipt.Identity -notmatch '^[0-9a-fA-F]{48}\z' -or -not (Test-Path -LiteralPath $program -PathType Leaf)) { return $false }
+    try {
+        $actualVersion = ([Diagnostics.FileVersionInfo]::GetVersionInfo($program).ProductVersion -split '\+', 2)[0]
+        return ($actualVersion -ceq $receipt.Version -and [BetaReceiptFileIdentity]::Read($program) -ieq $receipt.Identity)
     }
-    return ''
+    catch {
+        Write-Host "Could not check the executable's file identity: $($_.Exception.Message)"
+        return $false
+    }
 }
 $beforeBetaUpgrade = Get-ProgramFiles
 $code = Invoke-Setup 'beta3-silent-refusal' -acknowledgeReset:$false
@@ -1478,9 +1525,9 @@ Assert-True ($code -ne 0 -and $unchanged -and (Get-Entry).DisplayVersion -eq '1.
 Write-Host 'CHECK-RAN: beta-silent-reset-refusal'
 
 Install 'upgrade-beta2-to-beta3'
-$firstGeneration = Get-BetaGeneration
+$firstReceipt = Read-BetaReceipt $generationFile
 $currentVersion = (Get-Entry).DisplayVersion
-Assert-True ($firstGeneration -match '^[0-9a-fA-F]{32}$' -and $currentVersion -eq '1.2.0-beta.3') 'beta 2 upgrades to beta 3 and publishes the first generation'
+Assert-True ($currentVersion -eq '1.2.0-beta.3' -and (Test-BetaReceipt $firstReceipt $exe $currentVersion '-')) 'beta 2 upgrades to beta 3 and binds the first receipt to the installed executable'
 Write-Host 'CHECK-RAN: beta2-to-beta3-generation'
 $beforePublicationFailure = Get-ProgramFiles
 $entryBeforePublicationFailure = Get-Entry
@@ -1497,7 +1544,7 @@ try {
 finally { Stop-Held $holder }
 $filesAfterPublicationFailure = Get-ProgramFiles
 $entryAfterPublicationFailure = Get-Entry
-Assert-True ((Get-BetaGeneration) -eq $firstGeneration -and @(Get-RestartWork).Count -eq 0 -and
+Assert-True ($firstReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $firstReceipt.Text -and @(Get-RestartWork).Count -eq 0 -and
     $filesAfterPublicationFailure.Count -eq $beforePublicationFailure.Count -and
     @($beforePublicationFailure.Keys | Where-Object { $beforePublicationFailure[$_] -ne $filesAfterPublicationFailure[$_] }).Count -eq 0 -and
     $entryAfterPublicationFailure.Count -eq $entryBeforePublicationFailure.Count -and
@@ -1506,29 +1553,36 @@ Assert-True ((Get-BetaGeneration) -eq $firstGeneration -and @(Get-RestartWork).C
     (Get-FileHash -LiteralPath $startMenu).Hash -eq $shortcutBeforePublicationFailure) 'publication failure restores the previous installation and generation'
 Write-Host 'CHECK-RAN: beta-generation-publication-fails'
 $code = Invoke-SetupThatFails 'beta3-generation-rollback'
-Assert-True ($code -ne 0 -and (Get-BetaGeneration) -eq $firstGeneration) 'a failed setup keeps the last successful generation'
+Assert-True ($code -ne 0 -and $firstReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $firstReceipt.Text) 'a failed setup keeps the last successful generation'
 Install 'reinstall-beta3-generation'
-$secondGeneration = Get-BetaGeneration
-Assert-True ($secondGeneration -match '^[0-9a-fA-F]{32}$' -and $secondGeneration -ne $firstGeneration -and
-    (Get-Entry).DisplayVersion -eq $currentVersion) 'reinstalling the same beta publishes a different generation'
+$secondReceipt = Read-BetaReceipt $generationFile
+Assert-True ($secondReceipt.Generation -ne $firstReceipt.Generation -and (Get-Entry).DisplayVersion -eq $currentVersion -and
+    (Test-BetaReceipt $secondReceipt $exe $currentVersion '-')) 'reinstalling the same beta binds a different generation to the new executable'
 Write-Host 'CHECK-RAN: beta-same-version-generation'
 
 $deferredMarker = Join-Path $app 'storage-beta-pending.txt'
 $holder = Start-Holder $dll
 try {
     $code = Invoke-Setup 'beta3-reset-after-restart'
-    $markerMove = @((Get-RestartWork) | Where-Object { $_.To -ieq $deferredMarker }) | Select-Object -Last 1
-    Assert-True ($code -eq 3010 -and (Get-BetaGeneration) -eq $secondGeneration -and $markerMove -and
-        -not (Test-Path -LiteralPath $deferredMarker)) 'a held same-version replacement queues a different generation and keeps the active marker'
+    $moves = @(Get-RestartWork)
+    $markerMove = $moves | Where-Object { $_.To -ieq $deferredMarker } | Select-Object -Last 1
+    $programMove = $moves | Where-Object { $_.To -ieq $exe } | Select-Object -Last 1
+    $stagedProgram = $programMove.From
+    $stamp = if ($stagedProgram) { Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $stagedProgram)) } else { '' }
+    $queuedReceipt = if ($markerMove) { Read-BetaReceipt $markerMove.From } else { $null }
+    Assert-True ($code -eq 3010 -and $secondReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $secondReceipt.Text -and
+        $stamp -match '^[0-9]{17}\z' -and $stagedProgram -ieq (Join-Path $app "at-restart\$stamp\app\PoolWatch.exe") -and
+        $queuedReceipt.Generation -ne $secondReceipt.Generation -and (Test-BetaReceipt $queuedReceipt $stagedProgram $currentVersion $stamp) -and
+        -not (Test-Path -LiteralPath $deferredMarker)) 'a held reinstall binds a different receipt to the staged executable and keeps the active receipt'
     Write-Host 'CHECK-RAN: beta-generation-queued'
-    $queuedGeneration = if ($markerMove) { Get-Content -LiteralPath $markerMove.From -TotalCount 1 } else { '' }
 }
 finally { Stop-Held $holder }
 $notDone = @(Complete-RestartWork)
-$publishedGeneration = if (Test-Path -LiteralPath $deferredMarker) { Get-Content -LiteralPath $deferredMarker -TotalCount 1 } else { '' }
+$publishedReceipt = Read-BetaReceipt $deferredMarker
 Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) 'the beta reinstall leaves no unfinished file replacements'
-Assert-True ($queuedGeneration -match '^[0-9a-fA-F]{32}$' -and $queuedGeneration -ne $secondGeneration -and
-    $publishedGeneration -eq $queuedGeneration -and -not (Test-Path -LiteralPath (Join-Path $app 'at-restart'))) 'the queued generation moves after all of the staged replacements'
+Assert-True ($queuedReceipt -and $publishedReceipt.Text -ceq $queuedReceipt.Text -and
+    (Test-BetaReceipt $publishedReceipt $exe $currentVersion $stamp) -and
+    -not (Test-Path -LiteralPath (Join-Path $app 'at-restart'))) 'the deferred receipt still identifies the installed executable after the restart work'
 Write-Host 'CHECK-RAN: beta-generation-after-restart'
 
 Uninstall 'uninstall-beta3-generation' @('/DELETEDATA')

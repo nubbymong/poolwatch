@@ -6957,6 +6957,32 @@ public sealed class UninstallerTests
     }
 
     [Fact]
+    public void TheInstallerFixtureChecksEveryReceiptLineAgainstTheActualProgram()
+    {
+        string ci = Source("ci", "installer-e2e.ps1");
+        string reader = OneLine(ScriptCode.PowerShellFunction(ci, "Read-BetaReceipt").Value);
+        Assert.Contains("[IO.File]::ReadAllBytes($path)", reader);
+        Assert.Contains("$lines.Count -ne 4", reader);
+        Assert.Contains("[guid]::TryParseExact($lines[0], 'N', [ref]$generation)", reader);
+        Assert.Contains("Version = $lines[1]; Identity = $lines[2]; Replacement = $lines[3]", reader);
+
+        string check = OneLine(ScriptCode.PowerShellFunction(ci, "Test-BetaReceipt").Value);
+        Assert.Contains("$receipt.Version -cne $version", check);
+        Assert.Contains("$receipt.Replacement -cne $replacement", check);
+        Assert.Contains("$actualVersion -ceq $receipt.Version -and [BetaReceiptFileIdentity]::Read($program) -ieq $receipt.Identity", check);
+        Assert.Contains("GetFileInformationByHandleEx(stream.SafeFileHandle, FileIdInfo, bytes, (uint)bytes.Length)", ci);
+        Assert.Contains("BitConverter.ToUInt32(bytes, offset).ToString(\"x8\", CultureInfo.InvariantCulture)", ci);
+
+        Assert.Contains("(Test-BetaReceipt $firstReceipt $exe $currentVersion '-')", ci);
+        Assert.Contains("(Test-BetaReceipt $secondReceipt $exe $currentVersion '-')", ci);
+        Assert.Contains("(Test-BetaReceipt $queuedReceipt $stagedProgram $currentVersion $stamp)", ci);
+        Assert.Contains("$publishedReceipt.Text -ceq $queuedReceipt.Text", ci);
+        Assert.Contains("(Test-BetaReceipt $publishedReceipt $exe $currentVersion $stamp)", ci);
+        Assert.Contains("$programMove = $moves | Where-Object { $_.To -ieq $exe }", ci);
+        Assert.Contains("-not (Test-Path -LiteralPath (Join-Path $app 'at-restart'))", ci);
+    }
+
+    [Fact]
     public void TheInstallerTestLooksForWhatTheScriptWritesAndRunsWithoutNoRestart()
     {
         // ci/installer-e2e.ps1 checks the setup's and the uninstaller's logs for these lines, the setup's exit code and
@@ -7199,7 +7225,7 @@ public sealed class UninstallerTests
         InE2e("Start-Watcher 'upgrade-failed-held' 'LICENSE.*.old' $license 'Read'");
         InE2e("Start-Watcher 'beta3-publication-fails' 'PoolWatch.exe.*.old' $generationFile 'Read'");
         InE2e("$failedLog -match 'Could not publish the Storage Watch activation record'");
-        Assert.True(ScriptCode.CheckThenMarker(e2e, "Assert-True ((Get-BetaGeneration) -eq $firstGeneration -and @(Get-RestartWork).Count -eq 0",
+        Assert.True(ScriptCode.CheckThenMarker(e2e, "Assert-True ($firstReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $firstReceipt.Text -and @(Get-RestartWork).Count -eq 0",
             "beta-generation-publication-fails"));
         InE2e("Start-Watcher 'upgrade-failed-late' '*.old' $dat 'ReadWrite'");
         InE2e("Start-Watcher 'upgrade-aside-held' '*.old' '' 'None'");
