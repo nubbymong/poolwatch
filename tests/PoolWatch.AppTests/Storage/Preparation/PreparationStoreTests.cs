@@ -58,6 +58,7 @@ public sealed class PreparationStoreTests : IDisposable
         second.Load();
         Assert.True(first.Save(Paused()));
         Assert.False(second.Save(Paused()));
+        Assert.Equal(PreparationPause.User, Open().Load().Run?.Pause);
         _account = "Another account";
         Assert.False(first.Save(Paused()));
         Assert.Equal(PreparationLoad.Pending, Open().Load().State);

@@ -48,7 +48,7 @@ internal sealed partial class LocalPreparationForm
         EndBlock(markers, "Marker details", "markers", model.Repositories.Remaining);
         Pair(drive, tools);
         Pair(sizes, markers);
-        if (run.Conservative) Add("A recent Memory Watch reading was unavailable for part of this check. We used one worker.", _fonts.Small);
+        if (run.Conservative) Add("When a recent Memory Watch reading was unavailable, the check used one worker.", _fonts.Small);
         Add("Windows administrator rights were used for this check. Observed files can still be in use.", _fonts.Small);
         ActionButton("Close", Close, true);
         ActionButton("Coverage", () => { _coveragePage = 0; Detail("coverage"); });

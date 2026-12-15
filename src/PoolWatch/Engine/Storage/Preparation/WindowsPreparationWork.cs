@@ -109,12 +109,8 @@ internal sealed partial class WindowsPreparationWork(
     public PreparationMachineFacts Drives(CancellationToken stop)
     {
         stop.ThrowIfCancellationRequested();
-        var cached = facts();
-        DateTime now = DateTime.UtcNow;
-        if (cached is not null && (cached.ScannedUtc > now || now - cached.ScannedUtc > EnvironmentProbe.StaleAfter ||
-            !cached.Build.AsSpan().StartsWith(Environment.OSVersion.Version.Build.ToString() + ".", StringComparison.Ordinal)))
-            cached = null;
-        var measured = new MachineFacts(volumes).Read(cached, stop);
+        // The host validates the existing probe's monotonic age and Windows build before reuse.
+        var measured = new MachineFacts(volumes).Read(facts(), stop);
         if (Volatile.Read(ref pinned)?.Bases.GetValueOrDefault(PreparationBase.SystemRoot) is not { } windows)
             return measured;
         return measured with { Volumes = measured.Volumes.Select(volume =>

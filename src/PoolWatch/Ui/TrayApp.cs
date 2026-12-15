@@ -118,7 +118,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _urgentQuestion = new UrgentQuestion(live, engine.Log.Info);
         Setup =new SetupContext(engine, analysis, _actions, live, ledger, this, smoke, new UpdateSwitch(live));
         if (!smoke)
-            _preparation = new(engine.Paths, () => Setup.Probe.Last,
+            _preparation = new(engine.Paths, () => Setup.Probe.Stale() ? null : Setup.Probe.Last,
                 () => PreparationTray.Load(engine.Latest?.TickMs, Environment.TickCount64,
                     _live.Running.SampleIntervalSeconds, UiData.SaturatedBusiest(_analysis) is not null));
         _settings = new SettingsWindow(Setup.NewSettings, ShowSettingsDialog, Bring);

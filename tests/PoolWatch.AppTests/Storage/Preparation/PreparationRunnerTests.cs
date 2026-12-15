@@ -107,6 +107,21 @@ public sealed class PreparationRunnerTests
     }
 
     [Fact]
+    public async Task BusyThenReadyDoesNotImplyMissingReadings()
+    {
+        var memory = new Memory();
+        LivePicture live = LivePicture.Busy;
+        using var runner = Create(memory, new Work(), () => live);
+        await runner.Initialise();
+        await runner.Start();
+        Assert.Equal(PreparationPause.Pressure, memory.Run!.Pause);
+        live = LivePicture.Ready;
+        await runner.Resume();
+        Assert.True(memory.Run!.Finished);
+        Assert.False(memory.Run.Conservative);
+    }
+
+    [Fact]
     public async Task PressurePausesAndAChangedPackCannotGrantMoreWork()
     {
         var memory = new Memory();

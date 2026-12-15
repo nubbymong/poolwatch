@@ -384,8 +384,9 @@ PoolWatch run their code, change the wrong thing, or leak data.
   These are the two names of the same repository before and after the planned rename. A saved page is checked again
   against the saved version at start-up. The check never downloads or runs anything. The notice opens that page in
   your browser only when you click. There is no telemetry, crash upload or symbol server.
-- **Storage Watch knowledge** is a separate manual download. Only **Check for knowledge updates** makes
-  these requests. Up to three HTTPS GETs go to `api.github.com/repositories/1435312349` for the pointer
+- **Storage Watch knowledge** updates are off by default. Enabling **Keep Storage Watch rules up to date**
+  allows a separate daily check outside setup and active preparation. Up to three HTTPS GETs go to
+  `api.github.com/repositories/1435312349` for the pointer
   on main, the specified commit's verification record and the catalogue at that commit. No sign-in, cookies,
   redirects or inventory. The check relies on HTTPS and [GitHub's verification of the signed commit](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification).
   The author and committer must both be account 192402368. The verified approval must bind the exact
@@ -410,10 +411,10 @@ of yours that needs your yes first): the uninstaller lists those, with why, and 
 
 | What | When | How it is confirmed |
 |---|---|---|
-| Stores a verified Storage Watch catalogue in the protected data folder. No changes to the app executable, current inventory or memory settings. | Only when a newer compatible pack passes validation. | **Check for knowledge updates** contacts GitHub on your request. |
-| Storage Watch compares the app and desktop accounts before opening an inventory. It reads local drive and Linux registration details, then Windows installation records and known locations. It saves progress, usage choices and evidence in the protected data folder. | Each read follows a notice. A mismatch or an unknown account prevents opening the inventory. | Choose **Next** for each read. You can confirm the results offline or pause. |
-| Keeps one previous Storage Watch record per account in the protected data folder, replacing any older backup. Memory Watch settings and reports stay as they are. | Only after a separate confirmation. | Choose **Start again** for a confirmed or unreadable record. |
-| Prepares a Storage Watch prompt with an opaque request ID and installation evidence. It omits paths, drive letters, usage answers and account information. The app makes no agent connection. | Once you choose an eligible tool and acknowledge plan usage. | You review and transfer the text yourself. The app treats the reply as untrusted data. A reply cannot run a command or change a setting. |
+| Saves an approved Storage Watch catalogue in the protected data folder. | A newer compatible pack must pass validation. | **Keep Storage Watch rules up to date** allows a daily GitHub check. Turn it off in Settings to withdraw permission. |
+| Local Preparation uses the app's administrator rights to read drive facts and approved directory metadata. It skips links, remote drives and file contents. It stores progress, counts and coverage for the signed-in account. | **Start** grants permission for one run. Only unfinished work for the same account, installation and scope can resume. | Pause from the window or tray. Cancel ends the run. Opening Overview starts no checks. |
+| Clears earlier Storage Watch setup, results, checkpoints and reviews for each account. Memory Watch settings, reports and user exports remain in place. | On first app start for the account after each successful beta install or reinstall. | The installer warns before proceeding. A reset grants no permission to scan. |
+| Prepares a consistency request and accepts only validated verdicts. An optional feedback file contains counts and coverage. Both omit paths, account details and drive letters. | Only from a saved report, on request. | You can inspect the text before copying or saving it. The app never contacts an agent or automatically shares feedback. |
 | Starts its own real-time kernel ETW session (process starts and exits) and restarts it if it is stopped | Always, while running | Running PoolWatch |
 | Records a WPR trace (`wpr.exe`, instance "PoolWatch": kernel pool events, optionally Kernel-File and CPU sampling), at most 5 minutes; may end its own stuck `wpr.exe`, never someone else's recording | **Capture now** (tray menu), or on a pool alert when automatic captures are on (off by default; at most one an hour, never while the PC is saturated or in use); a headless run with `--capture-now` | The menu item, the setting, or the command line |
 | Empties the standby list (`NtSetSystemInformation`, after enabling SeProfileSingleProcessPrivilege in its own token); no file or process is touched | **Clear now**, the automatic clear (off until you turn it on in setup or Settings), the "lag before / after a clear" experiment; a headless run with `--clear-cache` | The button, the setting, starting the experiment, or the command line |

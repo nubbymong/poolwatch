@@ -206,7 +206,7 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
         {
             Status = PreparationStatus.Running, Pause = PreparationPause.None,
             PausedMs = checked(run.PausedMs + paused), PausedAt = null,
-            Conservative = run.Conservative || picture != LivePicture.Ready
+            Conservative = run.Conservative || picture == LivePicture.Conservative
         };
         if (!Commit(run, replace: start)) return;
         if (picture == LivePicture.Busy) { WaitForPressure(run); return; }

@@ -107,12 +107,20 @@ internal sealed class PreparationStore : IPreparationStore
                 if (_state == PreparationLoad.Unavailable || (_state == PreparationLoad.Corrupt && !replaceCorrupt) ||
                     !Current() || !run.Valid()) return false;
                 bool withdrawing = run.Status == PreparationStatus.Cancelled || run.Pause == PreparationPause.User;
-                // An outstanding read can lock the old file. Persist the stop decision separately
-                // before attempting replacement. Only a fresh Start can clear a failed withdrawal.
+                // Reject a stale writer before creating any side file. A locked checkpoint still
+                // needs a durable stop, since otherwise the next launch could resume old work.
+                try
+                {
+                    if (_stamp != Stamp(Read(FilePath, MaxBytes))) return false;
+                }
+                catch (Exception error) when (withdrawing && _stamp is not null && Expected(error))
+                {
+                    Replace(Withdrawn, "1");
+                    return false;
+                }
                 if (withdrawing) Replace(Withdrawn, "1");
                 else if (!replaceCorrupt && (Read(Withdrawn, 1) is not null || Read(Withdrawn + ".tmp", 1) is not null))
                     return false;
-                if (_stamp != Stamp(Read(FilePath, MaxBytes))) return false;
                 var record = new Envelope(1, _key!, _generation!.Value, run);
                 byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(record, Json);
                 if (bytes.Length > MaxBytes) return false;
