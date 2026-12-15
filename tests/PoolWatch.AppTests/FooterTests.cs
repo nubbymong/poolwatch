@@ -35,6 +35,20 @@ public class FooterTests
     }
 
     [Fact]
+    public void AChangeDuringAReadDiscardsTheOutdatedTotalAndAllowsAnotherRead()
+    {
+        var now = AppClocks.At(new DateTime(2026, 10, 30, 9, 0, 0, DateTimeKind.Utc));
+        var schedule = new ChangeCountSchedule();
+        Assert.True(schedule.Start(now));
+        schedule.Soon();
+        Assert.False(schedule.Start(now));
+        Assert.False(schedule.Done());
+        Assert.True(schedule.Start(now));
+        Assert.True(schedule.Done());
+        Assert.False(schedule.Start(now));
+    }
+
+    [Fact]
     public void TheCountIsReadWhenTheWindowShowsWhenItComesBackAfterAChangeAndEveryFiveMinutes()
     {
         var t0 = new DateTime(2026, 10, 30, 9, 0, 0, DateTimeKind.Utc);

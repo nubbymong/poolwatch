@@ -3,9 +3,22 @@
 This guide covers the opt-in AI Dev Companion preview. For the stable interface, see the
 [PoolWatch 1.1.2 screenshot gallery](POOLWATCH-1.1.2.md). [Install and upgrade instructions](../README.md#install)
 
+## Overview
+
+After setup, the main window opens on **Overview**. Choose a card or use the sidebar.
+**Watch** shows what the app observes. **Guard** shows actions you control and rules you have enabled.
+
+- **Memory** shows RAM use and changes in the kernel pool. Memory Guard covers cache clears and token leak protection.
+- **Processes** shows CPU use and up to ten apps with sustained background activity. Process Guard asks before ending a program.
+- **Services** shows changes to services, startup apps and scheduled tasks. Service Guard lets you review and change them.
+- **Storage** shows your saved Storage Watch setup status. Opening Overview starts no storage checks. Storage Guard is inactive.
+
+The **Advanced view** switch adds detail and remembers your choice. You can reach **Active changes**,
+**Reports & history** and **Settings** in either view. A notification can take you straight to the area it describes.
+
 ## Storage Watch
 
-In beta 2, **Memory Watch** is the familiar PoolWatch view. Open **Storage Watch** from Simple or Advanced
+Choose **Storage** on the sidebar or the **Storage Watch** card on Overview
 to review coding tools installed on this PC. You can go straight to setup, keep coding during both checks
 and finish offline. Your memory rules stay in effect if you pause and return later.
 
@@ -152,7 +165,7 @@ not repeat Next: press it again to go on.
 
 ### Simple view
 
-The window opens in the view you chose in setup, and later in the view you used last. The Simple view has:
+Choose **Memory** to see the familiar PoolWatch dashboard. In Simple view you’ll find the following tools.
 
 - **The header**: the kernel pool now ("Kernel pool now 8.4 GB", with its paged and non-paged parts), which way it
   went in the last 10 minutes (an arrow and the amount, or "Steady"), when the next cache clear runs with a ring that
@@ -177,14 +190,11 @@ The window opens in the view you chose in setup, and later in the view you used 
   and a report about an incident the app captured. Then cards for parts of the app you may not have found yet
   (Pool causes, trimming background services, and **Mark** for a slow moment). **Hide** keeps a suggestion away for 30
   days, and a feature card for good.
-- **The footer** gives you **Memory Watch** and **Storage Watch** in both views. Choose **Storage Watch**
-  to start setup, resume it or see a confirmed inventory. **Memory Watch** brings you back to your usual
-  dashboard. The footer also shows **Active changes** with its count, the **Advanced view** switch and
-  any notice of a newer version.
+- **The footer** shows **Active changes**, its count when known, the **Advanced view** switch and any notice of a newer version.
 
 ### Advanced view
 
-Switch on **Advanced view** for the details. The header stays, and the window adds:
+Switch on **Advanced view** in **Memory** for more detail.
 
 - **The graph** with a **1 h / 6 h / 24 h** choice (6 hours to begin with). The graph follows it: its title ("Kernel
   pool, last 24 hours"), its time axis and its clear marks. Before the app has run that long, the time before it
@@ -195,10 +205,8 @@ Switch on **Advanced view** for the details. The header stays, and the window ad
   the app remembers what you chose.
 - **Growth and clears**, a panel beside the graph, for the window picked: the rate, Grew, Cleared, Fell on its own,
   Net change and how long the app measured.
-- **Settings**, in the header on the Pool causes tab (in either view, **Settings...** in the tray menu opens the same
-  window).
-- Three tabs:
-  - **Pool causes**: one list of what grew or was released, what is happening now first. Each row says what grew (the
+- **Settings** opens the same window as **Settings** in the sidebar or tray menu.
+- **Pool causes** lists what grew or was released, with current activity first. Each row says what grew (the
     pool tag in words, with its driver), how much it grew, what the app's own cache clears freed of it, its net
     change, how fast it grows, the likely cause, how sure the app is, its **Impact** and when. Select a row for its
     evidence, with a line saying what the app already does about it ("Handled: the standby cache is emptied every
@@ -218,8 +226,8 @@ Switch on **Advanced view** for the details. The header stays, and the window ad
     start is. With Detailed recording, one program's storms within an hour share one report folder, and the app makes
     at most 10 new ones an hour (a storm past that has its row and no folder); with Reports only, the default, a storm
     has its row and its notice, and no folder.
-  - **Services**: see [Services](#services).
-  - **Tasks and startup apps**: see [Tasks and startup apps](#tasks-and-startup-apps).
+
+For [Services](#services) and [Tasks and startup apps](#tasks-and-startup-apps), choose **Services** on the sidebar.
 
 **Impact** is the same scale setup uses, from a row's growth per hour: **None** under 10 MB an hour, **Low** under 5 GB
 a day, **Medium** under 10 GB a day, and **High** at 10 GB a day or more (1 GB is 1,073,741,824 bytes, as the app
@@ -251,7 +259,7 @@ When the Codex app is installed, the app was installed with its setup and its Co
 Settings offers **Create shortcut**. **Advanced...** opens the settings in a grid, with a short description of
 the one selected in the box under it: what it does and its default, its unit, and the limits the app keeps
 it within (a number's range, a text's length, a local drive path), where it has them. Three are set elsewhere:
-starting at sign-in (in this form), **Show RAM** (on the graph) and the service profiles (on the Services tab).
+starting at sign-in (in this form), **Show RAM** (on the graph) and the service profiles (on the Services page).
 Starting at sign-in changes as soon as you tick it; **Save** puts automatic clearing, the token-leak guard,
 notifications, update notices, records and their cleanup into effect at once, and the other settings when the app next starts. The sign-in box is ticked
 only while the app really starts when you sign in. When its task is there but does not start the app, the box
@@ -347,8 +355,7 @@ the order.
 
 ### Services
 
-The Services tab lists the background services you may not need. On this tab and the next, the graph steps aside, so
-its room goes to the list.
+Choose **Services** on the sidebar to see background services and review their impact.
 
 - **The groups.** **Windows services**, which the app knows, each with where the advice to turn it off comes from:
   "Microsoft's virtual-desktop optimisation tool turns this off", "The CIS security checklist for company PCs turns
@@ -409,7 +416,7 @@ The State column says what each
 service is doing: running, stopped, paused, starting or stopping
 (never "off" for a service that is paused), "state not known" when Windows could not say, and "could not read" for a
 service the app cannot open (Put back leaves such a service as it is, and says so, until the app can read it
-again). If the app cannot read the list of services at all, the Services tab says so, and Turn
+again). If the app cannot read the list of services at all, the Services page says so, and Turn
 off, Put back and the profile applied at start change nothing until it can.
 
 #### Decide with your AI agent
@@ -421,7 +428,7 @@ What is safe to turn off depends on how you use this PC, so for the services of 
    prompt...** saves it where you pick, nowhere else; **Copy to clipboard** copies it.
 2. **Give it to your agent**: Claude Code, Codex or any other: "Read poolwatch-services.md and follow it." Your agent
    asks how you use your apps, then saves its answer, `poolwatch-services-answer.json`.
-3. **Import its answer**: **Import answer** on the Services tab.
+3. **Import its answer**: **Import answer** on the Services page.
 
 The window shows every word of the prompt before you save or copy it. What your agent will see: the names and
 publishers of the services, scheduled tasks and startup apps on this PC, what each does, and your Windows version.
@@ -461,7 +468,7 @@ refuses an answer in any other form, and never runs or opens anything from it.
 
 Picking a profile only ticks its services: press **Turn off** to turn them off. The line under **Profile** says what
 the picked profile keeps off, how many of its services are on now, and whether it applies at start ("Build box: keeps
-9 services off; 2 of them are on now. Applied when the app starts, after 3 minutes."). The tab opens on the profile
+9 services off; 2 of them are on now. Applied when the app starts, after 3 minutes."). The page opens on the profile
 that applies at start, with its services ticked; nothing changes until you press **Turn off**.
 
 **Apply a profile when the app starts.** In the save dialog, tick **Apply this profile when AI Dev Companion starts, after N
@@ -494,25 +501,26 @@ profile when the app starts** and press **Save**, or delete the profile. Save ke
 then, so check the ticks first. Either way, the services it turned off stay off until you put them back.
 
 **Putting back a service that profile lists.** If you put back (in Active changes, or with **Put back...** on the
-Services tab) a service that the profile applied at start lists, and the service is on afterwards, the app first says
+Services page) a service that the profile applied at start lists, and the service is on afterwards, the app first says
 that the profile would turn it off again at the next start. If you go ahead, it also takes the service out of the
 profile, so the profile no longer turns it off. It takes out only the services its question named: one that was turned
 off after you were asked, by the profile at start for example, stays in the profile, and the result says so. **Put all
 back** says this once, for all such services, at the end of its question. Putting back that leaves the service off
 changes no profile and says nothing about it: for example the row for "Set ... back to its Windows default", whose Put
-back sets Disabled again. A service that was put back on is also unticked on the Services tab, so the next **Turn off**
+back sets Disabled again. A service that was put back on is also unticked on the Services page, so the next **Turn off**
 does not turn it off again.
 
 ### Tasks and startup apps
 
-This tab lists startup apps, scheduled tasks and apps busy in the background, ranked by what each costs now.
+In **Services**, select **Startup apps and scheduled tasks** to see what starts automatically.
+For programs that are busy now, choose **Processes** on the sidebar. Its list shows up to ten apps that used
+at least half a CPU core on average for 30 minutes without a window in front. It takes time to collect those readings.
 
-- **All**, **Startup apps**, **Scheduled tasks** or **Busy in the background** picks what the list shows; **Find**
-  filters it. **Show not running** and **Show Microsoft** are off at first: the list shows what is running, and leaves
+- Choose **All**, **Startup apps** or **Scheduled tasks** and use **Find** to narrow the list.
+  **Show not running** and **Show Microsoft** are off at first. The list shows what is running and leaves
   out Microsoft's own startup apps, which the app leaves alone.
 - **The columns**: Name, Kind, Cost now and Starts. **Cost now** is the latest sampling window, with the same meter as
-  the Services tab (None, Low, Medium, High); for an app busy in the background listed as a row of its own it is its
-  30-minute average (a busy app that a startup app or task runs is that one's row, with the latest window). A row reads
+  the Services page (None, Low, Medium, High). The **Processes** page shows the 30-minute average. A row reads
   "measuring" until
   the app has its first sample. An empty list says why.
 - **The detail panel**, under the list, says what the selected row runs and when, and what it costs (a program that
@@ -616,7 +624,7 @@ the tray menu. It has up to three groups (a group with nothing in it is left out
   task the app cannot put back by itself, for example one that ran with your saved password, is saved in
   `C:\ProgramData\PoolWatch\removed-tasks` for you to import in Task Scheduler. One whose RAMMap you could change
   without administrator rights, or whose RAMMap is no longer there, is put back only after a warning you accept.
-- **Other changes made by the app**: a service you set to its Windows default with **Put back...** on the Services tab
+- **Other changes made by the app**: a service you set to its Windows default with **Put back...** on the Services page
   ("service · set to its Windows default"), a scheduled task or startup app that was off until you turned it on in
   the app ("scheduled task · was off", "startup app · was off"), and a PATH entry or an environment variable the
   [Links under AppData](#links-under-appdata) window changed or removed. Each has **Put back**, which sets it back to how

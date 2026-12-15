@@ -207,10 +207,14 @@ internal sealed class Diagnostics
     /// <summary>A PID's cost in the latest window (the services page's Cost column); null before the first window.</summary>
     public (double cores, long faultsPerSec)? CostOfPid(int pid) => LiveCost(pid);
 
-    /// <summary>Heavy background apps: over 0.5 core for the last 30 minutes with no window in front.</summary>
-    public List<HeavyProcess> HeavyBackground()
+    /// <summary>Overview and Processes share the same readings, even when pool samples expire sooner.</summary>
+    public (double? Cpu, bool Ready, List<HeavyProcess> Busy) BackgroundActivity(Core.History.History history)
     {
-        lock (Costs) return Costs.Heavy(ProcessCostHistory.ClockNow(), TimeSpan.FromMinutes(30), 0.5);
+        ActivityWindow window;
+        lock (history.SyncRoot)
+            window = ActivityWindow.Of(history, Environment.TickCount64, ActivityWindow.MaxGap(_engine.Settings.SampleIntervalSeconds));
+        double? cpu = window.HasPair ? Load?.CpuFraction : null;
+        return (cpu, window.Ready && cpu is not null, window.Busy(Costs));
     }
 
     /// <summary>A finding raised off the sampler thread (the logon-task check): recorded on the next tick.</summary>

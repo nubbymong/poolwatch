@@ -72,7 +72,7 @@ internal sealed class GuardNotices : IGuardUi
     {
         var f = new Form
         {
-            Text = "AI Dev Companion: token-leak guard", Icon = TrayIcons.App, TopMost = true,
+            Text = "AI Dev Companion: Memory Guard: Windows token leak", Icon = TrayIcons.App, TopMost = true,
         };
         NoticeStyle.Apply(f);
         var label = NoticeStyle.Body();

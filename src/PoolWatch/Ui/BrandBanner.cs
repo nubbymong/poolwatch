@@ -3,36 +3,40 @@ using System.Drawing.Imaging;
 
 namespace PoolWatch.Ui;
 
-/// <summary>The shared banner for About and setup. Only an open window owns a display-sized copy.</summary>
+/// <summary>Full banner for About and setup, transparent artwork for the main navigation. Only an open window owns a display-sized copy.</summary>
 internal sealed class BrandBanner : Control
 {
     private Bitmap? _image;
     private Size _prepared;
+    private readonly bool _lockup;
 
-    internal BrandBanner(int width)
+    internal BrandBanner(int width, bool lockup = false)
     {
+        _lockup = lockup;
         SetStyle(ControlStyles.Selectable, false);
         SetStyle(ControlStyles.ResizeRedraw, true);
         TabStop = false;
         AccessibleRole = AccessibleRole.Graphic;
         Text = AccessibleName = Setup.SetupText.Brand;
-        Size = new Size(width, HeightFor(width));
+        Size = new Size(width, HeightFor(width, _lockup));
     }
 
-    internal static int HeightFor(int width) => (int)Math.Round(width * 250d / 840);
+    private static double Ratio(bool lockup) => lockup ? 206d / 760 : 250d / 840;
+
+    internal static int HeightFor(int width, bool lockup = false) => (int)Math.Round(width * Ratio(lockup));
 
     // The setup rail can be narrower than its normal width on a small display.
-    internal static Size Fit(Size bounds)
+    internal static Size Fit(Size bounds, bool lockup = false)
     {
-        int width = HeightFor(bounds.Width) <= bounds.Height
-            ? bounds.Width : (int)Math.Round(bounds.Height * 840d / 250);
-        return new Size(width, HeightFor(width));
+        int width = HeightFor(bounds.Width, lockup) <= bounds.Height
+            ? bounds.Width : (int)Math.Round(bounds.Height / Ratio(lockup));
+        return new Size(width, HeightFor(width, lockup));
     }
 
-    internal static Bitmap? Render(Size size, bool highContrast)
+    internal static Bitmap? Render(Size size, bool highContrast, string resource = "companion-banner.png")
     {
         if (highContrast || size.Width < 1 || size.Height < 1) return null;
-        using var stream = typeof(BrandBanner).Assembly.GetManifestResourceStream("companion-banner.png");
+        using var stream = typeof(BrandBanner).Assembly.GetManifestResourceStream(resource);
         return stream is null ? null : ScaleArtwork(stream, size);
     }
 
@@ -57,6 +61,12 @@ internal sealed class BrandBanner : Control
         }
     }
 
+    protected override void OnBackColorChanged(EventArgs e)
+    {
+        if (_lockup) _prepared = Size.Empty;
+        base.OnBackColorChanged(e);
+    }
+
     protected override void OnSystemColorsChanged(EventArgs e)
     {
         base.OnSystemColorsChanged(e);
@@ -67,14 +77,16 @@ internal sealed class BrandBanner : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        var target = Fit(ClientSize);
+        var target = Fit(ClientSize, _lockup);
         bool highContrast = SystemInformation.HighContrast;
         if (_prepared != target)
         {
             _image?.Dispose();
             _image = null;
             _prepared = target;
-            _image = Render(target, highContrast);
+            string resource = !_lockup ? "companion-banner.png"
+                : BackColor.GetBrightness() < .5f ? "companion-lockup-dark.png" : "companion-lockup-light.png";
+            _image = Render(target, highContrast, resource);
         }
         if (_image is null || highContrast)
         {

@@ -148,8 +148,12 @@ internal sealed class TasksAndStartup : ITaskToggles
     /// Every startup entry Task Manager lists (not only the HKCU / HKLM Run keys): the Run keys
     /// of both registry views and the per-user and all-users Startup folders, each with its StartupApproved state.
     /// </summary>
-    public List<StartupView> Startup()
+    public List<StartupView> Startup() => Startup(out _);
+
+    /// <summary>Also reports whether any startup location failed to read.</summary>
+    public List<StartupView> Startup(out bool complete)
     {
+        complete = true;
         var list = new List<StartupView>();
         foreach (var loc in StartupLocation.All)
         {
@@ -164,7 +168,11 @@ internal sealed class TasksAndStartup : ITaskToggles
                     list.Add(new StartupView(name, cmd, loc.Label, enabled, ms));
                 }
             }
-            catch (Exception ex) { _log.Info($"startup ({loc.Label}) not read: " + ex.Message); }
+            catch (Exception ex)
+            {
+                complete = false;
+                _log.Info($"startup ({loc.Label}) not read: " + ex.Message);
+            }
         }
         return list;
     }

@@ -18,6 +18,7 @@ namespace PoolWatch.Ui;
 internal sealed class ActiveChangesForm : Form
 {
     private readonly ChangeLedger _ledger;
+    private readonly Action? _changesMade;
     private readonly UiActions _actions;
     private readonly SynchronizationContext _ui;
     private readonly TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -38,9 +39,10 @@ internal sealed class ActiveChangesForm : Form
     private readonly int _textWidth;
     private IReadOnlyList<ActiveChange> _changes = [];
 
-    public ActiveChangesForm(ChangeLedger ledger, UiActions actions)
+    public ActiveChangesForm(ChangeLedger ledger, UiActions actions, Action? changesMade = null)
     {
         _ledger = ledger;
+        _changesMade = changesMade;
         _actions = actions;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         Text = ChangeWords.WindowTitle;
@@ -282,6 +284,7 @@ internal sealed class ActiveChangesForm : Form
         SetBusy("Putting it back...");
         Task.Run(putBack).ContinueWith(t => _ui.Post(_ =>
         {
+            _changesMade?.Invoke(); // a partial restore can also change the total
             if (IsDisposed) return;
             var (text, done) = t.IsFaulted ? ("It did not work: " + t.Exception!.GetBaseException().Message, false) : t.Result;
             MessageBox.Show(this, text, "AI Dev Companion", MessageBoxButtons.OK, done ? MessageBoxIcon.Information : MessageBoxIcon.Warning);

@@ -12,7 +12,7 @@ public sealed class UiRefreshCostTests
     {
         // MainForm needs the whole app. Read its refresh wiring as GrowthViewTests does for hiding the window.
         string refresh = MainWindowLayoutTests.Block(UiSource("MainForm.cs"), "private void RefreshVisible(bool force)");
-        const string visibility = "bool graphVisible = !IsAdvanced || _tabs.SelectedIndex == 0;";
+        const string visibility = "bool graphVisible = Current.ShowsGraph;";
         const string transition = "if (graphVisible != _graphVisible)";
         const string sampleGuard = "if (_engine.SampleCount != _statusSamples || force)";
         int visibleAt = refresh.IndexOf(visibility, StringComparison.Ordinal);
@@ -45,12 +45,12 @@ public sealed class UiRefreshCostTests
         foreach (string read in new[] { "UiData.StartedUtc(", "UiData.Chart(", "UiData.Clears(", "GrowthOf(", "UiData.Ram(" })
             Assert.DoesNotContain(read, outsideGraph, StringComparison.Ordinal);
 
-        // A forced refresh still updates the header and active page even if it cannot read the graph.
-        Assert.Contains("UpdateHeader(state);", sample.Replace(graph, "", StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.DoesNotContain("UpdateHeader(state);", graph, StringComparison.Ordinal);
+        // Only Memory renders the memory header. Other areas refresh just their own page.
+        Assert.Contains("UpdateHeader(state);", graph, StringComparison.Ordinal);
+        Assert.DoesNotContain("UpdateHeader(state);", outsideGraph, StringComparison.Ordinal);
         string pages = refresh[(refresh.IndexOf(sample, sampleAt, StringComparison.Ordinal) + sample.Length)..];
         Assert.Contains("ReadSimple(force);", pages, StringComparison.Ordinal);
-        Assert.Contains("switch (_tabs.SelectedIndex)", pages, StringComparison.Ordinal);
+        Assert.Contains("switch (Current.PageIndex)", pages, StringComparison.Ordinal);
         Assert.Contains("case 0: RefreshCauses(force); break;", pages, StringComparison.Ordinal);
         Assert.Contains("case 1: _servicesTab.Refresh(); break;", pages, StringComparison.Ordinal);
         Assert.Contains("case 2: _tasksTab.Refresh(); break;", pages, StringComparison.Ordinal);

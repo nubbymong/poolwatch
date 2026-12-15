@@ -14,6 +14,8 @@ namespace PoolWatch.Ui;
 internal sealed class TasksTabView
 {
     private readonly Control _scale;
+    private bool _changingScope;
+    private string _processSearch = "", _serviceSearch = "";
 
     /// <summary>Each column's width at 100% when there is room (Starts takes what is left), and the least it shrinks to.</summary>
     internal static readonly int[] IdealWidths = [300, 150, 200, 220], LeastWidths = [170, 120, 140, 120];
@@ -35,13 +37,13 @@ internal sealed class TasksTabView
             b.CheckedChanged += (_, _) =>
             {
                 StyleSegment(b);
-                if (b.Checked) FilterChanged?.Invoke(this, EventArgs.Empty); // once: the segment picked, not the one left
+                if (b.Checked) RaiseFilterChanged(); // once: the segment picked, not the one left
             };
             Segments.Controls.Add(b);
         }
-        Search.TextChanged += (_, _) => FilterChanged?.Invoke(this, EventArgs.Empty);
-        ShowNotRunning.CheckedChanged += (_, _) => FilterChanged?.Invoke(this, EventArgs.Empty);
-        ShowMicrosoft.CheckedChanged += (_, _) => FilterChanged?.Invoke(this, EventArgs.Empty);
+        Search.TextChanged += (_, _) => RaiseFilterChanged();
+        ShowNotRunning.CheckedChanged += (_, _) => RaiseFilterChanged();
+        ShowMicrosoft.CheckedChanged += (_, _) => RaiseFilterChanged();
         Segments.Margin = Px(0, 3, 12, 3);
         Search.Width = S(170);
         Search.Margin = Px(0, 4, 12, 3);
@@ -53,7 +55,8 @@ internal sealed class TasksTabView
         Refresh = ListTabStyle.Style(new Button { Text = "Refresh", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = Px(8, 1, 8, 1), Margin = Px(0, 3, 0, 3) },
             ListTabStyle.Kind.Plain);
         var toolbar = new RightEndBar { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = Px(0, 2, 0, 4) };
-        toolbar.Controls.AddRange([Segments, Search, ShowNotRunning, ShowMicrosoft, Refresh]);
+        WatchHeading.Margin = Px(0, 7, 12, 0);
+        toolbar.Controls.AddRange([WatchHeading, Segments, Search, ShowNotRunning, ShowMicrosoft, Refresh]);
         toolbar.KeepRight(Refresh, S(12));
         Toolbar = toolbar;
 
@@ -63,7 +66,7 @@ internal sealed class TasksTabView
         bottom.Controls.Add(Note);
         NoteBar = bottom;
 
-        Page = new TabPage("Tasks and startup apps") { UseVisualStyleBackColor = true, Padding = Px(8, 6, 8, 6) };
+        Page = new Panel { Text = "Tasks and startup apps", BackColor = SystemColors.Window, Dock = DockStyle.Fill, Padding = Px(8, 6, 8, 6) };
         Page.Controls.Add(List); // fill first, then the docked edges (the last added is the outermost)
         Page.Controls.Add(Gap);
         Page.Controls.Add(Detail);
@@ -90,7 +93,38 @@ internal sealed class TasksTabView
         b.ForeColor = b.Checked ? Color.White : ListTabStyle.Ink;
     }
 
-    public TabPage Page { get; }
+    public Panel Page { get; }
+    public Label WatchHeading { get; } = new() { AutoSize = true, Visible = false };
+    public bool? Processes { get; private set; }
+
+    public void ShowProcesses(bool processes)
+    {
+        if (Processes == processes) return;
+        if (Processes == true) _processSearch = Search.Text;
+        else _serviceSearch = Search.Text;
+        _changingScope = true;
+        Page.SuspendLayout();
+        try
+        {
+            Processes = processes;
+            WatchHeading.Text = processes ? "Process Watch" : "Service Watch";
+            WatchHeading.Visible = true;
+            Segments.Visible = ShowNotRunning.Visible = ShowMicrosoft.Visible = NoteBar.Visible = !processes;
+            var busy = Segments.Controls.OfType<RadioButton>().Single(b => b.Tag is TaskSegment.Busy);
+            if (busy.Checked) ((RadioButton)Segments.Controls[0]).Checked = true;
+            busy.Visible = false;
+            Search.Text = processes ? _processSearch : _serviceSearch;
+            Search.AccessibleName = processes ? "Find a busy app" : "Find a startup app or task";
+            List.AccessibleName = processes ? "Apps busy in the background" : "Startup apps and scheduled tasks";
+            List.Columns[TaskRows.CostColumn].Text = processes ? "30-minute cost" : TaskRows.Columns[TaskRows.CostColumn];
+            List.Columns[TaskRows.StartsColumn].Text = processes ? "Status" : TaskRows.Columns[TaskRows.StartsColumn];
+        }
+        finally
+        {
+            _changingScope = false;
+            Page.ResumeLayout(true);
+        }
+    }
     public FlowLayoutPanel Toolbar { get; }
     public FlowLayoutPanel Segments { get; } = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, AccessibleName = "Show" };
     public CueTextBox Search { get; } = new();
@@ -105,13 +139,18 @@ internal sealed class TasksTabView
     public GreenNote Note { get; } = new("Anything you switch off can be put back from Active changes.");
 
     /// <summary>The segment picked now.</summary>
-    public TaskSegment Segment => Segments.Controls.OfType<RadioButton>().FirstOrDefault(b => b.Checked)?.Tag is TaskSegment s ? s : TaskSegment.All;
+    public TaskSegment Segment => Processes == true ? TaskSegment.Busy : Segments.Controls.OfType<RadioButton>().FirstOrDefault(b => b.Checked)?.Tag is TaskSegment s ? s : TaskSegment.All;
 
     /// <summary>The filter the segments, the search box and the two "Show" ticks set now.</summary>
-    public TaskFilter Filter => new(Segment, Search.Text, ShowNotRunning.Checked, ShowMicrosoft.Checked);
+    public TaskFilter Filter => new(Segment, Search.Text, ShowNotRunning.Checked, ShowMicrosoft.Checked, Processes);
 
     /// <summary>The search box, a "Show" tick or the segment changed: the list shows the rows again.</summary>
     public event EventHandler? FilterChanged;
+
+    private void RaiseFilterChanged()
+    {
+        if (!_changingScope) FilterChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// The columns fill the list's width and never pass it (<see cref="ListTabStyle.FitColumns"/>): the list needs no
@@ -280,6 +319,7 @@ internal sealed class TaskDetailPanel : Panel
     private TaskDetail? _shown;
     private (string Title, string Line)? _empty;
     private bool _busy, _filled;
+    private bool? _processes;
 
     public TaskDetailPanel()
     {
@@ -298,7 +338,7 @@ internal sealed class TaskDetailPanel : Panel
         Toggle = ListTabStyle.Style(Btn("Don't start at sign-in"), ListTabStyle.Kind.Primary);
         End = ListTabStyle.Style(Btn("End it now"), ListTabStyle.Kind.Danger);
         Open = ListTabStyle.Style(Btn("Open file location"), ListTabStyle.Kind.Plain);
-        Controls.AddRange([Title, Sub, CostLine, Explain, Command, Toggle, End, Open]);
+        Controls.AddRange([Title, Sub, CostLine, Explain, Command, ServiceGuard, Toggle, ProcessGuard, End, Open]);
         Display(null);
     }
 
@@ -318,6 +358,8 @@ internal sealed class TaskDetailPanel : Panel
     public WrapLabel Explain { get; } = new();
     /// <summary>The full command: read-only, selectable, scrolling when it is longer than the lines the panel gives it.</summary>
     public TextBox Command { get; }
+    public WrapLabel ServiceGuard { get; } = new();
+    public WrapLabel ProcessGuard { get; } = new();
     public Button Toggle { get; }
     public Button End { get; }
     public Button Open { get; }
@@ -343,19 +385,23 @@ internal sealed class TaskDetailPanel : Panel
     /// so the switch and "End it now" wait for it, and a second click cannot repeat what the button still says. What it
     /// shows is kept here, not read back from the controls: a control on a tab that is not showing reads as hidden.
     /// </summary>
-    public void Display(TaskDetail? d, bool busy = false, (string Title, string Line)? empty = null)
+    public void Display(TaskDetail? d, bool busy = false, (string Title, string Line)? empty = null, bool? processes = null)
     {
-        if (_filled && d == _shown && busy == _busy && empty == _empty) return;
+        if (_filled && d == _shown && busy == _busy && empty == _empty && processes == _processes) return;
         _filled = true;
-        (_shown, _busy, _empty) = (d, busy, empty);
+        (_shown, _busy, _empty, _processes) = (d, busy, empty, processes);
         Set(Title, d?.Title ?? empty?.Title ?? "Select a row");
         Set(Sub, d?.Sub ?? "");
-        Set(CostLine, d?.CostLine ?? (empty is { } e ? e.Line : "to see what it runs, when it starts, what it costs now and what you can do about it."));
+        Set(CostLine, d?.CostLine ?? empty?.Line ?? (processes == true
+            ? "Select a busy app to see its recent activity and actions."
+            : "to see what it runs, when it starts, what it costs now and what you can do about it."));
         Set(Explain, d?.Explain ?? "");
         Set(Command, d?.Command ?? "");
         if (d?.Toggle is { } t && Toggle.Text != t) Toggle.Text = t;
         ToggleShown = d?.Toggle is not null;
         ButtonsShown = d is not null;
+        Set(ServiceGuard, processes == false && ToggleShown ? "Service Guard" : "");
+        Set(ProcessGuard, processes is not null && ButtonsShown ? "Process Guard" : "");
         Toggle.Visible = ToggleShown;
         End.Visible = Open.Visible = ButtonsShown;
         Toggle.Enabled = !busy;
@@ -514,6 +560,13 @@ internal sealed class TaskDetailPanel : Panel
         int by = pad;
         foreach (var b in buttons)
         {
+            var heading = b == Toggle ? ServiceGuard : b == End ? ProcessGuard : null;
+            if (heading is { Text.Length: > 0 })
+            {
+                int height = heading.HeightAt(bw);
+                if (apply) heading.SetBounds(width - pad - bw, by, bw, height);
+                by += height + line;
+            }
             if (apply) b.SetBounds(width - pad - bw, by, bw, bh);
             by += bh + gap;
         }

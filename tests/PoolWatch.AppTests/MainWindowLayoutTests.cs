@@ -153,6 +153,62 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
         public void Dispose() => Form.Dispose();
     }
 
+    [Theory]
+    [InlineData(760, 540)]
+    [InlineData(1024, 600)]
+    [InlineData(1100, 750)]
+    public void TheRealSidebarAndHeadingLeaveRoomForTheMemoryGraphAndTheOtherPages(int width, int height)
+    {
+        using var w = new Window(new Size(width, height), "Next clear in 1 h 20 min or at 7.5 GB");
+        using var tips = new ToolTip();
+        int S(int value) => w.Form.LogicalToDeviceUnits(value);
+        var bar = new SuiteSidebar(_ => { }, S, tips);
+        var heading = new SuiteHeading(S, _ => { });
+        var home = new OverviewPanel(S, _ => { });
+        home.Display(OverviewPanelTests.Example(false), PoolWatch.Ui.StorageWatch.StorageOverviewText.Unavailable);
+        w.Form.Controls.AddRange([heading, bar]);
+        w.Form.Controls.Add(home);
+        home.BringToFront();
+        bar.FitWidth(w.Form.ClientSize.Width);
+        heading.Display(new SuiteView(SuiteArea.Memory, true));
+        // Services and Memory now use native panels in the same fill, with no tab strip.
+        w.Tabs.Visible = false;
+        w.Advanced.Controls.Remove(w.Tabs);
+        w.Tabs.Dispose();
+        var causes = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        w.Advanced.Controls.Add(causes, 0, 1);
+        MainForm.LayoutHeader(w.Header, w.Facts, w.Buttons, w.Shown, w.Form.ClientSize.Width - bar.Width, true, 0);
+        w.Form.PerformLayout();
+        MainForm.FitGraphRow(w.Advanced, w.GraphRow, w.Chart, w.Stats, false);
+        w.Advanced.PerformLayout();
+        w.GraphRow.PerformLayout();
+        Assert.True(w.Chart.Height >= w.Chart.NeededHeight, $"chart needs {w.Chart.NeededHeight} in {w.Chart.Size}");
+        Assert.True(w.Stats.Height >= w.Stats.RowsHeight);
+        Assert.True(causes.Height > S(90));
+        Assert.True(w.Header.Left >= bar.Right && w.Header.Top >= heading.Bottom);
+        Assert.True(w.Facts.Height >= w.Facts.NeededHeight(w.Facts.Width));
+        w.Advanced.Visible = w.Header.Visible = false;
+        home.Visible = true;
+        w.Form.PerformLayout();
+        home.PerformLayout();
+        var cards = home.Controls.OfType<Button>().ToArray();
+        Assert.Equal(4, cards.Length);
+        foreach (var card in cards)
+        {
+            Assert.True(home.ClientRectangle.Contains(card.Bounds), $"Overview {home.ClientSize} cannot show {card.AccessibleName} at {card.Bounds}.");
+            Assert.True(card.Height >= card.GetPreferredSize(card.Size).Height);
+        }
+        foreach (var area in new[] { SuiteArea.Overview, SuiteArea.Services, SuiteArea.Processes, SuiteArea.Reports })
+        {
+            heading.Display(new SuiteView(area, false));
+            w.Form.PerformLayout();
+            var problems = new List<string>();
+            MainForm.ClippedControls(heading, problems, WindowFitTests.OwnVisible);
+            MainForm.ClippedControls(home, problems, WindowFitTests.OwnVisible);
+            Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+        }
+    }
+
     /// <summary>The room inside Pool causes' page in a window of <paramref name="size"/> (logical pixels) at 100%, laid out as the window lays it out.</summary>
     private static Size CausesAreaAt(Size size)
     {
@@ -1145,69 +1201,21 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
     public void TheWindowLaysOutEachSwitchOfViewOrTabOnce()
     {
         string source = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "MainForm.cs"));
-        static List<string> Lines(string block) => block.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        var lines = Lines(source);
-        Assert.Contains("_switch = new ViewSwitch(_tabs, change => LayOutOnce(this, _advanced, change, FitGraphRow), ArrangeView, ReadView, tabChanged: () =>", lines);
-        Assert.Contains("private void SetView(bool advanced) => _switch.Show(advanced);", lines);
-        string arrange = Block(source, "private void ArrangeView(bool advanced)"), read = Block(source, "private void ReadView()");
-        Assert.Equal(
-        [
-            "if (advanced)",
-            "{",
-            "LayoutAdvancedRows();",
-            "_chart.Margin = Px(0, 0, 12, 0);",
-            "_graphRow.Controls.Add(_chart);",
-            "_chart.BringToFront(); // the fill docks last, after the stats panel",
-            "_chart.Span = _window.Span;",
-            "_chart.SpanBox.SelectedIndex = StatsWindow.All.ToList().IndexOf(_window);",
-            "_chart.SpanOption = true;",
-            "_chart.RamOption = true;",
-            "_chart.ShowRam = _context.Live.Running.ShowRam;",
-            "}",
-            "else",
-            "{",
-            "_simple.SetChart(_chart);",
-            "_chart.Span = PoolChart.SimpleSpan;",
-            "_chart.SpanOption = false;",
-            "_chart.RamOption = false;",
-            "}",
-            "_advanced.Visible = advanced;",
-            "_simple.Visible = !advanced;",
-            "_advancedBox.Checked = advanced;",
-            "HeaderHeight();",
-        ], Lines(arrange));
-        // The window's own methods and properties that ArrangeView reaches, each held whole (IsAdvanced below): a call
-        // added to one of them fails here, as it does in ArrangeView.
-        Assert.Equal(
-        [
-            "bool services = _tabs.SelectedIndex >= 1;",
-            "if (services == _servicesRows) return;",
-            "_servicesRows = services;",
-            "var (graph, tabs) = AdvancedRows(services);",
-            "_advanced.SuspendLayout();",
-            "_advanced.RowStyles[0] = graph;",
-            "_advanced.RowStyles[1] = tabs;",
-            "_graphRow.Visible = !services;",
-            "_advanced.ResumeLayout(true);",
-        ], Lines(Block(source, "private void LayoutAdvancedRows()")));
-        Assert.Equal(
-        [
-            "if (_buttons.Controls.Count == 0) return;",
-            "bool settings = SettingsShown(IsAdvanced, _tabs.SelectedIndex);",
-            "foreach (var b in _hideOnServiceTabs) if (b.Visible != settings) b.Visible = settings;",
-            "LayoutHeader(_header, _headerView, _buttons, ShownButtons.ToList(), ClientSize.Width, IsAdvanced, _tabs.SelectedIndex);",
-        ], Lines(Block(source, "private void HeaderHeight()")));
-        Assert.Contains("private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_hideOnServiceTabs.Contains(b) || SettingsShown(IsAdvanced, _tabs.SelectedIndex));", lines);
-        Assert.Contains("private int S(int logical) => LogicalToDeviceUnits(logical);", lines);
-        Assert.Contains("private Padding Px(int l, int t, int r, int b) => new(S(l), S(t), S(r), S(b));", lines);
-        // Set to the view the switch shows, the Advanced view switch returns at once (no second switch, no read).
-        Assert.Contains("private bool IsAdvanced => _switch.Advanced;", lines);
-        Assert.Equal("if (_advancedBox.Checked == IsAdvanced) return; // set by the window itself", Lines(Block(source, "_advancedBox.CheckedChanged += (_, _) =>"))[0]);
-        Assert.Equal(["_simpleRead = new(SimpleEvery);", "RefreshNow(force: true);"], Lines(read));
-        string tab = Block(source, "_switch = new ViewSwitch(");
-        Assert.Contains("LayOutOnce(this, _advanced, () => { LayoutAdvancedRows(); HeaderHeight(); }, FitGraphRow);", Lines(tab));
-        Assert.DoesNotContain("LayoutHeader();", tab);
-        Assert.DoesNotContain("_tabs.SelectedIndexChanged", source); // the tab's own change is the switch's (ViewSwitch)
+        Assert.Contains("_switch = new ViewSwitch(change => LayOutOnce(this, _advanced, change, FitGraphRow), ArrangeView, ReadView);", source);
+        Assert.Contains("private void SetView(bool advanced) => _switch.Show(advanced);", source);
+        string arrange = Block(source, "private void ArrangeView(SuiteView view)");
+        string read = Block(source, "private void ReadView()");
+        Assert.Contains("_advanced.Visible = view.ShowsDetails;", arrange);
+        Assert.Contains("_simple.Visible = view.ShowsGraph && !view.Advanced;", arrange);
+        Assert.Contains("_tasksTab.ShowProcesses(view.Processes)", arrange);
+        Assert.Contains("_advancedBox.Checked = view.Advanced;", arrange);
+        Assert.Contains("if (_advancedBox.Checked == IsAdvanced) return;", Block(source, "_advancedBox.CheckedChanged += (_, _) =>"));
+        foreach (string layout in new[] { arrange, Block(source, "private void LayoutAdvancedRows()"), Block(source, "private void HeaderHeight()") })
+            foreach (string work in new[] { "RefreshNow(", "ReadView(", "PumpRankings(", "SetData(", ".Refresh(", "SetView(" })
+                Assert.DoesNotContain(work, layout);
+        Assert.Contains("ClientSize.Width - _sidebar.Width", Block(source, "private void HeaderHeight()"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(read, @"RefreshNow\(force: true\)"));
+        Assert.DoesNotContain("_tabs.SelectedIndexChanged", source);
     }
 
     /// <summary>
@@ -1227,6 +1235,8 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(update, @"_headerView\.Show\("));
         Assert.DoesNotContain("HeaderHeight(", update);
         Assert.Contains("Resize += (_, _) => { UpdateTimer(); LayoutHeader(); };", source.Split('\n').Select(l => l.Trim()));
+        string timer = Block(source, "private void UpdateTimer()");
+        Assert.Contains("if (_timer.Enabled == active) return;", timer);
     }
 
     /// <summary>
@@ -1252,7 +1262,7 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
     public void TheWindowsSplitMeasuresItsListAndFitsWhenTheRowsCome()
     {
         string source = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "MainForm.cs"));
-        var page = Block(source, "private TabPage CausesPage()").Split('\n').Select(l => l.Trim()).ToList();
+        var page = Block(source, "private Panel CausesPage()").Split('\n').Select(l => l.Trim()).ToList();
         Assert.Contains("_causesSplit.List = _causes;", page);
         Assert.Contains("_causesSplit.DetailsLeast = () => _causesSplit.Panel2.Padding.Vertical + details.TitleLine;", page);
         var refresh = Block(source, "private void RefreshCauses(bool force)").Split('\n').Select(l => l.Trim()).ToList();
@@ -1271,7 +1281,7 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
     public void TheWindowsDetailsOpenAnotherRowAtTheirTop()
     {
         string source = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "MainForm.cs"));
-        var page = Block(source, "private TabPage CausesPage()").Split('\n').Select(l => l.Trim()).ToList();
+        var page = Block(source, "private Panel CausesPage()").Split('\n').Select(l => l.Trim()).ToList();
         int laid = page.FindIndex(l => l.StartsWith("var details = LayDetails(", StringComparison.Ordinal));
         Assert.True(laid >= 0 && page[laid + 1] == "_details = details;", "the window keeps the details pane it lays out");
         string block = Block(source, "private void ShowCauseDetails()");
@@ -1453,73 +1463,24 @@ public sealed class MainWindowLayoutTests(ITestOutputHelper output)
         Assert.DoesNotContain("**Open report folder** and **Copy summary** work on it", guide, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// Opening the Advanced view on a chosen tab (a card's "Open Services", the tray's way in) reads only that tab, once:
-    /// from the Simple view the tab is picked inside the switch of view, before the view is arranged, and the switch's one
-    /// read after its one layout reads it; the tab's own change, raised by that pick, does nothing. It switched the view
-    /// first, which read the tab shown before (every time), and then picked the tab, which read the new one. In the
-    /// Advanced view the tab's own change lays it out and reads it, as a click on the tab. The switch (<see cref="ViewSwitch"/>)
-    /// is run here with real tabs, made as showing makes them (never shown), so picking one raises its change as on screen,
-    /// and with steps that record what each sees; the window gives it its own steps and hands it ShowAdvanced, and the CI
-    /// soak's walk opens its tabs through it too.
-    /// </summary>
+    /// <summary>Suggestions and the soak walk select the final panel before the first read.</summary>
     [Fact]
     public void OpeningTheAdvancedViewOnATabReadsOnlyThatTab()
     {
-        using var tabs = new TabControl { Size = new Size(400, 300) };
-        foreach (var name in new[] { "Pool causes", "Services", "Tasks and startup apps" }) tabs.TabPages.Add(name);
-        _ = tabs.Handle; // made, never shown: picking a tab raises its change, as on screen
         var log = new List<string>();
-        bool inLayout = false;
         ViewSwitch? view = null;
-        string Shown() => view!.Advanced ? $"tab {tabs.SelectedIndex}" : "the Simple view";
-        view = new ViewSwitch(tabs,
-            layOutOnce: change =>
-            {
-                inLayout = true;
-                try { change(); }
-                finally { inLayout = false; }
-                log.Add("laid out");
-            },
-            arrange: advanced => log.Add($"arranged {(advanced ? "the Advanced view" : "the Simple view")}{(inLayout ? "" : " outside the layout")}, showing {Shown()}"),
-            read: () => log.Add($"read {Shown()}"),
-            tabChanged: () => log.Add($"the tab's change read {Shown()}"));
-        List<string> Run(Action a)
+        view = new ViewSwitch(change => { log.Add("layout"); change(); log.Add("laid out"); },
+            route => log.Add($"arrange {route.PageIndex}"), () => log.Add($"read {view!.Current.PageIndex}"));
+        foreach (var (input, target) in new[] { (1, 1), (2, 2), (-3, 0), (9, 2) })
         {
             log.Clear();
-            a();
-            return [.. log];
+            view.ShowAdvanced(input);
+            Assert.True(view.Advanced);
+            Assert.Equal(["layout", $"arrange {target}", "laid out", $"read {target}"], log);
         }
-
-        Assert.Equal(["arranged the Simple view, showing the Simple view", "laid out", "read the Simple view"], Run(() => view.Show(false)));
-        // From the Simple view: the tab is picked before the view is arranged, and it is the only one read, once.
-        Assert.Equal(["arranged the Advanced view, showing tab 1", "laid out", "read tab 1"], Run(() => view.ShowAdvanced(1)));
-        // In the Advanced view: the tab's own change reads it, as a click on the tab does.
-        Assert.Equal(["the tab's change read tab 2"], Run(() => view.ShowAdvanced(2)));
-        Assert.Equal(["the tab's change read tab 0"], Run(() => tabs.SelectedIndex = 0));
-        Assert.Empty(Run(() => view.ShowAdvanced(0))); // already there: nothing to read again
-        // Back to the Simple view, then the Advanced view on a tab out of range (kept within the tabs) or on the tab it
-        // already shows (nothing to pick), or with no tab (the one it showed last).
-        Assert.Equal(["arranged the Simple view, showing the Simple view", "laid out", "read the Simple view"], Run(() => view.Show(false)));
-        Assert.Equal(["arranged the Advanced view, showing tab 2", "laid out", "read tab 2"], Run(() => view.ShowAdvanced(9)));
-        view.Show(false);
-        Assert.Equal(["arranged the Advanced view, showing tab 0", "laid out", "read tab 0"], Run(() => view.ShowAdvanced(-3)));
-        view.Show(false);
-        Assert.Equal(["arranged the Advanced view, showing tab 0", "laid out", "read tab 0"], Run(() => view.Show(true, tab: 0)));
-        view.Show(false);
-        Assert.Equal(["arranged the Advanced view, showing tab 0", "laid out", "read tab 0"], Run(() => view.Show(true)));
-
-        // The window builds the switch with its own steps and hands it ShowAdvanced, and the CI soak's walk opens its tabs
-        // the same way (it switched the view, which read the tab shown before, then picked its page). The window needs
-        // the whole app to build, so this is read from its source.
         string source = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "MainForm.cs"));
-        static List<string> Lines(string block) => block.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        Assert.Equal(["_view?.Remember(true);", "_switch.ShowAdvanced(tab);"], Lines(Block(source, "public void ShowAdvanced(int tab)")));
-        var walk = Lines(Block(source, "public void StartSoakCycle()"));
-        int at = walk.IndexOf("if (page < 0) { SetView(false); return; }");
-        Assert.True(at >= 0, "the soak's walk shows the Simple view for a page below 0");
-        Assert.StartsWith("_switch.ShowAdvanced(page);", walk[at + 1], StringComparison.Ordinal);
-        Assert.DoesNotContain("_tabs.SelectedIndex", string.Join('\n', walk));
+        Assert.Contains("_switch.FollowSuggestion(tab);", Block(source, "public void ShowAdvanced(int tab)"));
+        Assert.Contains("_switch.ShowAdvanced(page);", Block(source, "public void StartSoakCycle()"));
     }
 
     /// <summary>A details pane with the focus or not, and focus cues or not, as the test sets them (no window that is never shown has the focus).</summary>

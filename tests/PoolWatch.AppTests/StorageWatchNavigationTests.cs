@@ -1,5 +1,6 @@
 using System.Reflection;
 using PoolWatch.Core.Storage;
+using PoolWatch.Ui;
 using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.AppTests;
@@ -11,7 +12,12 @@ public class StorageWatchNavigationTests
     public void BothWatchesHaveIndependentlyAccessibleEntriesAndRoutes()
     {
         int memory = 0, storage = 0;
-        using var navigation = new WatchNavigation(() => memory++, () => storage++, value => value);
+        using var tips = new ToolTip();
+        using var navigation = new SuiteSidebar(area =>
+        {
+            if (area == SuiteArea.Memory) memory++;
+            if (area == SuiteArea.Storage) storage++;
+        }, value => value, tips);
 
         var memoryButton = Assert.Single(navigation.Controls.Cast<Control>(), c => c.AccessibleName == "Memory Watch");
         var storageButton = Assert.Single(navigation.Controls.Cast<Control>(), c => c.AccessibleName == "Storage Watch");
@@ -41,7 +47,7 @@ public class StorageWatchNavigationTests
             Assert.Contains(StorageWatchSmoke.ScreenshotName(step), files);
         foreach (string view in new[] { "$simple", "$f" })
         {
-            string start = "Assert-True ((@(" + view + ".watches) -join '|') -eq 'Memory Watch|Storage Watch')";
+            string start = "Assert-True ((@(" + view + ".watches) -join '|') -eq 'Memory Watch|Process Watch|Service Watch|Storage Watch')";
             Assert.Single(ScriptCode.StatementsIn(script, start, smoke));
         }
     }

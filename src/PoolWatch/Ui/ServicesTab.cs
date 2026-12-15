@@ -66,6 +66,7 @@ internal sealed class ServicesTab
     private readonly UiActions _actions;
     private readonly ProfileStore _profileStore;
     private readonly ProfilePicker _profiles;
+    private readonly Action _changesMade;
     private readonly ServicesTabState _state = new();
     private List<ServiceOption> _options = new();
 
@@ -80,6 +81,7 @@ internal sealed class ServicesTab
         _actions = context.Actions;
         View = new ServicesTabView(owner, tips);
         _profileStore = new ProfileStore(context.Live);
+        _changesMade = context.Shell.ChangesMade;
         _profiles = new ProfilePicker(View.Profile, View.SaveProfile, View.RenameProfile, View.DeleteProfile, View.Summary, View.Services,
             _profileStore, new ProfileDialogs(owner), (what, a) => _actions.Guarded(owner, what, a))
         {
@@ -105,7 +107,7 @@ internal sealed class ServicesTab
     }
 
     public ServicesTabView View { get; }
-    public TabPage Page => View.Page;
+    public Panel Page => View.Page;
 
     /// <summary>The services as last read (none until the tab first showed).</summary>
     public IReadOnlyList<ServiceOption> Options => _options;
@@ -309,6 +311,7 @@ internal sealed class ServicesTab
                 _owner.BeginInvoke(() =>
                 {
                     _state.ApplyFinished();
+                    _changesMade();
                     Refresh(); // the list is read again: its buttons wait for that read
                     string msg = t.IsFaulted ? t.Exception!.GetBaseException().Message : ServicesPageText.ResultMessage(t.Result, none);
                     MessageBox.Show(_owner, msg, "AI Dev Companion: services");

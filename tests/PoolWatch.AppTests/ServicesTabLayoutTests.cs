@@ -25,7 +25,8 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         public readonly Panel Root;
         public readonly ServicesTabView Services;
         public readonly TasksTabView Tasks;
-        public readonly TabControl Tabs = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        public readonly Panel Tabs = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        public readonly Panel[] Pages;
         public readonly ToolTip Tips = new();
 
         private readonly int _percent;
@@ -45,16 +46,15 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
             Tasks = new TasksTabView(Root, Tips);
             if (note is not null) Services.Note.Text = note;
             int P(int n) => n * percent / 100;
-            var header = new Panel { Dock = DockStyle.Top, Height = P(49) };   // the status line and buttons
+            var header = new Panel { Dock = DockStyle.Top, Height = P(44) };   // the status line and buttons
             var footer = new Panel { Dock = DockStyle.Bottom, Height = P(43) }; // Active changes, Advanced view
-            var advanced = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(P(12), 0, P(12), P(4)) };
+            var advanced = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(P(16), P(12), P(16), P(4)) };
             advanced.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             var (graphRow, tabsRow) = MainForm.AdvancedRows(servicesTab);
             advanced.RowStyles.Add(graphRow);
             advanced.RowStyles.Add(tabsRow);
-            Tabs.TabPages.Add(new TabPage("Pool causes"));
-            Tabs.TabPages.Add(Services.Page);
-            Tabs.TabPages.Add(Tasks.Page);
+            Pages = [new Panel { Text = "Pool causes", Dock = DockStyle.Fill }, Services.Page, Tasks.Page];
+            Tabs.Controls.AddRange(Pages);
             advanced.Controls.Add(new Panel { Dock = DockStyle.Fill, Visible = !servicesTab }, 0, 0);
             advanced.Controls.Add(Tabs, 0, 1);
             Root.Controls.AddRange([advanced, footer, header]);
@@ -75,7 +75,7 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         }
 
         /// <summary>The window's client area for <paramref name="size"/> in logical pixels, at the test's scaling.</summary>
-        private Size Scaled(Size size) => new((size.Width - 16) * _percent / 100, (size.Height - 39) * _percent / 100);
+        private Size Scaled(Size size) => new((size.Width - 16 - (size.Width - 16 >= 1080 ? 192 : 48)) * _percent / 100, (size.Height - 39) * _percent / 100);
 
         /// <summary>
         /// The services read, in the order the Services tab shows them when its read ends: the toolbar's filter is already
@@ -99,7 +99,7 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         public void Resize(Size size, int tab)
         {
             Root.Size = Scaled(size);
-            Tabs.TabPages[tab].Bounds = Tabs.DisplayRectangle;
+            Pages[tab].Bounds = Tabs.DisplayRectangle;
         }
 
         /// <summary>
@@ -108,8 +108,8 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         /// </summary>
         public void Show(int tab)
         {
-            Tabs.SelectedIndex = tab;
-            var page = Tabs.TabPages[tab];
+            for (int i = 0; i < Pages.Length; i++) Pages[i].Visible = i == tab;
+            var page = Pages[tab];
             page.Bounds = Tabs.DisplayRectangle;
             foreach (Control c in page.Controls) _ = c.Handle;
             Root.PerformLayout();
@@ -464,7 +464,7 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
         w.Show(2);
         var panel = w.Tasks.Detail;
         int before = panel.Height;
-        w.Root.Height = 540;
+        w.Root.Height = 540 - 39; // client height at the minimum outer window height
         w.Root.PerformLayout();
         w.Tasks.Page.Bounds = w.Tabs.DisplayRectangle;
         w.Tasks.Page.PerformLayout();
@@ -564,11 +564,11 @@ public sealed class ServicesTabLayoutTests(ITestOutputHelper output)
     public void TheTabsAreTheDesignsAndTheirBarsTheirWords()
     {
         using var w = new Window(new Size(1100, 750));
-        Assert.Equal(["Pool causes", "Services", "Tasks and startup apps"], w.Tabs.TabPages.Cast<TabPage>().Select(p => p.Text));
+        Assert.Equal(["Pool causes", "Services", "Tasks and startup apps"], w.Pages.Select(p => p.Text));
         Assert.Equal(("Find a service", "Show not running", "Show protected"), (w.Services.Search.Cue, w.Services.ShowNotRunning.Text, w.Services.ShowProtected.Text));
         Assert.False(w.Services.ShowNotRunning.Checked || w.Services.ShowProtected.Checked); // both off at first
         Assert.Equal(("Decide with your AI agent", "Import answer"), (w.Services.Agent.Text, w.Services.ImportAnswer.Text));
-        Assert.Equal("Anything you turn off can be put back from Active changes.", w.Services.Note.Text);
+        Assert.Equal("Service Guard · Put back changes from Active changes.", w.Services.Note.Text);
         Assert.Equal(("Put back…", "Turn off 12 services"), (w.Services.PutBack.Text, w.Services.TurnOff.Text));
         Assert.Equal(["Put back the selected service", "Set the selected service to its Windows default", "Put all back"],
             w.Services.PutBackMenu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text));

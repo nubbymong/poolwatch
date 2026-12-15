@@ -104,7 +104,7 @@ public sealed class TraySettingsTests
         var store = new RecommendationStore(f.Paths, f.Log);
         var calls = new List<string>();
         var gate = new FirstRunGate(completed: () => store.GuideCompleted, smoke: false, openSetup: () => calls.Add("setup"), showMain: () => calls.Add("main"),
-            switchToAdvanced: _ => { }, switchToSimple: () => { }, rememberView: _ => { }, startUpdates: () => { },
+            switchToAdvanced: _ => { }, switchView: _ => { }, rememberView: _ => { }, startUpdates: () => { },
             recordsChosen: () => store.RecordsChosen, openRecords: () => calls.Add("records"));
         gate.Start(showWindow: true);
         return calls.Contains("records");

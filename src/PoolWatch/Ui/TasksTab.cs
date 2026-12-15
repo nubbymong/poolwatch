@@ -77,7 +77,7 @@ internal sealed class TasksTab
     /// <summary>None in the tests, which give the reading and the costing and press none of the panel's buttons.</summary>
     private readonly App? _app;
     /// <summary>Reads the tasks and startup apps as entries, on a worker thread (Task Scheduler and the registry take a moment).</summary>
-    private readonly Func<List<TaskEntry>> _read;
+    private readonly Func<(List<TaskEntry> Entries, bool StartupComplete)> _read;
     /// <summary>The rows from the entries as read, each with what it costs now (<see cref="WorkOut"/>).</summary>
     private readonly Func<List<TaskEntry>, List<TaskRow>> _workOut;
     private readonly ListSync _sync;
@@ -88,6 +88,7 @@ internal sealed class TasksTab
     private List<TaskRow> _rows = [];
     private (string Title, string Line)? _empty;
     private bool _sortChanged;
+    private bool _processReady;
     /// <summary>The rows were dropped when the window hid (<see cref="Release"/>): the next refresh works them out first.</summary>
     private bool _released;
 
@@ -98,14 +99,14 @@ internal sealed class TasksTab
     /// The tests: no app behind it. <paramref name="read"/> gives the entries (on a worker thread) and
     /// <paramref name="workOut"/> their rows; none of the panel's buttons is pressed.
     /// </summary>
-    internal TasksTab(Form owner, ToolTip tips, Func<List<TaskEntry>> read, Func<List<TaskEntry>, List<TaskRow>> workOut)
+    internal TasksTab(Form owner, ToolTip tips, Func<(List<TaskEntry> Entries, bool StartupComplete)> read, Func<List<TaskEntry>, List<TaskRow>> workOut)
         : this(owner, tips, app: null, read, workOut) { }
 
-    private TasksTab(Form owner, ToolTip tips, App? app, Func<List<TaskEntry>>? read, Func<List<TaskEntry>, List<TaskRow>>? workOut)
+    private TasksTab(Form owner, ToolTip tips, App? app, Func<(List<TaskEntry> Entries, bool StartupComplete)>? read, Func<List<TaskEntry>, List<TaskRow>>? workOut)
     {
         _owner = owner;
         _app = app;
-        _read = read ?? (() => Entries(Need.Tasks.Tasks(), Need.Tasks.Startup(), Engine.UserEnvironment.Expander()));
+        _read = read ?? ReadEntries;
         _workOut = workOut ?? WorkOut;
         View = new TasksTabView(owner, tips);
         _sync = new ListSync(View.List);
@@ -114,7 +115,7 @@ internal sealed class TasksTab
         _sort = new ColumnSort(View.List, TaskRows.CostColumn, ascending: false, () => { _sortChanged = true; Show(); });
         View.FilterChanged += (_, _) => Guarded("Filter startup apps and tasks", () => { _sortChanged = true; Show(); });
         View.List.SelectedIndexChanged += (_, _) => { if (!_sync.Updating) ShowDetail(); };
-        View.Refresh.Click += (_, _) => Guarded("Refresh startup apps and tasks", Read);
+        View.Refresh.Click += (_, _) => Guarded("Refresh", Read);
         View.Detail.Toggle.Click += (_, _) => Guarded("Switch a startup app or task", ToggleSelected);
         View.Detail.End.Click += (_, _) => Guarded("End it now", EndSelected);
         View.Detail.Open.Click += (_, _) => Guarded("Open file location", OpenSelected);
@@ -131,7 +132,16 @@ internal sealed class TasksTab
     }
 
     public TasksTabView View { get; }
-    public TabPage Page => View.Page;
+    public Panel Page => View.Page;
+
+    /// <summary>Sets the scope before its page is shown. The normal page refresh owns all reads and costing.</summary>
+    public void ShowProcesses(bool processes)
+    {
+        if (View.Processes == processes) return;
+        View.ShowProcesses(processes);
+        _sync.Clear();
+        Show();
+    }
 
     /// <summary>Every row as worked out at the last refresh, the filter's hidden ones too (CI); none while the window is hidden (<see cref="Release"/>).</summary>
     public IReadOnlyList<TaskRow> Rows => _rows;
@@ -168,7 +178,7 @@ internal sealed class TasksTab
     public void Refresh()
     {
         bool due = _clock.Due(Moment.Now());
-        if (_released || !due) Recost();
+        if (_released || !due || View.Processes == true) Recost();
         if (due) Read();
     }
 
@@ -176,8 +186,7 @@ internal sealed class TasksTab
     private void Read()
     {
         if (!_clock.Start(Moment.Now())) return;
-        View.Refresh.Enabled = false;
-        ShowDetail(); // the switch and "End it now" wait for the list
+        Show(); // the switch and "End it now" wait for the list
         Task.Run(_read).ContinueWith(t =>
         {
             if (!_owner.IsHandleCreated || _owner.IsDisposed) return;
@@ -186,26 +195,35 @@ internal sealed class TasksTab
         });
     }
 
+    private (List<TaskEntry> Entries, bool StartupComplete) ReadEntries()
+    {
+        var tasks = Need.Tasks.Tasks();
+        var startup = Need.Tasks.Startup(out bool complete);
+        return (Entries(tasks, startup, Engine.UserEnvironment.Expander()), complete);
+    }
+
     /// <summary>
     /// A read ended, on the window's thread: its entries are kept. While the window is hidden (<see cref="Release"/>) no
     /// row is worked out from them: the next refresh, before the tab shows again, does it. A read still running when the
     /// window hid (Refresh, a switch, or the 5-minute read, then the window closed to the tray) worked the rows out and
     /// held them, with their costs, for as long as the window stayed hidden.
     /// </summary>
-    private void ReadEnded(Task<List<TaskEntry>> t)
+    private void ReadEnded(Task<(List<TaskEntry> Entries, bool StartupComplete)> t)
     {
-        View.Refresh.Enabled = true;
         if (t.IsFaulted)
         {
             string why = t.Exception!.GetBaseException().Message;
             _app?.Engine.Log.Info("startup apps and tasks not read: " + why);
             _clock.Finished(why);
             if (!_released) Show();
+            else View.Refresh.Enabled = true;
             return;
         }
-        _entries = t.Result;
-        _clock.Finished(null);
+        var (entries, startupComplete) = t.Result;
+        _entries = entries;
+        _clock.Finished(startupComplete ? null : "Some startup locations could not be read");
         if (!_released) Recost();
+        else View.Refresh.Enabled = true;
     }
 
     /// <summary>The entries of the scheduled tasks (non-Microsoft, as read) and the startup apps (Microsoft's marked as such).</summary>
@@ -256,11 +274,15 @@ internal sealed class TasksTab
     {
         var (engine, d) = (Need.Engine, Need.Analysis.Diagnostics);
         var live = engine.Registry.LiveRecords().Select(r => new LiveImage(r.Key, r.Image, r.ImagePath)).ToList();
-        var entries = EntryRows(entriesRead, live, d.Load);
+        bool? processes = View.Processes;
+        var entries = EntryRows(processes == true ? entriesRead.Where(e => e.Microsoft) : entriesRead, live, d.Load);
+        if (processes == false) return entries.DistinctBy(r => r.Key).ToList();
         var busy = new List<TaskRow>();
         // Heavy background apps: over 0.5 core averaged over the last 30 minutes, never with a window in front (judged on
         // minute points, not one 10 s window).
-        foreach (var h in d.HeavyBackground().Take(10))
+        var activity = d.BackgroundActivity(Need.Analysis.History);
+        _processReady = activity.Ready;
+        foreach (var h in activity.Busy.Take(TaskRows.ProcessLimit))
         {
             var rec = engine.Registry.Get(h.Key);
             string identity = rec is not null ? ProcessIdentities.Of(engine.Registry.Ancestry(rec.Key)).Display : h.Image;
@@ -271,7 +293,8 @@ internal sealed class TasksTab
             busy.Add(new TaskRow(entry, new TaskCost(true, true, h.Cores, h.PageFaultsPerSec, 1, [h.Key], Average: true)));
         }
         // One row per key (the list matches its rows by key): a name read twice is listed once.
-        return TaskRows.Merge(entries, busy).DistinctBy(r => r.Key).ToList();
+        var rows = processes == true ? TaskRows.ProcessRows(entries, busy) : TaskRows.Merge(entries, busy);
+        return rows.DistinctBy(r => r.Key).ToList();
     }
 
     /// <summary>What each costs, worked out again from the live processes (each refresh, after a read), then the list.</summary>
@@ -294,7 +317,9 @@ internal sealed class TasksTab
         var shown = TaskRows.Build(_rows, filter, _sort.Column, _sort.Ascending);
         _sync.Update(shown.Select(r => new ListSync.Row(r.Key, TaskRows.Cells(r), Fore: r.Entry.Microsoft ? Color.Gray : null)).ToList(), forceOrder: _sortChanged);
         _sortChanged = false;
-        _empty = TaskRows.Empty(filter, shown.Count, _clock.Loaded, _clock.Error);
+        View.Refresh.Enabled = !_clock.Reading;
+        _empty = View.Processes == false && !_clock.Loaded && !_clock.Reading && _clock.Error is null
+            ? null : TaskRows.Empty(filter, shown.Count, _clock.Loaded, _clock.Error, _processReady);
         View.List.EmptyText = _empty is { } e ? $"{e.Title} {e.Line}".Trim() : "";
         ShowDetail();
     }
@@ -308,9 +333,23 @@ internal sealed class TasksTab
     }
 
     private TaskRow? Selected() =>
-        View.List.SelectedItems.Count > 0 && View.List.SelectedItems[0].Tag is string k ? _byKey.GetValueOrDefault(k) : null;
+        View.List.SelectedItems.Count > 0 && View.List.SelectedItems[0].Tag is string k
+            && _byKey.GetValueOrDefault(k) is { } row && View.Filter.Shows(row) ? row : null;
 
-    private void ShowDetail() => View.Detail.Display(Selected() is { } r ? TaskRows.Detail(r) : null, busy: _clock.Reading, _empty);
+    private bool EndWaiting => _clock.Reading || !_clock.Loaded || _clock.Error is not null;
+
+    private void ShowDetail()
+    {
+        var detail = Selected() is { } row ? TaskRows.Detail(row) : null;
+        if (EndWaiting && detail?.CanEnd == true)
+        {
+            string reason = _clock.Reading ? "Checking which processes are protected."
+                : "Process Guard needs the full startup app list to check which processes are protected. Use Refresh to retry.";
+            string explain = View.Processes == true ? reason : $"{detail.Explain} {reason}".Trim();
+            detail = detail with { Explain = explain, CanEnd = false };
+        }
+        View.Detail.Display(detail, busy: _clock.Reading, _empty, View.Processes);
+    }
 
     /// <summary>
     /// The switch of the selected startup app or task (<see cref="TaskActions.Toggle"/>): recorded for Undo (Active
@@ -318,11 +357,15 @@ internal sealed class TasksTab
     /// </summary>
     private void ToggleSelected()
     {
-        if (Selected() is not { } row || TaskActions.Toggle(row) is not { } t) return;
+        if (_clock.Reading || Selected() is not { } row || TaskActions.Toggle(row) is not { } t) return;
         string? err = ServicesPageText.Switch(t.Source, t.Enable, Need.Context.Ledger.Records, Need.Tasks.SetTaskEnabled, Need.Tasks.SetStartupEnabled);
         if (err is not null) MessageBox.Show(_owner, err, "AI Dev Companion");
         // Every change is on the timeline, like the service changes, and under Active changes.
-        else if (TaskActions.Timeline(t) is { Length: > 0 } what) Need.Analysis.Diagnostics.RecordOwnerChange(what, row.Entry.Name);
+        else
+        {
+            Need.Context.Shell.ChangesMade();
+            if (TaskActions.Timeline(t) is { Length: > 0 } what) Need.Analysis.Diagnostics.RecordOwnerChange(what, row.Entry.Name);
+        }
         Read();
     }
 
@@ -334,6 +377,7 @@ internal sealed class TasksTab
     /// </summary>
     private void EndSelected()
     {
+        if (EndWaiting) return;
         var row = Selected();
         var plan = TaskActions.End(row, k => Need.Engine.Registry.Get(k)?.Image,
             pid => Need.Engine.Services.Where(s => s.ProcessId == pid).Select(s => s.Name).ToList());

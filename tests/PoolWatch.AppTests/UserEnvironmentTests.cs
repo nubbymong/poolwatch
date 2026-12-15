@@ -91,7 +91,7 @@ public sealed class UserEnvironmentTests
         Assert.NotEmpty(files);
         foreach (var file in files)
             Assert.False(File.ReadAllText(file).Contains("ExpandEnvironmentVariables", StringComparison.Ordinal), $"{Path.GetFileName(file)} fills in from PoolWatch's own environment");
-        Assert.Contains("Entries(Need.Tasks.Tasks(), Need.Tasks.Startup(), Engine.UserEnvironment.Expander())", File.ReadAllText(Path.Combine(src, "Ui", "TasksTab.cs")));
+        Assert.Contains("Entries(tasks, startup, Engine.UserEnvironment.Expander())", File.ReadAllText(Path.Combine(src, "Ui", "TasksTab.cs")));
         Assert.Contains("MainForm.CurrentRedaction(), UserEnvironment.Expander())", File.ReadAllText(Path.Combine(src, "Ui", "AgentDecisions.cs")));
     }
 

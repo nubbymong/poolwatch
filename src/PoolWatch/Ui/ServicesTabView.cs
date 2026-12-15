@@ -20,7 +20,7 @@ internal sealed class ServicesTabView
     private readonly Control _scale;
 
     /// <summary>Each column's width at 100% when there is room (Source takes what is left), and the least it shrinks to.</summary>
-    internal static readonly int[] IdealWidths = [250, 210, 170, 140, 410], LeastWidths = [170, 130, 120, 100, 150];
+    internal static readonly int[] IdealWidths = [250, 210, 170, 140, 410], LeastWidths = [152, 120, 118, 92, 125];
 
     public ServicesTabView(Control scale, ToolTip tips)
     {
@@ -56,8 +56,9 @@ internal sealed class ServicesTabView
         ImportAnswer.Click += (_, _) => ImportAnswerRequested?.Invoke(this, EventArgs.Empty);
         AiButtons = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };
         AiButtons.Controls.AddRange([Agent, ImportAnswer]);
+        WatchHeading.Margin = Px(0, 6, 12, 0);
         var toolbar = new RightEndBar { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = Px(0, 2, 0, 4) };
-        toolbar.Controls.AddRange([Search, profileLabel, Profile, SaveProfile, RenameProfile, DeleteProfile, ShowNotRunning, ShowProtected, AiButtons]);
+        toolbar.Controls.AddRange([WatchHeading, Search, profileLabel, Profile, SaveProfile, RenameProfile, DeleteProfile, ShowNotRunning, ShowProtected, AiButtons]);
         toolbar.KeepRight(AiButtons, S(12));
         Toolbar = toolbar;
 
@@ -87,7 +88,7 @@ internal sealed class ServicesTabView
         actionBar.KeepRight(Actions, S(12));
         ActionBar = actionBar;
 
-        Page = new TabPage("Services") { UseVisualStyleBackColor = true, Padding = Px(8, 6, 8, 6) };
+        Page = new Panel { Text = "Services", BackColor = SystemColors.Window, Dock = DockStyle.Fill, Padding = Px(8, 6, 8, 6) };
         Page.Controls.Add(Services); // fill first, then the docked edges (the last added is the outermost)
         Page.Controls.Add(Status);
         Page.Controls.Add(Summary);
@@ -128,7 +129,8 @@ internal sealed class ServicesTabView
         return bmp;
     }
 
-    public TabPage Page { get; }
+    public Panel Page { get; }
+    public Label WatchHeading { get; } = new() { AutoSize = true, Text = "Service Watch" };
     public FlowLayoutPanel Toolbar { get; }
     public CueTextBox Search { get; } = new();
     public ComboBox Profile { get; } = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -146,7 +148,7 @@ internal sealed class ServicesTabView
     public WrapLabel Status { get; } = new() { Dock = DockStyle.Top };
     public ServiceListView Services { get; } = new() { Dock = DockStyle.Fill };
     public FlowLayoutPanel ActionBar { get; }
-    public GreenNote Note { get; } = new("Anything you turn off can be put back from Active changes.");
+    public GreenNote Note { get; } = new("Service Guard · Put back changes from Active changes.");
     public FlowLayoutPanel Actions { get; }
     /// <summary>"Showing 14 of 337 services".</summary>
     public Label Shown { get; } = new() { AutoSize = true };

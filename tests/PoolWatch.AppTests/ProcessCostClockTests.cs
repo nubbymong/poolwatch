@@ -1,5 +1,6 @@
 using PoolWatch.Core.Model;
 using PoolWatch.Core.Services;
+using PoolWatch.Analysis;
 
 namespace PoolWatch.AppTests;
 
@@ -21,6 +22,27 @@ public sealed class ProcessCostClockTests
         new(Wall0.AddSeconds(10 * i) + wallJump, new PoolTotals(0, 0, 0, 0), [],
             [new ProcessSample { Pid = Busy.Pid, CreateTime = Busy.CreateTime, ImageName = "esrv_svc.exe", KernelTime = PerSecond * 10 * i }])
         { TickMs = Tick0 + 10_000L * i };
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(70)]
+    public void BusyProcessRemainsVisibleBetweenFiveMinuteSamples(int rawMinutes)
+    {
+        var history = Core.History.History.ForInterval(300, rawMinutes);
+        var costs = new ProcessCostHistory();
+        for (int i = 0; i <= 180; i += 30)
+        {
+            var sample = Taken(i, TimeSpan.Zero);
+            history.Add(sample);
+            costs.Observe(TimeSpan.FromMilliseconds(sample.TickMs), sample.Processes, 0);
+        }
+        var window = ActivityWindow.Of(history, Tick0 + 1_980_000, ActivityWindow.MaxGap(300));
+        Assert.True(window.Ready);
+        Assert.Equal(Busy, Assert.Single(window.Busy(costs)).Key);
+        var stale = ActivityWindow.Of(history, Tick0 + 2_160_000, ActivityWindow.MaxGap(300));
+        Assert.False(stale.Ready);
+        Assert.Empty(stale.Busy(costs));
+    }
 
     [Theory]
     [InlineData(-60)]      // the system clock set back an hour after the first minute
@@ -50,4 +72,21 @@ public sealed class ProcessCostClockTests
     [Fact]
     public void TheHistorysClockIsTheTimeSinceWindowsStarted() =>
         Assert.InRange(ProcessCostHistory.ClockNow(), TimeSpan.FromMilliseconds(Environment.TickCount64 - 60_000), TimeSpan.FromMilliseconds(Environment.TickCount64));
+
+    [Fact]
+    public void MinuteHistoryStillCoversProcessesAfterRawSamplesHaveBeenTrimmed()
+    {
+        var history = Core.History.History.ForInterval(10, rawMinutes: 5);
+        var costs = new ProcessCostHistory();
+        for (int i = 0; i <= 35 * 6; i++)
+        {
+            var sample = Taken(i, TimeSpan.Zero);
+            history.Add(sample);
+            costs.Observe(TimeSpan.FromMilliseconds(sample.TickMs), sample.Processes, 0);
+        }
+        Assert.True(history.Ms[^1] - history.Ms[0] < 30 * 60_000);
+        var window = ActivityWindow.Of(history, history.Ms[^1], ActivityWindow.MaxGap(10));
+        Assert.True(window.Ready);
+        Assert.Equal(Busy, Assert.Single(window.Busy(costs)).Key);
+    }
 }
