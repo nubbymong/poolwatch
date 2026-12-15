@@ -2423,8 +2423,20 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal((true, true), LinkText.Cues(hover: true, focused: true, showFocusCues: true));
     }
 
+    [Fact]
+    public void WelcomeDescribesTheSuiteAndLeavesLocalPreparationToTheUser()
+    {
+        Assert.Contains("Watch", SetupText.Mission);
+        Assert.Contains("Guard", SetupText.Mission);
+        Assert.Equal(["Memory Watch", "Process Watch", "Service Watch", "Storage Watch"],
+            SetupText.Pillars.Select(pillar => pillar.Title));
+        Assert.Contains("start", SetupText.Pillars[^1].Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("after setup", SetupText.Pillars[^1].Text);
+        Assert.Contains("Overview", SetupText.LevelLater);
+    }
+
     /// <summary>
-    /// The Welcome step's choice picks only the view the app opens in, as its words now say: setup's eight steps, with every
+    /// The Welcome step's choice picks only the level of detail in Memory Watch. Setup's eight steps, with every
     /// text, row and choice, are the same with Simple and with Advanced, and the words claim nothing for setup but that.
     /// They said Simple's setup "picks safe settings for you" and Advanced's "shows every choice", while both ran the same
     /// steps with the same choices.
@@ -2434,9 +2446,10 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     {
         foreach (var words in new[] { SetupText.SimpleText, SetupText.AdvancedText })
         {
-            Assert.StartsWith("The app opens ", words, StringComparison.Ordinal);
+            Assert.DoesNotContain("opens", words, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("setup", words, StringComparison.OrdinalIgnoreCase);
         }
+        Assert.Contains("Memory Watch", SetupText.LevelQuestion);
         Assert.DoesNotContain("setup", SetupText.LevelQuestion, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("Setup is the same either way.", SetupText.LevelLater, StringComparison.Ordinal);
 

@@ -76,8 +76,8 @@ then closing it cancels it at once. **How AI Dev Companion works**, at
 the bottom of every step, explains the kernel pool, why it grows with AI agents, and why emptying the standby cache is
 safe.
 
-1. **Welcome.** What the app does, and a choice: **Simple** or **Advanced**. It picks the view the app opens in;
-   you can switch it later in the app. Both run the same eight steps.
+1. **Welcome.** Meet the four Watches and choose how much detail to see in **Memory Watch**.
+   **Simple** and **Advanced** share the same eight setup steps. You can switch views later from **Overview**.
 2. **How your PC is impacted.** The app reads your PC (the Windows version, memory, drives, Microsoft Defender, AI
    tools and background services) and shows, for each known cause of a growing kernel pool, how much it affects this PC:
    **None**, **Low impact**, **Medium impact** or **High impact**, and where setup fixes it ("Fix in step 4"; for

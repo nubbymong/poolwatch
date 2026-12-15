@@ -59,22 +59,20 @@ internal static class SetupText
 
     // 1 Welcome
     public const string WelcomeTitle = "Welcome to AI Dev Companion";
-    public const string Mission = "Keeps your Windows 11 PC fast and stable through long days of agentic coding.";
+    public const string Mission = "Keep Windows responsive during agentic coding. Watch shows what’s happening. Guard applies the changes you choose.";
     public static readonly IReadOnlyList<(SetupIcon Icon, string Title, string Text)> Pillars =
     [
-        (SetupIcon.Pool, "Watches the kernel pool", "Shows what is making it grow, in plain words."),
-        (SetupIcon.Sweep, "Stops the build-up", "Empties the standby cache before the pool slows you down."),
-        (SetupIcon.Wrench, "Fixes known issues", "The token leak, Codex's shader cache, Defender on Dev Drives."),
-        (SetupIcon.Layers, "Trims background work", "If you want: services, scheduled tasks and startup apps you don't need."),
+        (SetupIcon.Chip, "Memory Watch", "Track RAM and kernel pool growth during long sessions."),
+        (SetupIcon.Activity, "Process Watch", "Find apps that keep using the CPU in the background."),
+        (SetupIcon.Wrench, "Service Watch", "Review services, scheduled tasks and startup apps."),
+        (SetupIcon.Drive, "Storage Watch", "Start a one-time check of drives and coding tools after setup."),
     ];
-    // The level picks only the view the app opens in (SetupSession.Advanced): setup's eight steps and their choices are the
-    // same either way, so the words claim nothing for setup ("Setup picks safe settings for you" and "Setup shows every
-    // choice" were not true).
-    public const string LevelQuestion = "Choose how the app opens";
+    // Both levels share the same guide and Overview. Only the Memory Watch detail changes.
+    public const string LevelQuestion = "How much detail do you want in Memory Watch?";
     public const string Simple = "Simple", Advanced = "Advanced", Recommended = "Recommended";
-    public const string SimpleText = "The app opens on the essentials: the kernel pool, its trend and what to do about it.";
-    public const string AdvancedText = "The app opens with every number and tool: Pool causes, services, tasks and startup apps.";
-    public const string LevelLater = "Setup is the same either way. You can switch views later in the app.";
+    public const string SimpleText = "See the kernel pool trend and what you can do about it.";
+    public const string AdvancedText = "Compare memory trends over time and investigate what’s driving them.";
+    public const string LevelLater = "Setup is the same either way. You can switch views later from Overview.";
     public const string Duration = "Setup takes about 3 minutes";
     public const string GetStarted = "Get started";
 
