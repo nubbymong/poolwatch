@@ -8,7 +8,7 @@ using PoolWatch.Native;
 
 namespace PoolWatch.Engine.Storage.Preparation;
 
-internal sealed class Enumerator : IDirectorySource
+internal sealed partial class Enumerator : IDirectorySource, IPreparationMetadataSource
 {
     private readonly IDirectoryEnumerationNative native;
     private readonly TimeProvider time;
@@ -30,18 +30,29 @@ internal sealed class Enumerator : IDirectorySource
     private const uint OpenOptions = 0x00200021; // OPEN_REPARSE_POINT | SYNCHRONOUS_IO_NONALERT | DIRECTORY_FILE
     private const uint ObjectAttributes = 0x00001000; // OBJ_DONT_REPARSE
 
-    private sealed class Root(IDirectoryEnumerationNative native, TimeProvider time, string? approvedRoot) : IDirectoryRoot
+    private sealed partial class Root(IDirectoryEnumerationNative native, TimeProvider time, string? approvedRoot) : IDirectoryRoot
     {
         private string? volume;
         private int useFallback;
 
         public DirectoryReadResult ReadDirectory(string directory, EntryVisitor visit, BatchCheckpoint? checkpoint = null,
             CancellationToken cancellationToken = default)
+            => ReadLimitedDirectory(directory, visit, checkpoint, cancellationToken, int.MaxValue);
+
+        internal DirectoryReadResult ReadLimitedDirectory(string directory, EntryVisitor visit, BatchCheckpoint? checkpoint,
+            CancellationToken cancellationToken, int entryLimit) =>
+            ReadPinned(directory, (SafeFileHandle handle, ref Batch batch, ref bool fallback) =>
+                ReadEntries(handle, visit, ref batch, ref fallback), checkpoint, cancellationToken, entryLimit);
+
+        private delegate DirectoryReadResult PinnedReader(SafeFileHandle handle, ref Batch batch, ref bool fallback);
+
+        private DirectoryReadResult ReadPinned(string directory, PinnedReader read, BatchCheckpoint? checkpoint,
+            CancellationToken cancellationToken, int entryLimit = int.MaxValue)
         {
             if (approvedRoot is null || !ValidPath(directory) || !Within(directory, approvedRoot))
                 return new(DirectoryReadState.Failed, ReasonCode.InvalidParameter);
 
-            var batch = new Batch(time, checkpoint, cancellationToken);
+            var batch = new Batch(time, checkpoint, cancellationToken, entryLimit);
             var pins = new List<SafeFileHandle>();
             bool fallback = Volatile.Read(ref useFallback) != 0;
             try
@@ -63,7 +74,7 @@ internal sealed class Enumerator : IDirectorySource
                 }
 
                 if (outcome.State == DirectoryReadState.Complete)
-                    outcome = ReadEntries(pins[^1], visit, ref batch, ref fallback);
+                    outcome = read(pins[^1], ref batch, ref fallback);
                 if (outcome.State != DirectoryReadState.Stopped && !batch.Flush()) return Stopped(fallback);
                 return outcome with { UsedFallback = fallback };
             }
@@ -120,7 +131,7 @@ internal sealed class Enumerator : IDirectorySource
                     int error = native.ReadDirectory(directory, info, bytes);
                     if (!batch.Check()) return Stopped();
                     if (error == NoMoreFiles) return new(DirectoryReadState.Complete);
-                    if (!fallback && restart && error is 1 or 50 or 87 or 120 or 124)
+                    if (!fallback && restart && Unsupported(error))
                     {
                         fallback = true;
                         Volatile.Write(ref useFallback, 1);
@@ -157,6 +168,8 @@ internal sealed class Enumerator : IDirectorySource
         }
     }
 
+    private static bool Unsupported(int error) => error is 1 or 50 or 87 or 120 or 124;
+
     private enum ParseResult { Complete, TruncatedFirst, Invalid, Stopped }
 
     private static ParseResult Parse(ReadOnlySpan<byte> buffer, bool ids, EntryVisitor visit, ref Batch batch)
@@ -179,7 +192,7 @@ internal sealed class Enumerator : IDirectorySource
                 visit(new EntryRef(name, (FileAttributes)BinaryPrimitives.ReadUInt32LittleEndian(buffer[56..]),
                     BinaryPrimitives.ReadInt64LittleEndian(buffer[40..]), BinaryPrimitives.ReadInt64LittleEndian(buffer[48..]),
                     BinaryPrimitives.ReadInt64LittleEndian(buffer[24..]), ids ? BinaryPrimitives.ReadUInt64LittleEndian(buffer[96..]) : 0));
-                batch.Entries++;
+                batch.RecordEntry();
             }
 
             if (next == 0) return ParseResult.Complete;
@@ -189,21 +202,33 @@ internal sealed class Enumerator : IDirectorySource
         return ParseResult.Invalid;
     }
 
-    private struct Batch(TimeProvider time, BatchCheckpoint? checkpoint, CancellationToken token)
+    private struct Batch(TimeProvider time, BatchCheckpoint? checkpoint, CancellationToken token, int entryLimit)
     {
         private long start = time.GetTimestamp();
-        internal int Entries;
+        private int entries;
+        private int remaining = entryLimit;
+
+        internal void RecordEntry()
+        {
+            entries++;
+            remaining--;
+        }
 
         internal bool Check()
         {
-            if (token.IsCancellationRequested) return Entries > 0 && Flush();
-            return Entries < 256 && time.GetElapsedTime(start) < TimeSpan.FromMilliseconds(20) || Flush();
+            if (token.IsCancellationRequested) return entries > 0 && Flush();
+            if (remaining == 0)
+            {
+                Flush();
+                return false;
+            }
+            return entries < 256 && time.GetElapsedTime(start) < TimeSpan.FromMilliseconds(20) || Flush();
         }
 
         internal bool Flush()
         {
-            bool next = checkpoint?.Invoke(Entries) ?? true;
-            Entries = 0;
+            bool next = checkpoint?.Invoke(entries) ?? true;
+            entries = 0;
             start = time.GetTimestamp();
             return next && !token.IsCancellationRequested;
         }

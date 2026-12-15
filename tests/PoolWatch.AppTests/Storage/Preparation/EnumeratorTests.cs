@@ -319,6 +319,55 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal([65_536, 262_144], fake.BufferLengths);
     }
 
+    [Fact]
+    public void Exact_leaf_uses_one_filtered_query_on_the_pinned_parent_and_rejects_short_aliases()
+    {
+        var fake = new NativeFixture();
+        fake.ExactResponses.Enqueue((0, new("real-file.bin", Length: 8)));
+        var source = new Enumerator(fake);
+        var alias = source.ReadExact(@"C:\approved", @"C:\approved\REAL-F~1.BIN", PreparationEntryKind.File);
+        Assert.Equal(ReasonCode.InvalidParameter, alias.Read.Reason);
+        Assert.Null(alias.Entry);
+        Assert.Equal([(Leaf: "REAL-F~1.BIN", Ids: true)], fake.ExactRequests);
+        Assert.Equal([@"\Device\HarddiskVolume1\", "approved"], fake.Opens.Select(row => row.Name));
+        Assert.Equal(0, fake.ReadCalls);
+        Assert.All(fake.Opens, open => Assert.True(open.Handle.IsClosed));
+    }
+
+    [Fact]
+    public void Exact_leaf_falls_back_on_the_same_pinned_handle()
+    {
+        var fake = new NativeFixture();
+        fake.ExactResponses.Enqueue((50, null));
+        fake.ExactResponses.Enqueue((0, new("leaf.vhdx", Length: 7, Allocation: 4096)));
+        var result = new Enumerator(fake).ReadExact(@"C:\approved", @"C:\approved\leaf.vhdx", PreparationEntryKind.File);
+        Assert.Equal(DirectoryReadState.Complete, result.Read.State);
+        Assert.True(result.Read.UsedFallback);
+        Assert.Equal(7, result.Entry?.Length);
+        Assert.Equal(4096, result.Entry?.AllocationSize);
+        Assert.Equal([("leaf.vhdx", true), ("leaf.vhdx", false)], fake.ExactRequests);
+        Assert.Equal(0, fake.ReadCalls);
+        Assert.Equal(2, fake.Opens.Count);
+    }
+
+    [Fact]
+    public void Wildcard_limit_applies_across_elapsed_time_checkpoints()
+    {
+        var fake = new NativeFixture();
+        fake.Reads.Enqueue((DirectoryInformation.IdRestart, 0, Enumerable.Repeat(new Record("entry"), 400).ToArray()));
+        var time = new FixtureTime();
+        int seen = 0;
+        var result = new Enumerator(fake, time).ReadPattern(@"C:\approved", @"C:\approved\*", PreparationEntryKind.File,
+            (_, _) =>
+            {
+                seen++;
+                if (seen == 13) time.Advance(TimeSpan.FromMilliseconds(20));
+            });
+
+        Assert.Equal(DirectoryReadState.Stopped, result.State);
+        Assert.Equal(ReasonCode.MoreData, result.Reason);
+        Assert.Equal(Enumerator.WildcardEntries, seen);
+    }
     private sealed class FixtureTime : TimeProvider
     {
         private long ticks;
@@ -343,6 +392,8 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
         public List<Open> Opens { get; } = [];
         public List<int> BufferLengths { get; } = [];
         public Queue<(DirectoryInformation Class, int Error, Record[] Records)> Reads { get; } = new();
+        public Queue<(int Error, Record? Record)> ExactResponses { get; } = new();
+        public List<(string Leaf, bool Ids)> ExactRequests { get; } = [];
 
         public string? FixedVolume(string drive)
         {
@@ -371,6 +422,15 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
             return 0;
         }
 
+        public int ReadExact(SafeFileHandle directory, ReadOnlySpan<char> leaf, bool ids, Span<byte> buffer, out int written)
+        {
+            Assert.Same(Opens[^1].Handle, directory);
+            Assert.All(Opens, open => Assert.False(open.Handle.IsClosed));
+            ExactRequests.Add((leaf.ToString(), ids));
+            var response = ExactResponses.Dequeue();
+            written = response.Record is { } record ? WriteRecords([record], ids, buffer) : 0;
+            return response.Error;
+        }
         public int ReadDirectory(SafeFileHandle directory, DirectoryInformation info, Span<byte> buffer)
         {
             Assert.All(Opens.SkipWhile(open => open.Handle.IsClosed), open => Assert.False(open.Handle.IsClosed));
@@ -378,15 +438,22 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
             BufferLengths.Add(buffer.Length);
             var read = Reads.Dequeue();
             Assert.Equal(read.Class, info);
-            bool id = info is DirectoryInformation.IdRestart or DirectoryInformation.IdContinue;
+            WriteRecords(read.Records, info is DirectoryInformation.IdRestart or DirectoryInformation.IdContinue, buffer);
+            DuringRead?.Invoke();
+            return read.Error;
+        }
+
+        private static int WriteRecords(Record[] records, bool id, Span<byte> buffer)
+        {
             int header = id ? 104 : 68;
-            for (int i = 0; i < read.Records.Length; i++)
+            int written = 0;
+            for (int i = 0; i < records.Length; i++)
             {
-                var record = read.Records[i];
+                var record = records[i];
                 int bytes = record.Name.Length * sizeof(char);
                 if (buffer.Length < header) break;
                 int next = (header + bytes + 7) & ~7;
-                BinaryPrimitives.WriteInt32LittleEndian(buffer, i + 1 < read.Records.Length ? next : 0);
+                BinaryPrimitives.WriteInt32LittleEndian(buffer, i + 1 < records.Length ? next : 0);
                 BinaryPrimitives.WriteInt64LittleEndian(buffer[24..], record.Time);
                 BinaryPrimitives.WriteInt64LittleEndian(buffer[40..], record.Length);
                 BinaryPrimitives.WriteInt64LittleEndian(buffer[48..], record.Allocation);
@@ -396,11 +463,11 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
                 if (buffer.Length < header + bytes) break;
                 for (int j = 0; j < record.Name.Length; j++)
                     BinaryPrimitives.WriteUInt16LittleEndian(buffer[(header + j * sizeof(char))..], record.Name[j]);
+                written += Math.Min(next, buffer.Length);
                 if (buffer.Length < next) break;
                 buffer = buffer[next..];
             }
-            DuringRead?.Invoke();
-            return read.Error;
+            return written;
         }
     }
 }

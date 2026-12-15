@@ -13,6 +13,7 @@ internal interface IDirectoryEnumerationNative
         uint attributes, out int error);
     int ReadAttributes(SafeFileHandle directory, out FileAttributes attributes, out uint reparseTag);
     int ReadDirectory(SafeFileHandle directory, DirectoryInformation info, Span<byte> buffer);
+    int ReadExact(SafeFileHandle directory, ReadOnlySpan<char> leaf, bool ids, Span<byte> buffer, out int written);
 }
 
 internal sealed partial class DirectoryEnumeration : IDirectoryEnumerationNative
@@ -68,6 +69,24 @@ internal sealed partial class DirectoryEnumeration : IDirectoryEnumerationNative
             return GetFileInformationByHandleEx(directory, info, pointer, (uint)buffer.Length) ? 0 : Marshal.GetLastPInvokeError();
     }
 
+    public unsafe int ReadExact(SafeFileHandle directory, ReadOnlySpan<char> leaf, bool ids, Span<byte> buffer, out int written)
+    {
+        fixed (char* name = leaf)
+        fixed (byte* output = buffer)
+        {
+            ushort bytes = checked((ushort)(leaf.Length * sizeof(char)));
+            var filter = new UnicodeString { Length = bytes, MaximumLength = bytes, Buffer = name };
+            // FileIdBothDirectoryInformation / FileFullDirectoryInformation. A fresh handle captures the literal filter.
+            int status = NtQueryDirectoryFile(directory, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out var result, output,
+                (uint)buffer.Length, ids ? 37 : 2, 1, &filter, 1);
+            written = 0;
+            if (status < 0) return (int)RtlNtStatusToDosError(status);
+            long count = result.Information.ToInt64();
+            if (count < 0 || count > buffer.Length) return 13; // ERROR_INVALID_DATA
+            written = (int)count;
+            return 0;
+        }
+    }
     [StructLayout(LayoutKind.Sequential)]
     private unsafe struct UnicodeString
     {
@@ -95,6 +114,10 @@ internal sealed partial class DirectoryEnumeration : IDirectoryEnumerationNative
     private static partial int NtOpenFile(out SafeFileHandle handle, uint access, ref ObjectAttributes attributes,
         out IoStatusBlock status, uint share, uint options);
 
+    [LibraryImport("ntdll.dll")]
+    private static unsafe partial int NtQueryDirectoryFile(SafeFileHandle directory, IntPtr completionEvent, IntPtr apc,
+        IntPtr apcContext, out IoStatusBlock status, byte* buffer, uint size, int infoClass, byte singleEntry,
+        UnicodeString* filter, byte restart);
     [LibraryImport("ntdll.dll")]
     private static partial uint RtlNtStatusToDosError(int status);
 
