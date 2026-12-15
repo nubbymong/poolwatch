@@ -1093,6 +1093,16 @@ public class StorageWatchWizardTests
                     session.SelectAgent(AgentChoice.Codex);
                     session.Consent(true);
                     Assert.Empty(form.LayoutProblems(WindowFitTests.OwnVisible));
+                    using (var preview = Assert.IsAssignableFrom<Form>(form.PreviewWindow()))
+                    {
+                        preview.PerformLayout();
+                        var instructions = Assert.Single(Children(preview).OfType<Label>());
+                        Assert.Contains("Storage Watch does not connect to your agent.", instructions.Text, StringComparison.Ordinal);
+                        Assert.True(instructions.Height >= instructions.GetPreferredSize(new Size(instructions.Width, 0)).Height);
+                        var request = Assert.Single(Children(preview).OfType<TextBox>());
+                        Assert.True(request.Height > request.Font.Height);
+                        Assert.False(request.Bounds.IntersectsWith(instructions.Bounds));
+                    }
                     Preview(session);
                     await session.NextAsync(Reply(session.State.RequestId));
                     break;

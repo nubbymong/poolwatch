@@ -22,7 +22,7 @@ internal sealed class StorageWizardSession : IDisposable
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         Upgrade = upgrade;
         _saved = AccountUnavailable ? new StorageBaseline() : store.Load();
-        State = StorageReview.WithdrawObsoleteRequest(_saved);
+        State = NormalizeRoute(StorageReview.WithdrawObsoleteRequest(_saved));
     }
 
     public StorageBaseline State { get; private set; }
@@ -38,8 +38,9 @@ internal sealed class StorageWizardSession : IDisposable
     public bool CanCheckAgain => !Blocked && !Busy && (State.Step == StorageStep.Environment && State.Environment is not null ||
         State.Step == StorageStep.FindApps && State.Inventory is not null);
     public bool CanStartAgain => !AccountUnavailable && !Busy && (State.Step == StorageStep.Confirmed || LoadFailed) && _store.CanStartAgain;
-    public bool CanOpenAgentReview => !Blocked && !Busy && State.Step == StorageStep.CurrentUse &&
-        (StorageReview.Eligible(State, AgentChoice.Codex) || StorageReview.Eligible(State, AgentChoice.ClaudeCode));
+    public bool HasReviewProvider => HasRecommendation(AgentChoice.Codex) || HasRecommendation(AgentChoice.ClaudeCode);
+    public bool CanOpenAgentReview => !Blocked && !Busy && State.Step == StorageStep.InstalledApps && HasReviewProvider;
+    public bool CanConsent => !Blocked && !Busy && State.Step == StorageStep.AgentCheck && HasRecommendation(State.Agent);
     public bool CanPreview => !Blocked && State.Step == StorageStep.AgentCheck && State.PlanConfirmed &&
         State.RequestId.Length > 0 && State.Findings.Length == 0 && StorageReview.Eligible(State, State.Agent);
     public bool NeedsResponse => State.Step == StorageStep.AgentCheck && State.Findings.Length == 0;
@@ -54,10 +55,28 @@ internal sealed class StorageWizardSession : IDisposable
         return Commit(State with { Step = trail[^1], Trail = trail[..^1] }, requireSave: true);
     }
 
+    private bool HasRecommendation(AgentChoice agent) =>
+        StorageReview.Eligible(State, agent) && StorageReview.Recommendation(State, agent) is not null;
+
+    private static StorageBaseline NormalizeRoute(StorageBaseline state)
+    {
+        if (state.Step == StorageStep.CurrentUse ||
+            (!state.PlanConfirmed && state.Step == StorageStep.Review))
+        {
+            var trail = state.Trail ?? LegacyVisits(state);
+            int installedApps = Array.IndexOf(trail, StorageStep.InstalledApps);
+            return state with { Step = StorageStep.InstalledApps, Trail = trail[..installedApps] };
+        }
+
+        if (state.Trail is { } visits && visits.Contains(StorageStep.CurrentUse))
+            return state with { Trail = visits.Where(step => step != StorageStep.CurrentUse).ToArray() };
+
+        return state;
+    }
+
     private static StorageStep[] LegacyVisits(StorageBaseline state)
     {
-        // Beta 2 did not record shortcuts. Include only predecessors we know were needed, and
-        // use InstalledApps for a local summary that could have used the old early review link.
+        // Beta 2 did not record shortcuts. Use the shortest route consistent with the saved page.
         if (!Enum.IsDefined(state.Step) || state.Step == StorageStep.Confirmed) return [];
         var trail = new List<StorageStep>();
         StorageStep step = state.Step;
@@ -67,7 +86,7 @@ internal sealed class StorageWizardSession : IDisposable
             {
                 StorageStep.Invitation => StorageStep.Welcome,
                 StorageStep.Review when state.PlanConfirmed => StorageStep.AgentCheck,
-                StorageStep.Review => StorageStep.InstalledApps,
+                StorageStep.CurrentUse or StorageStep.AgentCheck or StorageStep.Review => StorageStep.InstalledApps,
                 _ => step - 1,
             };
             trail.Add(step);
@@ -93,19 +112,18 @@ internal sealed class StorageWizardSession : IDisposable
     public bool OpenAgentReview()
     {
         if (_disposed || !CanOpenAgentReview) return false;
-        GoTo(StorageStep.AgentCheck);
-        return true;
+        return Forward(State, StorageStep.AgentCheck, requireSave: true);
     }
 
     public void ReviewLocally()
     {
-        if (_disposed || Blocked || Busy) return;
-        if (State.Step is StorageStep.CurrentUse && !State.PlanConfirmed ||
-            State.Step is StorageStep.InstalledApps && State.Inventory is { Rows.Length: 0 })
-            GoTo(StorageStep.Review);
-        else if (State.Step == StorageStep.AgentCheck && MayDiscardAnswer())
-            Forward(StorageReview.Consent(State, false) with { Agent = AgentChoice.None }, StorageStep.Review, requireSave: true);
+        if (_disposed || Blocked || Busy || State.Step != StorageStep.AgentCheck || !MayDiscardAnswer()) return;
+        var trail = Visits;
+        if (trail is not [.., StorageStep.InstalledApps]) return;
+        Commit(LocalResults() with { Step = StorageStep.InstalledApps, Trail = trail[..^1] }, requireSave: true);
     }
+
+    private StorageBaseline LocalResults() => StorageReview.Consent(State, false) with { Agent = AgentChoice.None };
 
     private bool MayDiscardAnswer() => State.Findings.Length == 0 ||
         ConfirmDiscard?.Invoke("This will discard the accepted agent answer. Keep it or discard it?") == true;
@@ -125,18 +143,6 @@ internal sealed class StorageWizardSession : IDisposable
         return true;
     }
 
-    public void SetUse(string variantId, ToolUse use)
-    {
-        if (_disposed || Blocked || Busy || State.Step != StorageStep.CurrentUse) return;
-        var changed = StorageReview.SetUse(State, variantId, use);
-        if (changed == State && State.Findings.Length > 0 && State.SupersededReview is not null)
-        {
-            var replacement = StorageReview.SetUse(State, variantId, use, replaceSuperseded: true);
-            if (replacement != State && MayReplaceSuperseded()) changed = replacement;
-        }
-        Update(changed, requireSave: changed.SupersededReview != State.SupersededReview);
-    }
-
     public void SelectAgent(AgentChoice agent)
     {
         if (_disposed || Blocked || Busy || State.Step != StorageStep.AgentCheck || State.Agent == agent ||
@@ -147,7 +153,7 @@ internal sealed class StorageWizardSession : IDisposable
     public void Consent(bool confirmed)
     {
         if (_disposed || Blocked || Busy || State.Step != StorageStep.AgentCheck ||
-            State.PlanConfirmed == confirmed || (!confirmed && !MayDiscardAnswer())) return;
+            State.PlanConfirmed == confirmed || (confirmed ? !CanConsent : !MayDiscardAnswer())) return;
         Update(StorageReview.Consent(State, confirmed), requireSave: true);
     }
 
@@ -163,9 +169,12 @@ internal sealed class StorageWizardSession : IDisposable
         if (_disposed || !CanAdvance) return;
         switch (State.Step)
         {
-            case StorageStep.InstalledApps when State.Inventory is { Rows.Length: 0 }:
-            case StorageStep.CurrentUse when !State.PlanConfirmed:
-                ReviewLocally();
+            case StorageStep.InstalledApps:
+                if (MayDiscardAnswer())
+                    Confirm(LocalResults());
+                break;
+            case StorageStep.Review:
+                Confirm(State);
                 break;
             case StorageStep.Environment when State.Environment is null:
             case StorageStep.FindApps when State.Inventory is null:
@@ -180,23 +189,7 @@ internal sealed class StorageWizardSession : IDisposable
                         Warn(error);
                 }
                 else
-                    GoTo(StorageStep.Review);
-                break;
-            case StorageStep.Review:
-                var confirmed = StorageReview.Confirm(State, _utcNow());
-                if (confirmed.Step != StorageStep.Confirmed)
-                {
-                    Warn("This baseline could not be confirmed. Go back to review the results.");
-                    break;
-                }
-                // A failed write keeps Review open. The user can retry without repeating the agent check.
-                if (!_store.Save(confirmed))
-                {
-                    Warn(_store.LoadFailed ? Unreadable : SaveError);
-                    break;
-                }
-                State = _saved = confirmed;
-                Warn("");
+                    Forward(State, StorageStep.Review, requireSave: true);
                 break;
             default:
                 GoTo(State.Step switch
@@ -210,12 +203,21 @@ internal sealed class StorageWizardSession : IDisposable
                     StorageStep.Environment => StorageStep.EnvironmentFacts,
                     StorageStep.EnvironmentFacts => StorageStep.FindApps,
                     StorageStep.FindApps => StorageStep.InstalledApps,
-                    StorageStep.InstalledApps => StorageStep.CurrentUse,
-                    StorageStep.CurrentUse => StorageStep.AgentCheck,
                     _ => State.Step,
                 });
                 break;
         }
+    }
+
+    private void Confirm(StorageBaseline state)
+    {
+        var confirmed = StorageReview.Confirm(state with { Trail = Visits }, _utcNow());
+        if (confirmed.Step != StorageStep.Confirmed)
+        {
+            Warn("This baseline could not be confirmed. Go back to review the results.");
+            return;
+        }
+        Commit(confirmed, requireSave: true);
     }
 
     public Task CheckAgainAsync() => !_disposed && CanCheckAgain ? ReadAsync(State.Step) : Task.CompletedTask;
@@ -318,10 +320,8 @@ internal sealed class StorageWizardSession : IDisposable
         if (step != State.Step) Forward(State, step);
     }
 
-    private void Forward(StorageBaseline state, StorageStep step, bool requireSave = false)
-    {
-        if (!_disposed) Commit(state with { Step = step, Trail = [.. Visits, State.Step] }, requireSave);
-    }
+    private bool Forward(StorageBaseline state, StorageStep step, bool requireSave = false) =>
+        !_disposed && Commit(state with { Step = step, Trail = [.. Visits, State.Step] }, requireSave);
 
     private bool Commit(StorageBaseline state, bool requireSave = false)
     {

@@ -128,14 +128,16 @@ internal sealed class StorageWatchForm : WizardWindow
             try
             {
                 StorageWatchPages.SyncAgentChoices(agent.Choice, state);
-                agent.Consent.Enabled = state.Agent != AgentChoice.None;
+                bool missingRecommendation = state.Agent != AgentChoice.None && StorageReview.Recommendation(state, state.Agent) is null;
+                agent.Consent.Enabled = _session.CanConsent;
+                agent.Consent.Visible = !missingRecommendation;
                 agent.Consent.Checked = state.PlanConfirmed;
                 agent.Preview.Enabled = _session.CanPreview;
                 bool readyForResponse = _session.CanAdvance;
                 agent.Response.Enabled = readyForResponse;
-                agent.ResponseHelp.Text = readyForResponse
-                    ? "Paste the original answer here."
-                    : "Preview the request to enable the response box.";
+                agent.ResponseHelp.Text = missingRecommendation
+                    ? "No model is recommended for this agent. Choose another agent or use local results."
+                    : readyForResponse ? "Paste the original answer here." : "Preview the request to enable the response box.";
                 if (agent.Response.Text != _draftResponse) agent.Response.Text = _draftResponse;
             }
             finally { _settingAgent = false; }
@@ -151,10 +153,8 @@ internal sealed class StorageWatchForm : WizardWindow
         _next.Text = CloseOnly ? "Close" : state.Step switch
         {
             StorageStep.Welcome => "Set up",
-            StorageStep.Review => "Confirm",
-            StorageStep.InstalledApps when state.Inventory is { Rows.Length: 0 } => "Review results",
-            StorageStep.CurrentUse when !state.PlanConfirmed => "Review results",
-            StorageStep.CurrentUse => "Agent review",
+            StorageStep.InstalledApps when state.Findings.Length > 0 => "Confirm local results",
+            StorageStep.InstalledApps or StorageStep.Review => "Confirm",
             StorageStep.AgentCheck => "Review results",
             _ => "Next",
         };
@@ -239,16 +239,14 @@ internal sealed class StorageWatchForm : WizardWindow
         }
         else
         {
-            var state = _session.State;
             Add("Storage Watch setup", step == StorageStep.Invitation);
             Add("Environment", step is StorageStep.Environment or StorageStep.EnvironmentFacts);
             Add("Installed apps", step is StorageStep.FindApps or StorageStep.InstalledApps);
-            if (state.Inventory is not { Rows.Length: 0 })
-                Add("Current use", step == StorageStep.CurrentUse);
-            if (step == StorageStep.AgentCheck || _session.Visits.Contains(StorageStep.AgentCheck) || state.PlanConfirmed)
-                Add("Optional agent review", step == StorageStep.AgentCheck);
-            Add(step == StorageStep.Confirmed ? "Setup confirmed" : "Setup summary",
-                step is StorageStep.Review or StorageStep.Confirmed);
+            if (step is StorageStep.AgentCheck or StorageStep.Review || step == StorageStep.Confirmed && _session.State.PlanConfirmed)
+                Add("Review by copy and paste", step == StorageStep.AgentCheck);
+            if (step == StorageStep.Review)
+                Add("Review results", active: true);
+            Add(step == StorageStep.Confirmed ? "Setup confirmed" : "Confirm", step == StorageStep.Confirmed);
         }
         _railContent.Controls.Add(steps);
         _rail.Controls.Add(_railContent);
@@ -286,9 +284,8 @@ internal sealed class StorageWatchForm : WizardWindow
         StorageStep.EnvironmentFacts => "Drive and Linux results",
         StorageStep.FindApps => "Check coding apps",
         StorageStep.InstalledApps => "Installed app results",
-        StorageStep.CurrentUse => "Current use",
-        StorageStep.AgentCheck => "Optional agent review",
-        StorageStep.Review => "Setup summary",
+        StorageStep.AgentCheck => "Review by copy and paste",
+        StorageStep.Review => "Review results",
         StorageStep.Confirmed => "Setup confirmed",
         _ => "Welcome",
     };
@@ -433,11 +430,16 @@ internal sealed class StorageWatchForm : WizardWindow
         };
         var help = new Label
         {
-            Text = previouslyPreviewed
-                ? "Already sent it? Paste the original answer in Storage Watch. If you’re sending it now, use a fresh session without file access or commands."
-                : "Open a fresh session in the chosen agent and paste this exact request. Leave file access and commands off.",
-            AutoSize = false, Height = WindowScale.S(58), Dock = DockStyle.Top, Padding = new Padding(0, 0, 0, WindowScale.S(8)),
+            Text = "Storage Watch does not connect to your agent. " + (previouslyPreviewed
+                ? "If you already sent this request, paste the original answer. Otherwise use a fresh agent session without file access or commands."
+                : "Paste this request into a fresh agent session without file access or commands."),
+            AutoSize = false, Dock = DockStyle.Top, Padding = new Padding(0, 0, 0, WindowScale.S(8)),
         };
+        void FitInstructions() =>
+            help.Height = help.GetPreferredSize(new Size(window.ClientSize.Width - window.Padding.Horizontal, 0)).Height;
+        help.TextChanged += (_, _) => FitInstructions();
+        window.ClientSizeChanged += (_, _) => FitInstructions();
+        FitInstructions();
         var copy = new Button { Text = "Copy request", AutoSize = true };
         copy.Click += (_, _) =>
         {
@@ -472,7 +474,7 @@ internal sealed class StorageWatchForm : WizardWindow
         {
             string reason = previous.Reason switch
             {
-                StorageReviewChange.UsageChanged => "Your current-use answers changed.",
+                StorageReviewChange.UsageChanged => "An answer in the earlier setup changed.",
                 StorageReviewChange.EnvironmentRechecked => "A new drive and Linux check changed the results.",
                 _ => "A new coding app check changed the results.",
             };
