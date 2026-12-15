@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": "2026-12-14.3",
+  "revision": "2026-12-14.4",
   "wslVersions": [
     {
       "version": 1,
@@ -151,6 +151,24 @@
       "brand": "Cline",
       "product": "Cline",
       "label": "Command line"
+    },
+    {
+      "id": "v22",
+      "brand": "Anomaly",
+      "product": "OpenCode",
+      "label": "Desktop app"
+    },
+    {
+      "id": "v23",
+      "brand": "Google",
+      "product": "Antigravity",
+      "label": "Command line"
+    },
+    {
+      "id": "v24",
+      "brand": "Google",
+      "product": "Antigravity",
+      "label": "App or earlier IDE"
     }
   ],
   "rules": [
@@ -445,6 +463,67 @@
         "https://github.com/cline/cline/blob/main/docs/getting-started/installing-cline.mdx",
         "https://github.com/cline/cline/blob/main/apps/cli/DISTRIBUTION.md",
         "https://docs.npmjs.com/cli/v11/configuring-npm/folders/"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v22",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "Programs\\@opencodedesktop\\OpenCode.exe",
+      "sources": [
+        "https://github.com/anomalyco/opencode/blob/v2.5.1/packages/desktop/electron-builder.config.ts",
+        "https://github.com/anomalyco/opencode/issues/54217",
+        "https://github.com/anomalyco/opencode/issues/57977"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v22",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "Programs\\@opencode-aidesktop\\OpenCode.exe",
+      "sources": [
+        "https://github.com/anomalyco/opencode/blob/v2.5.1/packages/desktop/electron-builder.config.ts",
+        "https://github.com/anomalyco/opencode/issues/30479",
+        "https://github.com/anomalyco/opencode/issues/34036"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v23",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "agy\\bin\\agy.exe",
+      "sources": [
+        "https://antigravity.google/docs/get-started?app=antigravity",
+        "https://github.com/google-antigravity/antigravity-cli/issues/48",
+        "https://github.com/google-antigravity/antigravity-cli/issues/913"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v12",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "Programs\\Antigravity IDE\\Antigravity IDE.exe",
+      "sources": [
+        "https://antigravity.google/download/?os=windows",
+        "https://github.com/microsoft/winget-pkgs/blob/c89b65c39852201b6e8cf02e0fcb72f2ac4df4dd/manifests/g/Google/AntigravityIDE/2.10.0/Google.AntigravityIDE.installer.yaml",
+        "https://discuss.ai.google.dev/t/antigravity-ide-2-10-0-main-executable-is-unsigned-and-blocked-by-smart-app-control/210803"
+      ]
+    },
+    {
+      "kind": "nativeTarget",
+      "variant": "v24",
+      "identity": "localAppData",
+      "method": "Unknown",
+      "target": "Programs\\Antigravity\\Antigravity.exe",
+      "sources": [
+        "https://antigravity.google/download/?os=windows",
+        "https://github.com/microsoft/winget-pkgs/blob/c89b65c39852201b6e8cf02e0fcb72f2ac4df4dd/manifests/g/Google/Antigravity/2.39.0/Google.Antigravity.installer.yaml",
+        "https://discuss.ai.google.dev/t/antigravity-2-0-installer-breaks-existing-ide-install/145665",
+        "https://github.com/BadranRaza/com.unity.ide.antigravity/blob/master/Documentation~/antigravity-2-0-fix.md"
       ]
     }
   ]

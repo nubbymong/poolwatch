@@ -24,7 +24,7 @@ internal enum UpdateOutcome { UpToDate, Newer, Failed }
 internal sealed record UpdateResult(DateTime CheckedUtc, UpdateOutcome Outcome);
 
 /// <summary>
-/// Update notifications, information only. About once a day, while the setting allows it, PoolWatch asks GitHub for its
+/// Shares one daily timer between release notices and optional knowledge checks. For release notices, PoolWatch asks GitHub for its
 /// latest stable release (one GET without authentication or cookies: nothing about the PC is sent, GitHub sees the
 /// address the request comes from) and, when that release is newer than the one running, raises <see cref="Found"/>
 /// with its version and release page. It never downloads or runs anything. The answer is kept in the cache folder, so
@@ -69,22 +69,31 @@ internal sealed class UpdateCheck : IDisposable
     private readonly TimeSpan _timeout;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _lock = new();
+    private readonly object _stateLock = new();
+    private readonly IKnowledgeUpdates? _knowledge;
+    private readonly Func<bool>? _knowledgeEnabled;
     private System.Threading.Timer? _timer;
     private bool _disposed;
     /// <summary>When the next check is due, on the clock that only goes forward. Before <see cref="Start"/> it is due at once.</summary>
     private long _dueMs = long.MinValue;
+    private long _knowledgeDueMs = long.MinValue;
+    private DateTime? _knowledgeCheckedUtc;
+    private bool _stateLoaded;
+    private Task? _knowledgeRun;
+    private CancellationTokenSource? _knowledgeStop;
+    private Task? _knowledgeCancellation;
     /// <summary>The latest stable release GitHub reported; kept when a later check fails.</summary>
     private (SemVersion version, string page)? _latest;
     private bool _failureLogged;
 
-    public UpdateCheck(AppPaths paths, Log log, Func<bool> enabled)
-        : this(paths, log, enabled, NewHandler, RunningVersion(), Moment.Now, DefaultTimeout) { }
+    public UpdateCheck(AppPaths paths, Log log, Func<bool> enabled, IKnowledgeUpdates knowledge, Func<bool> knowledgeEnabled)
+        : this(paths, log, enabled, NewHandler, RunningVersion(), Moment.Now, DefaultTimeout, knowledge, knowledgeEnabled) { }
 
     /// <param name="enabled">The setting, read at each due time: while it is off nothing is sent.</param>
     /// <param name="newHandler">A new HTTP handler for each check, disposed after it. Tests pass a fake: no test reaches GitHub.</param>
     /// <param name="running">The version running (default: <see cref="RunningVersion"/>).</param>
     internal UpdateCheck(AppPaths paths, Log log, Func<bool> enabled, Func<HttpMessageHandler> newHandler, SemVersion running,
-        Func<Moment> clock, TimeSpan timeout)
+        Func<Moment> clock, TimeSpan timeout, IKnowledgeUpdates? knowledge = null, Func<bool>? knowledgeEnabled = null)
     {
         _paths = paths;
         _log = log;
@@ -93,6 +102,8 @@ internal sealed class UpdateCheck : IDisposable
         _running = running;
         _clock = clock;
         _timeout = timeout;
+        _knowledge = knowledge;
+        _knowledgeEnabled = knowledgeEnabled;
     }
 
     /// <summary>
@@ -101,6 +112,9 @@ internal sealed class UpdateCheck : IDisposable
     /// <see cref="Start"/> on).
     /// </summary>
     public event Action<UpdateRelease>? Found;
+    public event Action? KnowledgeStatusChanged;
+
+    private bool KnowledgeAllowed => _knowledge is not null && _knowledgeEnabled?.Invoke() == true;
 
     /// <summary>
     /// The newer release to tell the user about, or null (up to date, or not checked yet). It can change without
@@ -149,63 +163,179 @@ internal sealed class UpdateCheck : IDisposable
         lock (_lock)
         {
             if (_disposed || _timer is not null) return;
-            var saved = Load();
             var now = _clock();
+            double jitter = Random.Shared.NextDouble();
             // The last check comes back from the file as a time of day, so how long ago it was is read on the system clock;
             // the delay that gives is timed on the forward clock.
-            _dueMs = now.Ms + (long)FirstDelay(saved?.CheckedUtc, now.Utc, Random.Shared.NextDouble()).TotalMilliseconds;
-            _timer = new System.Threading.Timer(_ => _ = RunDue(), null, NextWake(_dueMs, now.Ms), Timeout.InfiniteTimeSpan);
+            lock (_stateLock)
+            {
+                Load();
+                _dueMs = now.Ms + (long)FirstDelay(LastResult?.CheckedUtc, now.Utc, jitter).TotalMilliseconds;
+                if (_knowledgeRun is null)
+                    _knowledgeDueMs = now.Ms + (long)FirstDelay(_knowledgeCheckedUtc, now.Utc, jitter).TotalMilliseconds;
+            }
+            _timer = new System.Threading.Timer(_ => _ = RunDue(), null, WakeAfter(now.Ms), Timeout.InfiniteTimeSpan);
         }
     }
 
+    private TimeSpan WakeAfter(long nowMs)
+    {
+        var release = _enabled() ? NextWake(_dueMs, nowMs) : MaxWait;
+        var knowledge = !KnowledgeAllowed ? MaxWait :
+            nowMs >= _knowledgeDueMs ? TimeSpan.FromSeconds(1) : NextWake(_knowledgeDueMs, nowMs);
+        return release < knowledge ? release : knowledge;
+    }
+
+    private static long NextDue(long nowMs) =>
+        nowMs + (long)(Interval + IntervalJitter * Random.Shared.NextDouble()).TotalMilliseconds;
+
     /// <summary>
-    /// The timer's work: when a check is due on the clock that only goes forward and the setting allows it, it checks and
-    /// makes the next one due a day later. While the setting is off nothing is sent and the check stays due, so turning it
-    /// on takes effect at the next wake. Then it arms the timer again.
+    /// Starts each due check whose setting allows it and makes that check due again a day later. A check that is off
+    /// stays due. Then the next wake follows the earliest enabled schedule.
     /// </summary>
     internal async Task RunDue()
     {
+        Task knowledge;
+        bool release;
+        lock (_lock)
+        {
+            if (_disposed) return;
+            long nowMs = _clock().Ms;
+            release = nowMs >= _dueMs && _enabled();
+            if (release) _dueMs = NextDue(nowMs);
+            knowledge = nowMs >= _knowledgeDueMs ? StartKnowledgeCheck(nowMs) : Task.CompletedTask;
+        }
         try
         {
-            var now = _clock();
-            // Due once its time has passed on the forward clock, whatever the system clock was set to meanwhile.
-            if (now.Ms >= _dueMs && _enabled())
-            {
-                _dueMs = now.Ms + (long)(Interval + IntervalJitter * Random.Shared.NextDouble()).TotalMilliseconds;
-                await CheckNow(_stop.Token);
-            }
+            if (release) await CheckNow(_stop.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return; }
         catch (Exception ex) { LogFailure($"update check failed: {ex.GetType().Name}: {ex.Message}"); }
-        lock (_lock) if (!_disposed) _timer?.Change(NextWake(_dueMs, _clock().Ms), Timeout.InfiniteTimeSpan);
+        await knowledge.ConfigureAwait(false);
+        lock (_lock) if (!_disposed) _timer?.Change(WakeAfter(_clock().Ms), Timeout.InfiniteTimeSpan);
+    }
+
+    public Task CheckKnowledgeNow()
+    {
+        lock (_lock) return StartKnowledgeCheck(_clock().Ms);
+    }
+
+    public Task<(KnowledgeStatus Storage, KnowledgeStatus Memory)> ReadKnowledgeStatusAsync() =>
+        Task.Run(() => (Storage: ReadKnowledgeStatus(KnowledgeKind.Storage), Memory: ReadKnowledgeStatus(KnowledgeKind.Memory)));
+
+    private KnowledgeStatus ReadKnowledgeStatus(KnowledgeKind kind)
+    {
+        try { return _knowledge?.ReadStatus(kind) ?? new(null, null, null); }
+        catch (Exception ex)
+        {
+            _log.Info($"{kind} knowledge status unavailable ({ex.GetType().Name})");
+            return new(null, null, KnowledgeOutcome.Unavailable);
+        }
+    }
+
+    /// <summary>Called when Settings applies the preference. Cancels the active request without waiting on the UI thread.</summary>
+    public void KnowledgePreferenceChanged()
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            if (!KnowledgeAllowed) CancelKnowledgeCheck();
+            _timer?.Change(WakeAfter(_clock().Ms), Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void CancelKnowledgeCheck()
+    {
+        if (_knowledgeStop is { } stop) _knowledgeCancellation ??= stop.CancelAsync();
+    }
+
+    // Called under _lock. A manual click during a scheduled check joins that check and never starts another pair.
+    private Task StartKnowledgeCheck(long nowMs)
+    {
+        if (_disposed || !KnowledgeAllowed) return Task.CompletedTask;
+        if (_knowledgeRun is { } running) return running;
+        long previousDueMs = _knowledgeDueMs;
+        _knowledgeDueMs = NextDue(nowMs);
+        var stop = _knowledgeStop = new CancellationTokenSource();
+        return _knowledgeRun = Task.Run(() => RunKnowledgeCheck(stop, previousDueMs));
+    }
+
+    private async Task RunKnowledgeCheck(CancellationTokenSource stop, long previousDueMs)
+    {
+        try
+        {
+            await Task.WhenAll(Task.Run(() => CheckKnowledgeChannel(KnowledgeKind.Storage, stop.Token)),
+                Task.Run(() => CheckKnowledgeChannel(KnowledgeKind.Memory, stop.Token))).ConfigureAwait(false);
+            if (!stop.IsCancellationRequested)
+            {
+                lock (_stateLock)
+                {
+                    Load();
+                    _knowledgeCheckedUtc = _clock().Utc;
+                    Save();
+                }
+            }
+            KnowledgeStatusChanged?.Invoke();
+        }
+        catch (Exception ex) { _log.Info($"knowledge check failed ({ex.GetType().Name})"); }
+        finally
+        {
+            Task? cancellation;
+            lock (_lock)
+            {
+                cancellation = _knowledgeCancellation;
+                _knowledgeCancellation = null;
+                _knowledgeStop = null;
+                _knowledgeRun = null;
+                if (stop.IsCancellationRequested) _knowledgeDueMs = previousDueMs;
+                if (!_disposed) _timer?.Change(WakeAfter(_clock().Ms), Timeout.InfiniteTimeSpan);
+            }
+            try { if (cancellation is not null) await cancellation.ConfigureAwait(false); }
+            catch (Exception ex) { _log.Info($"knowledge check cancellation failed ({ex.GetType().Name})"); }
+            finally { stop.Dispose(); }
+        }
+    }
+
+    private async Task CheckKnowledgeChannel(KnowledgeKind kind, CancellationToken stop)
+    {
+        // The data layer bounds each channel's own requests and honours cancellation at promotion.
+        if (!KnowledgeAllowed || stop.IsCancellationRequested) return;
+        try { await _knowledge!.CheckAsync(kind, stop).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (Exception ex) { _log.Info($"{kind} knowledge check failed ({ex.GetType().Name})"); }
     }
 
     /// <summary>One check: asks GitHub, then updates <see cref="Available"/>, <see cref="LastResult"/> and the saved answer.</summary>
     internal async Task<UpdateResult> CheckNow(CancellationToken stop)
     {
+        stop.ThrowIfCancellationRequested();
         var answer = await Ask(stop);
         UpdateRelease? found = null;
-        UpdateOutcome outcome;
-        if (answer.Failure is { } why)
+        UpdateResult result;
+        lock (_stateLock)
         {
-            outcome = UpdateOutcome.Failed;
-            LogFailure("update check failed: " + why);
+            UpdateOutcome outcome;
+            if (answer.Failure is { } why)
+            {
+                outcome = UpdateOutcome.Failed;
+                LogFailure("update check failed: " + why);
+            }
+            else
+            {
+                _failureLogged = false;
+                var previous = _latest?.version;
+                if (answer.Version is { } version) _latest = (version, answer.Page!);
+                var newer = NewerThanRunning();
+                // Only a release later than the latest one known before is announced: when a release is taken back and GitHub's
+                // latest goes back to an older one, that one is not announced again.
+                if (newer is not null && answer.Version?.CompareTo(previous) > 0) found = newer;
+                Available = newer;
+                outcome = newer is null ? UpdateOutcome.UpToDate : UpdateOutcome.Newer;
+            }
+            result = new UpdateResult(_clock().Utc, outcome);
+            LastResult = result;
+            Save();
         }
-        else
-        {
-            _failureLogged = false;
-            var previous = _latest?.version;
-            if (answer.Version is { } version) _latest = (version, answer.Page!);
-            var newer = NewerThanRunning();
-            // Only a release later than the latest one known before is announced: when a release is taken back and GitHub's
-            // latest goes back to an older one, that one is not announced again.
-            if (newer is not null && answer.Version?.CompareTo(previous) > 0) found = newer;
-            Available = newer;
-            outcome = newer is null ? UpdateOutcome.UpToDate : UpdateOutcome.Newer;
-        }
-        var result = new UpdateResult(_clock().Utc, outcome);
-        LastResult = result;
-        Save(result);
         if (found is not null)
         {
             _log.Info($"update check: {found.Text} ({found.PageUrl})");
@@ -337,16 +467,18 @@ internal sealed class UpdateCheck : IDisposable
         return line.ToString();
     }
 
-    /// <summary>The cache file: when the last check ran, its outcome, and the latest stable release seen. Nothing about the PC.</summary>
-    private void Save(UpdateResult result)
+    /// <summary>Saves the two schedules and the last release result together. Call with _stateLock held.</summary>
+    private void Save()
     {
         try
         {
-            string json = JsonSerializer.Serialize(new Dictionary<string, string?>
+            var state = new Dictionary<string, string?>
             {
-                ["checked"] = result.CheckedUtc.ToString("o", CultureInfo.InvariantCulture), ["result"] = result.Outcome.ToString(),
+                ["checked"] = LastResult?.CheckedUtc.ToString("o", CultureInfo.InvariantCulture), ["result"] = LastResult?.Outcome.ToString(),
                 ["latest"] = _latest?.version.ToString(), ["page"] = _latest?.page,
-            });
+            };
+            if (_knowledgeCheckedUtc is { } knowledgeUtc) state["knowledgeChecked"] = knowledgeUtc.ToString("o", CultureInfo.InvariantCulture);
+            string json = JsonSerializer.Serialize(state);
             File.WriteAllText(_paths.Guard.CheckReal(StateFile + ".tmp"), json);
             File.Move(_paths.Guard.CheckReal(StateFile + ".tmp"), _paths.Guard.CheckReal(StateFile), overwrite: true);
         }
@@ -354,36 +486,39 @@ internal sealed class UpdateCheck : IDisposable
     }
 
     /// <summary>
-    /// Reads the cache file as untrusted: size-bounded, and every field checked again, the page that it is the saved
-    /// release's own, so a file with anything out of place is ignored whole (the next check then comes a few minutes
-    /// after start-up). The saved check, or null.
+    /// Reads the size-bounded cache once, validating the knowledge timestamp and release record independently.
+    /// Call with _stateLock held.
     /// </summary>
-    private UpdateResult? Load()
+    private void Load()
     {
+        if (_stateLoaded) return;
+        _stateLoaded = true;
         try
         {
-            if (ReadState(StateFile) is not { } bytes) return null;
+            if (ReadState(StateFile) is not { } bytes) return;
             using var doc = JsonDocument.Parse(bytes);
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object ||
-                !DateTime.TryParse(Text(root, "checked"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var checkedUtc) ||
-                !Enum.TryParse(Text(root, "result"), out UpdateOutcome saved) || !Enum.IsDefined(saved)) return null;
+            if (root.ValueKind != JsonValueKind.Object) return;
+            const DateTimeStyles utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
+            if (DateTime.TryParse(Text(root, "knowledgeChecked"), CultureInfo.InvariantCulture, utc, out var knowledgeUtc))
+                _knowledgeCheckedUtc = knowledgeUtc;
+            if (!DateTime.TryParse(Text(root, "checked"), CultureInfo.InvariantCulture, utc, out var checkedUtc) ||
+                !Enum.TryParse(Text(root, "result"), out UpdateOutcome saved) || !Enum.IsDefined(saved)) return;
             string? latestText = Text(root, "latest"), page = Text(root, "page");
             if (latestText is not null || page is not null) // none yet when no check has worked
             {
-                if (!SemVersion.TryParse(latestText, out var latest) || latest.IsPreRelease || !IsPageOf(latest, page)) return null;
+                if (!SemVersion.TryParse(latestText, out var latest) || latest.IsPreRelease || !IsPageOf(latest, page)) return;
                 _latest = (latest, page!);
             }
             Available = NewerThanRunning();
             _failureLogged = saved == UpdateOutcome.Failed;
             // A newer release saved before PoolWatch itself was updated is no longer newer.
             var outcome = saved == UpdateOutcome.Failed ? saved : Available is null ? UpdateOutcome.UpToDate : UpdateOutcome.Newer;
-            return LastResult = new UpdateResult(checkedUtc, outcome);
+            LastResult = new UpdateResult(checkedUtc, outcome);
         }
         catch (Exception ex)
         {
             _log.Info(OneLine("update check: the saved result was not read: " + ex.Message));
-            return null;
         }
     }
 
@@ -432,6 +567,7 @@ internal sealed class UpdateCheck : IDisposable
             if (_disposed) return;
             _disposed = true;
             _timer?.Dispose();
+            CancelKnowledgeCheck();
         }
         // Cancelled, not disposed: a check that is just finishing may still read its token.
         _stop.Cancel();

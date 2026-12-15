@@ -39,8 +39,10 @@ internal sealed class StorageStore : IStorageStore
 
     private readonly AppPaths _paths;
     private readonly Func<StorageDiscoveryBudget, StorageInstallationCatalogue?> _catalogue;
+    private readonly Func<Guid?> _readGeneration;
     private StorageKnowledge? _knowledge;
     private CheckpointStamp? _stamp;
+    private Guid? _generation;
     private bool _canStartAgain;
     internal string? FilePath { get; }
     public bool AccountUnavailable => FilePath is null;
@@ -48,13 +50,16 @@ internal sealed class StorageStore : IStorageStore
     public bool CanStartAgain => _canStartAgain && _stamp is not null;
 
     public StorageStore(AppPaths paths, StorageInstallationCatalogue? initialCatalogue)
-        : this(paths, WindowsStorageDiscoveryReads.IsInteractiveAccount() ? Interop.CurrentUser()?.Value : null, _ => initialCatalogue) { }
+        : this(paths, WindowsStorageDiscoveryReads.IsInteractiveAccount() ? Interop.CurrentUser()?.Value : null,
+            _ => initialCatalogue, BetaInstallGeneration.Read) { }
 
     // Tests supply a fictional account identity. The original identity is never written to disk.
-    internal StorageStore(AppPaths paths, string? account, Func<StorageDiscoveryBudget, StorageInstallationCatalogue?>? catalogue = null)
+    internal StorageStore(AppPaths paths, string? account, Func<StorageDiscoveryBudget, StorageInstallationCatalogue?>? catalogue = null,
+        Func<Guid?>? readGeneration = null)
     {
         _paths = paths;
         _catalogue = catalogue ?? (budget => StorageCatalogueUpdates.LoadActive(paths, budget));
+        _readGeneration = readGeneration ?? (() => null);
         if (account is not { Length: > 0 and <= 256 })
         {
             LoadFailed = true;
@@ -69,7 +74,23 @@ internal sealed class StorageStore : IStorageStore
     {
         lock (Gate)
         {
+            if (FilePath is not string file || !PrepareGeneration(file))
+            {
+                _stamp = null;
+                _knowledge = null;
+                _canStartAgain = false;
+                LoadFailed = true;
+                return new StorageBaseline();
+            }
             var state = ReadCheckpoint(null, out bool failed, out _stamp);
+            if (!IsCurrentGeneration())
+            {
+                _stamp = null;
+                _knowledge = null;
+                _canStartAgain = false;
+                LoadFailed = true;
+                return new StorageBaseline();
+            }
             LoadFailed = failed;
             _canStartAgain = failed || state?.Step == StorageStep.Confirmed;
             return state ?? new StorageBaseline();
@@ -83,7 +104,7 @@ internal sealed class StorageStore : IStorageStore
         lock (Gate)
         {
             // A failed load returned a blank flow. Preserve the previous checkpoint until a fresh load succeeds.
-            if (LoadFailed) return false;
+            if (LoadFailed || !IsCurrentGeneration()) return false;
             var currentKnowledge = state.Inventory?.Knowledge ?? state.Environment?.Knowledge;
             var previous = ReadCheckpoint(currentKnowledge, out bool readFailed, out var observed);
             if (readFailed || observed != _stamp) return false;
@@ -108,6 +129,7 @@ internal sealed class StorageStore : IStorageStore
                     written = Stamp(NoFollow.Query(stream.SafeFileHandle).Id, json);
                 }
                 NoWaitOpen.FailIfOpenWouldWait(_paths.Guard.CheckReal(file));
+                if (!IsCurrentGeneration()) return false;
                 File.Move(_paths.Guard.CheckReal(temporary), _paths.Guard.CheckReal(file), overwrite: true);
                 created = null;
                 _stamp = written;
@@ -135,7 +157,7 @@ internal sealed class StorageStore : IStorageStore
         if (FilePath is not string file) return false;
         lock (Gate)
         {
-            if (!_canStartAgain || _stamp is not { } expected) return false;
+            if (!_canStartAgain || _stamp is not { } expected || !IsCurrentGeneration()) return false;
             try
             {
                 using var source = OpenCheckpoint(file, forRename: true);
@@ -149,7 +171,7 @@ internal sealed class StorageStore : IStorageStore
                     replaceExisting = existing is not null;
                     if (existing is not null && CheckedFacts(existing, archive) is null) return false;
                 }
-                if (!NoFollow.Rename(source, _paths.Guard.CheckReal(archive), replaceExisting)) return false;
+                if (!IsCurrentGeneration() || !NoFollow.Rename(source, _paths.Guard.CheckReal(archive), replaceExisting)) return false;
 
                 _stamp = null;
                 _knowledge = null;
@@ -159,6 +181,63 @@ internal sealed class StorageStore : IStorageStore
             }
             catch (Exception error) when (FileOrJsonError(error)) { return false; }
         }
+    }
+
+    private bool PrepareGeneration(string file)
+    {
+        try
+        {
+            _generation = _readGeneration();
+            if (_generation is not { } generation) return true;
+            string receipt = file + ".generation";
+            string expected = generation.ToString("N");
+            using (var acknowledged = OpenCheckpoint(receipt))
+            {
+                if (acknowledged is not null)
+                {
+                    if (ReadSnapshot(acknowledged, receipt) is not { } snapshot) return false;
+                    if (snapshot.Bytes.Length != 32) return false;
+                    string recorded = Encoding.ASCII.GetString(snapshot.Bytes.Span);
+                    if (!Guid.TryParseExact(recorded, "N", out var acknowledgedGeneration) ||
+                        acknowledgedGeneration == Guid.Empty || recorded != acknowledgedGeneration.ToString("N"))
+                        return false;
+                    if (acknowledgedGeneration == generation) return true;
+                }
+            }
+
+            string previous = file + ".previous";
+            // Validate both exact entries before marking either for deletion. A sharing refusal or a link keeps
+            // the old setup hidden until the next open can finish the reset.
+            using (var active = OpenCheckpoint(file, forRename: true))
+            using (var backup = OpenCheckpoint(previous, forRename: true))
+            {
+                if (active is not null && CheckedFacts(active, file) is null) return false;
+                if (backup is not null && CheckedFacts(backup, previous) is null) return false;
+                if (!IsCurrentGeneration()) return false;
+                if (backup is not null && !NoFollow.DeleteOnClose(backup)) return false;
+                if (active is not null && !NoFollow.DeleteOnClose(active)) return false;
+            }
+            if (!IsCurrentGeneration()) return false;
+            // An interrupted write may have left this exact temporary receipt. Check its handle before
+            // removing it, and create the new one exclusively so an unexpected entry is never overwritten.
+            string temporaryReceipt = receipt + ".tmp";
+            using (var temporary = OpenCheckpoint(temporaryReceipt, forRename: true))
+            {
+                if (temporary is not null && (CheckedFacts(temporary, temporaryReceipt) is null || !NoFollow.DeleteOnClose(temporary)))
+                    return false;
+            }
+            DurableFile.Replace(_paths.Guard, receipt, expected,
+                open: (path, _, access, share, append) => NoWaitOpen.Open(path, FileMode.CreateNew, access, share, append));
+            _knowledge = null;
+            return true;
+        }
+        catch (Exception error) when (FileOrJsonError(error)) { return false; }
+    }
+
+    private bool IsCurrentGeneration()
+    {
+        try { return _readGeneration() == _generation; }
+        catch (Exception error) when (FileOrJsonError(error)) { return false; }
     }
 
     private StorageBaseline? ReadCheckpoint(StorageKnowledge? currentKnowledge, out bool failed, out CheckpointStamp? stamp)
@@ -259,5 +338,5 @@ internal sealed class StorageStore : IStorageStore
 
     private static bool FileOrJsonError(Exception error) =>
         error is IOException or UnauthorizedAccessException or Win32Exception or JsonException or
-            InvalidOperationException or ArgumentException or NotSupportedException;
+            InvalidOperationException or ArgumentException or NotSupportedException or System.Security.SecurityException;
 }

@@ -62,12 +62,130 @@ public sealed class UpdateCheckTests : IDisposable
     private static SemVersion V(string text) => SemVersion.TryParse(text, out var v) ? v : throw new ArgumentException(text);
 
     private UpdateCheck NewCheck(FakeGitHub github, string running = "1.0.0", Func<bool>? enabled = null, TimeSpan? timeout = null,
-        Func<PoolWatch.Core.Model.Moment>? clock = null) =>
-        new(_paths, _log, enabled ?? (() => true), () => github, V(running), clock ?? (() => AppClocks.At(_now)), timeout ?? TimeSpan.FromSeconds(30));
+        Func<PoolWatch.Core.Model.Moment>? clock = null, IKnowledgeUpdates? knowledge = null, Func<bool>? knowledgeEnabled = null) =>
+        new(_paths, _log, enabled ?? (() => true), () => github, V(running), clock ?? (() => AppClocks.At(_now)),
+            timeout ?? TimeSpan.FromSeconds(30), knowledge, knowledgeEnabled);
 
     private string LogFile => Path.Combine(_root, "data", "test.log");
 
     private int LoggedFailures() => File.ReadAllLines(LogFile).Count(l => l.Contains("update check failed", StringComparison.Ordinal));
+
+    private sealed class FakeKnowledge(Func<KnowledgeKind, CancellationToken, Task<KnowledgeStatus>> answer) : IKnowledgeUpdates
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<KnowledgeKind, KnowledgeStatus> _status = new();
+        public readonly System.Collections.Concurrent.ConcurrentQueue<KnowledgeKind> Calls = new();
+
+        public async Task<KnowledgeStatus> CheckAsync(KnowledgeKind kind, CancellationToken stop)
+        {
+            Calls.Enqueue(kind);
+            return _status[kind] = await answer(kind, stop);
+        }
+
+        public KnowledgeStatus ReadStatus(KnowledgeKind kind) => _status.GetValueOrDefault(kind) ?? new("2026-10-01.1", null, null);
+    }
+
+    [Fact]
+    public async Task EitherDailyCheckCanRunWithoutTheOther()
+    {
+        bool releaseOn = false, knowledgeOn = true;
+        var github = new FakeGitHub(Body(Release("v1.2.0")));
+        var clocks = new TwoClocks();
+        var knowledge = new FakeKnowledge((_, _) => Task.FromResult(new KnowledgeStatus("2026-10-01.1", _now, KnowledgeOutcome.Current)));
+        using var check = NewCheck(github, enabled: () => releaseOn, clock: clocks.Now, knowledge: knowledge, knowledgeEnabled: () => knowledgeOn);
+
+        await check.RunDue();
+        Assert.Empty(github.Requests);
+        Assert.Equal(new[] { KnowledgeKind.Storage, KnowledgeKind.Memory }, knowledge.Calls.Order());
+        await check.RunDue();
+        Assert.Equal(2, knowledge.Calls.Count);
+
+        releaseOn = true;
+        knowledgeOn = false;
+        check.KnowledgePreferenceChanged();
+        clocks.Pass(TimeSpan.FromHours(26));
+        await check.RunDue();
+        await check.CheckKnowledgeNow();
+        Assert.Single(github.Requests);
+        Assert.Equal(2, knowledge.Calls.Count);
+    }
+
+    [Fact]
+    public async Task AManualRetryKeepsTheChannelsSeparateWhenOneIsOffline()
+    {
+        bool offline = true;
+        var github = new FakeGitHub(Body(Release("v1.2.0")));
+        var knowledge = new FakeKnowledge((kind, _) => Task.FromResult(kind == KnowledgeKind.Storage && offline
+            ? new KnowledgeStatus("2026-10-01.1", _now.AddDays(-1), KnowledgeOutcome.Unavailable)
+            : new KnowledgeStatus("2026-10-28.1", _now, KnowledgeOutcome.Installed)));
+        using var check = NewCheck(github, enabled: () => false, knowledge: knowledge, knowledgeEnabled: () => true);
+
+        await check.RunDue();
+        var first = await check.ReadKnowledgeStatusAsync();
+        Assert.Equal(KnowledgeOutcome.Unavailable, first.Storage.Outcome);
+        Assert.Equal(new DateTimeOffset(_now.AddDays(-1)), first.Storage.LastSuccessfulCheckUtc);
+        Assert.Equal(KnowledgeOutcome.Installed, first.Memory.Outcome);
+
+        offline = false;
+        await check.CheckKnowledgeNow();
+        Assert.Equal("2026-10-28.1", (await check.ReadKnowledgeStatusAsync()).Storage.Revision);
+        Assert.Equal(4, knowledge.Calls.Count);
+        Assert.Empty(github.Requests);
+    }
+
+    [Fact]
+    public async Task RestartRemembersAnOfflineKnowledgeAttemptWithoutAReleaseCheck()
+    {
+        var clocks = new TwoClocks();
+        var github = new FakeGitHub(Body(Release("v1.2.0")));
+        var knowledge = new FakeKnowledge((_, _) => Task.FromResult(new KnowledgeStatus("2026-10-01.1", null, KnowledgeOutcome.Unavailable)));
+        using (var first = NewCheck(github, enabled: () => false, clock: clocks.Now, knowledge: knowledge, knowledgeEnabled: () => true))
+            await first.RunDue();
+
+        using var restarted = NewCheck(github, enabled: () => false, clock: clocks.Now, knowledge: knowledge, knowledgeEnabled: () => true);
+        restarted.Start();
+        clocks.Pass(TimeSpan.FromMinutes(7));
+        await restarted.RunDue();
+        Assert.Equal(2, knowledge.Calls.Count);
+        clocks.Pass(TimeSpan.FromDays(1));
+        await restarted.RunDue();
+        Assert.Equal(4, knowledge.Calls.Count);
+        Assert.Empty(github.Requests);
+        Assert.Null(restarted.LastResult);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AManualCheckJoinsTheDailyCheckAndDisableOrExitCancelsBothChannels(bool exit)
+    {
+        bool on = true;
+        var bothStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int started = 0, cancelled = 0;
+        var knowledge = new FakeKnowledge(async (_, token) =>
+        {
+            if (Interlocked.Increment(ref started) == 2) bothStarted.SetResult();
+            try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { Interlocked.Increment(ref cancelled); }
+            return new KnowledgeStatus("2026-10-01.1", null, KnowledgeOutcome.Cancelled);
+        });
+        using var check = NewCheck(new FakeGitHub(Body(Release("v1.2.0"))), enabled: () => false,
+            knowledge: knowledge, knowledgeEnabled: () => on);
+
+        var daily = check.RunDue();
+        await bothStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var manual = check.CheckKnowledgeNow();
+        if (exit) check.Dispose();
+        else
+        {
+            on = false;
+            check.KnowledgePreferenceChanged();
+        }
+
+        await Task.WhenAll(daily, manual).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, cancelled);
+        await check.CheckKnowledgeNow();
+        Assert.Equal(2, knowledge.Calls.Count);
+    }
 
     [Fact]
     public async Task ANewerReleaseIsAvailableAndAnnouncedOncePerVersion()

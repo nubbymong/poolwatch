@@ -14,7 +14,7 @@ public static class StorageSnapshot
 
     internal static bool ValidInputs(StorageBaseline state)
     {
-        if (!Enum.IsDefined(state.Step) || !Enum.IsDefined(state.Agent) || state.Usage is not { Count: <= MaxRows })
+        if (!Enum.IsDefined(state.Step) || !Enum.IsDefined(state.Agent) || state.Usage is not { Count: <= MaxRows } || !ValidTrail(state))
             return false;
 
         if (state.Environment is { } environment)
@@ -33,7 +33,7 @@ public static class StorageSnapshot
 
     internal static bool ValidInventory(InstallationInventory inventory)
     {
-        if (inventory.Rows is not { Length: <= MaxRows }) return false;
+        if (inventory.Rows is not { Length: <= MaxRows } || !ValidRevision(inventory.ObservationRevision)) return false;
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var latestDate = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -69,7 +69,8 @@ public static class StorageSnapshot
 
     private static bool ValidEnvironment(StorageEnvironment environment)
     {
-        if (environment.Drives is not { Length: <= 26 } || environment.Linux is not { Length: <= MaxRows })
+        if (environment.Drives is not { Length: <= 26 } || environment.Linux is not { Length: <= MaxRows } ||
+            !ValidRevision(environment.ObservationRevision))
             return false;
 
         var drives = new HashSet<string>(StringComparer.Ordinal);
@@ -78,6 +79,47 @@ public static class StorageSnapshot
             environment.Linux.All(fact => fact is not null && DisplayText(fact.Name, 100) &&
                 (fact.Type == Unknown || environment.Knowledge?.IsWslType(fact.Type) == true) && DisplayText(fact.FileSystem, 32));
     }
+
+    // Only forward edges appear in the saved trail. The two shortcuts merge into the main route.
+    private static bool ValidTrail(StorageBaseline state)
+    {
+        if (state.Trail is not { } trail) return true;
+        if (trail.Length > (int)StorageStep.Confirmed) return false;
+        var first = trail.Length == 0 ? state.Step : trail[0];
+        if (first is not (StorageStep.Welcome or StorageStep.Invitation)) return false;
+        for (int index = 0; index < trail.Length; index++)
+        {
+            var next = index + 1 < trail.Length ? trail[index + 1] : state.Step;
+            if (!IsForwardEdge(trail[index], next, state.Inventory?.Rows?.Length ?? -1)) return false;
+        }
+        return true;
+    }
+
+    private static bool IsForwardEdge(StorageStep origin, StorageStep next, int rows) => origin switch
+    {
+        StorageStep.Welcome => next is StorageStep.Purpose or StorageStep.Invitation,
+        StorageStep.Purpose => next is StorageStep.DriveProblem or StorageStep.Invitation,
+        StorageStep.DriveProblem => next is StorageStep.DriveActivity or StorageStep.Invitation,
+        StorageStep.DriveActivity => next is StorageStep.Causes or StorageStep.Invitation,
+        StorageStep.Causes => next is StorageStep.Overview or StorageStep.Invitation,
+        StorageStep.Overview => next == StorageStep.Invitation,
+        StorageStep.Invitation => next == StorageStep.Environment,
+        StorageStep.Environment => next == StorageStep.EnvironmentFacts,
+        StorageStep.EnvironmentFacts => next == StorageStep.FindApps,
+        StorageStep.FindApps => next == StorageStep.InstalledApps,
+        StorageStep.InstalledApps => rows >= 0 && (next is (StorageStep.Review or StorageStep.Confirmed) ||
+            (rows > 0 && next is (StorageStep.CurrentUse or StorageStep.AgentCheck))),
+        StorageStep.CurrentUse => next is StorageStep.AgentCheck or StorageStep.Review,
+        StorageStep.AgentCheck => next == StorageStep.Review,
+        StorageStep.Review => next == StorageStep.Confirmed,
+        _ => false
+    };
+
+    private static bool ValidRevision(string? revision) => revision is null ||
+        (revision is { Length: >= 12 and <= 21 } && revision[10] == '.' &&
+         DateOnly.TryParseExact(revision.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+             DateTimeStyles.None, out _) && revision[11] is >= '1' and <= '9' &&
+         int.TryParse(revision.AsSpan(11), NumberStyles.None, CultureInfo.InvariantCulture, out _));
 
     private static bool IsDrive(string drive) => drive is { Length: 2 } && drive[0] is >= 'A' and <= 'Z' && drive[1] == ':';
 

@@ -65,7 +65,8 @@ public sealed class CiConfigTests
         Assert.Equal(RecordMode.ReportsOnly, Config("ui-config.json").RecordMode);
         // detailed-config.json is every default but that (and no update check, as every CI run).
         var detailed = Config("detailed-config.json");
-        var defaults = new Settings { SettingsVersion = Settings.CurrentSettingsVersion, RecordMode = RecordMode.Detailed, CheckForUpdates = false };
+        var defaults = new Settings { SettingsVersion = Settings.CurrentSettingsVersion, RecordMode = RecordMode.Detailed,
+            CheckForUpdates = false, CheckForKnowledgeUpdates = false };
         defaults.Normalize();
         Assert.Equal(defaults.ToJson(), detailed.ToJson());
         foreach (string script in new[] { "overhead.ps1", "m1-headless.ps1" })
@@ -92,13 +93,18 @@ public sealed class CiConfigTests
     }
 
     [Fact]
-    public void NoCiRunAsksGitHubForANewVersion()
+    public void CiConfigurationsDisableReleaseAndKnowledgeChecks()
     {
         // The update check is on by default; from shared runner addresses it would hit GitHub's rate limit, and in the soak
         // it would be a cost a user's PC has once a day, not once a run.
         var configs = Directory.GetFiles(CiFolder(), "*-config.json");
         Assert.True(configs.Length >= 5, string.Join(", ", configs));
-        Assert.All(configs, path => Assert.False(Settings.Load(path, explicitConfig: true).CheckForUpdates, path));
+        Assert.All(configs, path =>
+        {
+            var settings = Settings.Load(path, explicitConfig: true);
+            Assert.False(settings.CheckForUpdates, path);
+            Assert.False(settings.CheckForKnowledgeUpdates, path);
+        });
         Assert.True(new Settings().CheckForUpdates); // the control: on by default
     }
 

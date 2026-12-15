@@ -64,6 +64,7 @@ internal sealed class SetupContext
         Shell = shell;
         Smoke = smoke;
         Updates = updates;
+        Knowledge = new KnowledgeUpdates(engine.Paths);
         Probe = new EnvironmentProbe(engine, analysis);
         Store = new RecommendationStore(engine.Paths, engine.Log);
         Recommendations = new RecommendationActions(new WindowsSetupSystem(this), live, shell, Store, smoke);
@@ -80,6 +81,8 @@ internal sealed class SetupContext
     public IShell Shell { get; }
     public bool Smoke { get; }
     public IUpdateCheck? Updates { get; }
+    public KnowledgeUpdates Knowledge { get; }
+    internal UpdateCheck? DailyUpdates { get; set; }
     public EnvironmentProbe Probe { get; }
     public RecommendationStore Store { get; }
     public RecommendationActions Recommendations { get; }
@@ -102,7 +105,7 @@ internal sealed class SetupContext
         var offer = ShortcutOffer.Offered(Probe.Last?.ChatGptInstalled == true, ChatGptShortcut.Launcher() is not null, onDesktop)
             ? new ShortcutOffer(() => Recommendations.CreateCodexShortcut("Settings"))
             : null;
-        return new(Engine, Analysis, Actions, Live, Shell, offer, Store);
+        return new(Engine, Analysis, Actions, Live, Shell, offer, Store, DailyUpdates);
     }
 
     /// <summary>
@@ -137,8 +140,9 @@ internal sealed class SetupContext
     /// </summary>
     public (IReadOnlyList<Recommendation> Suggestions, IReadOnlyList<KnownIssueMatch> KnownIssues) SuggestionsAndKnownIssues()
     {
+        var knowledge = Smoke ? KnowledgeBase.Embedded() : Knowledge.MemoryKnowledge();
         var inputs = Inputs();
-        var matches = KnownIssueMatcher.Match(KnowledgeBase.Embedded(), KnownIssueEvidence(inputs));
+        var matches = KnownIssueMatcher.Match(knowledge, KnownIssueEvidence(inputs, knowledge));
         return (Suggest(inputs, matches, Probe.Last, ClearEvidence()), matches);
     }
 
@@ -156,13 +160,13 @@ internal sealed class SetupContext
     /// What the known issues are matched against: the clears, the running programs and the Windows setting that stops the
     /// token leak are read first, then the history under its lock.
     /// </summary>
-    private KnowledgeEvidence KnownIssueEvidence(RecommendationInputs inputs)
+    private KnowledgeEvidence KnownIssueEvidence(RecommendationInputs inputs, KnowledgeBase knowledge)
     {
         var clears = Analysis.Diagnostics.Cache.History();
         var running = Engine.Registry.LiveRecords();
         uint? foregroundLockTimeout = TokenGuardNative.GetForegroundLockTimeout();
         lock (Analysis.History.SyncRoot)
-            return KnowledgeEvidence.Gather(KnowledgeBase.Embedded(), Analysis.History, clears, CacheClearer.MeasureAfter, inputs, foregroundLockTimeout, running);
+            return KnowledgeEvidence.Gather(knowledge, Analysis.History, clears, CacheClearer.MeasureAfter, inputs, foregroundLockTimeout, running);
     }
 }
 

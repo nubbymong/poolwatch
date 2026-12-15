@@ -115,7 +115,9 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
 
     /// <summary>The update notices' box and the line under it, as the setup guide says them.</summary>
     public const string UpdatesLabel = "Tell me when a new version is out.";
-    public const string UpdatesHint = "Checks GitHub once a day; information only, nothing is downloaded or installed.";
+    public const string UpdatesHint = "Release notices check GitHub daily and never download or install app updates. " +
+        "Daily knowledge checks download Storage Watch rules and Memory Watch explanations from GitHub. " +
+        "See Settings → Advanced → Knowledge updates. If release checks were off, knowledge checks start off too.";
 
     /// <summary>The kernel pool notices' heading, its three choices and the line under them (<see cref="Settings.PoolNotices"/>).</summary>
     public const string NoticesHeading = "Notifications";
@@ -130,12 +132,13 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
 
     /// <summary>What Save says: which settings apply at once, and that the rest wait for the next start.</summary>
     public const string Saved =
-        "Saved. Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now; any other change applies the next time AI Dev Companion starts.";
+        "Saved. Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. " +
+        "Knowledge updates also apply now. Other changes apply the next time AI Dev Companion starts.";
 
     /// <summary>What Save says when PoolWatch was started with --config, whose file it never writes (nor its own settings then).</summary>
     public const string NotSavedWithConfig =
         "Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. Nothing is saved for the next time AI Dev Companion starts: " +
-        "it was started with --config, so it keeps no settings.";
+        "it was started with --config, so it keeps no settings. The knowledge update choice applies for this session.";
 
     /// <summary>The line at the bottom of the form.</summary>
     public const string WhenChangesApply =

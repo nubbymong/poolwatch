@@ -121,9 +121,11 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _settings = new SettingsWindow(Setup.NewSettings, ShowSettingsDialog, Bring);
         if (!smoke)
         {
-            // The check reads the setting at each wake, so turning notices off or on needs no call here.
-            _updates = new UpdateCheck(engine.Paths, engine.Log, () => live.Running.CheckForUpdates);
+            _updates = new UpdateCheck(engine.Paths, engine.Log, () => live.Running.CheckForUpdates,
+                Setup.Knowledge, () => live.Running.CheckForKnowledgeUpdates);
             _updates.Found += _ => _ui.Post(_ => _form?.ShowUpdate(UpdateToShow), null);
+            Setup.DailyUpdates = _updates;
+            live.Applied += UpdatePreferencesChanged;
         }
         var guard = analysis.Diagnostics.Guard;
         _guardTray = new GuardTray(guard.NotProtectedNow, () => guard.TurnOnFromTray(_guardNotices), UpdateIcon);
@@ -417,12 +419,11 @@ internal sealed class TrayApp : ApplicationContext, IShell
     {
         if (Setup.Smoke) return;
         if (_storageWatch is { IsDisposed: false } current) { Bring(current); return; }
-        var updates = new StorageCatalogueUpdates(_engine.Paths);
-        var catalogue = updates.Current(new StorageDiscoveryBudget(default));
+        var catalogue = StorageCatalogueUpdates.LoadActive(_engine.Paths, new StorageDiscoveryBudget(default));
         var session = new StorageWizardSession(new WindowsStorageDiscovery(_engine.Paths), new StorageStore(_engine.Paths, catalogue), _storageUpgrade);
         try
         {
-            var form = _storageWatch = new StorageWatchForm(session, updates: updates, knowledgeRevision: catalogue?.Revision);
+            var form = _storageWatch = new StorageWatchForm(session);
             form.FormClosed += (_, _) => _storageWatch = null;
             Open(form);
         }
@@ -716,10 +717,13 @@ internal sealed class TrayApp : ApplicationContext, IShell
     /// <summary>Opens Active changes from the tray (its menu, or a notice about changes): a failure is shown, never thrown.</summary>
     private void OpenActiveChanges() => _actions.Guarded(null, "Active changes", ShowActiveChanges);
 
+    private void UpdatePreferencesChanged(Action<Core.Settings> _) => _updates?.KnowledgePreferenceChanged();
+
     protected override void ExitThreadCore()
     {
         _exitSignal?.Dispose(); // first: a second request finds nothing to signal
         _showSignal?.Dispose(); // and a start from now on says "already running"
+        _live.Applied -= UpdatePreferencesChanged;
         _updates?.Dispose();
         _analysis.Incidents.Opened -= _onOpened; // the sampler may still raise it until the engine stops
         _analysis.Diagnostics.ExperimentStep -= _onExperiment;

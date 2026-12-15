@@ -8,6 +8,7 @@ namespace PoolWatch.AppTests;
 
 public sealed class StorageDiscoveryTests
 {
+    private static StorageInstallationCatalogue Catalogue => StorageInstallationCatalogue.LoadDeployed(new StorageDiscoveryBudget(default))!;
     private static readonly DateOnly Clue = new(2025, 10, 3);
 
     [Fact]
@@ -16,14 +17,30 @@ public sealed class StorageDiscoveryTests
         var reads = new Reads
         {
             Drives = [new("E:", "Example volume", "ReFS")],
-            Linux = [new("Example Linux", 2), new("Example Legacy", 7)]
+            Linux = [new("Example Linux", 2), new("Example Legacy", 7)],
+            WindowsDirectory = @"E:\Windows"
         };
         var result = await Discovery(reads).ReadEnvironmentAsync(default);
         Assert.Equal(new DriveFact("E:", "Example volume", "ReFS"), Assert.Single(result.Drives));
+        Assert.Equal("E:", result.VerifiedWindowsDrive);
+        Assert.Equal(Catalogue.Revision, result.ObservationRevision);
         Assert.Equal(new LinuxFact("Example Linux", "WSL 2", "Unknown"), result.Linux[0]);
         Assert.Equal(new LinuxFact("Example Legacy", "Unknown", "Unknown"), result.Linux[1]);
         Assert.Equal(0, reads.InstallQueries);
         Assert.False(result.Partial);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(@"F:\Windows", null)]
+    [InlineData(@"\\example\volume\Windows", null)]
+    [InlineData(@"e:\Windows", "E:")]
+    public async Task CurrentWindowsIdentityRequiresAMatchingObservedDrive(string? windowsDirectory, string? expected)
+    {
+        var reads = new Reads { Drives = [new("E:", "", "NTFS")], WindowsDirectory = windowsDirectory };
+        var result = await Discovery(reads).ReadEnvironmentAsync(default);
+        Assert.Equal(expected, result.VerifiedWindowsDrive);
+        Assert.Equal("", Assert.Single(result.Drives).Label);
     }
 
     [Fact]
@@ -487,7 +504,7 @@ public sealed class StorageDiscoveryTests
     [Theory]
     [InlineData(AgentChoice.Codex)]
     [InlineData(AgentChoice.ClaudeCode)]
-    public async Task DeployedCatalogueBuildsATimelinePromptForBothEligibleAgents(AgentChoice agent)
+    public async Task DeployedCatalogueBuildsAMethodOnlyPromptForBothEligibleAgents(AgentChoice agent)
     {
         const string prefix = @"E:\Private example prefix";
         const string desktop = @"F:\Private example package";
@@ -515,6 +532,7 @@ public sealed class StorageDiscoveryTests
             Agent = agent
         };
         Assert.False(inventory.Partial);
+        Assert.Equal(Catalogue.Revision, inventory.ObservationRevision);
         Assert.True(StorageReview.Eligible(baseline, agent));
         var approved = StorageReview.Consent(baseline, true);
         Assert.True(approved.PlanConfirmed);
@@ -528,8 +546,12 @@ public sealed class StorageDiscoveryTests
         var items = payload.RootElement.GetProperty("installations").EnumerateArray().ToArray();
         Assert.Equal(new[] { "Codex", "Claude", "Claude Code" }, items.Select(i => i.GetProperty("product").GetString()));
         Assert.Equal(new[] { "npm", "Unknown", "Unknown" }, items.Select(i => i.GetProperty("method").GetString()));
-        Assert.All(items, item => Assert.Contains(item.GetProperty("evidence").EnumerateArray(),
-            fact => fact.GetProperty("kind").GetString() == "TargetCreated" && fact.GetProperty("date").GetString() == "2025-10-03"));
+        var evidence = Assert.Single(items[0].GetProperty("evidence").EnumerateArray());
+        Assert.Equal("GlobalPackage", evidence.GetProperty("kind").GetString());
+        Assert.Equal("kind", Assert.Single(evidence.EnumerateObject()).Name);
+        Assert.Empty(items[1].GetProperty("evidence").EnumerateArray());
+        Assert.Empty(items[2].GetProperty("evidence").EnumerateArray());
+        Assert.DoesNotContain("2025-10-03", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -545,6 +567,66 @@ public sealed class StorageDiscoveryTests
         var result = await Discovery(reads).ReadInstallationsAsync(default);
         Assert.Equal(new[] { "v07", "v09", "v09" }, result.Rows.Select(row => row.VariantId));
         Assert.All(result.Rows, row => Assert.Equal(MethodEvidence.Likely, row.Confidence));
+    }
+
+    [Fact]
+    public async Task OpenCodeDesktopTargetsStaySeparateFromNpmAndIgnoreTheBundledCli()
+    {
+        const string prefix = @"D:\ExampleGlobal";
+        var reads = new Reads { Prefixes = [prefix] };
+        string current = reads.LocalAppData + @"\Programs\@opencodedesktop";
+        string legacy = reads.LocalAppData + @"\Programs\@opencode-aidesktop";
+        string bundled = current + @"\resources\opencode-cli.exe";
+        reads.File(current + @"\OpenCode.exe");
+        reads.File(legacy + @"\OpenCode.exe");
+        reads.File(bundled);
+        reads.Manifest(prefix, "opencode-ai", """{"name":"opencode-ai","bin":{"opencode":"./bin/opencode"}}""");
+        reads.File(prefix + @"\node_modules\opencode-ai\bin\opencode");
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+
+        Assert.False(result.Partial);
+        Assert.Equal(["v09", "v22", "v22"], result.Rows.Select(row => row.VariantId));
+        var cli = Assert.Single(result.Rows, row => row.VariantId == "v09");
+        Assert.Equal("npm", cli.Method);
+        Assert.Equal(MethodEvidence.Likely, cli.Confidence);
+        Assert.All(result.Rows.Where(row => row.VariantId == "v22"), row =>
+        {
+            Assert.Equal("Desktop app", row.Variant);
+            Assert.Equal("Unknown", row.Method);
+            Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+            Assert.Equal(new TimelineFact("TargetCreated", Clue), Assert.Single(row.Evidence));
+        });
+        Assert.DoesNotContain(bundled, reads.FileQueries);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AntigravityTopLevelTargetsStayDistinctWithoutGuessingAnInstaller(bool ideHasRegistryEntry)
+    {
+        var reads = new Reads();
+        string ide = reads.LocalAppData + @"\Programs\Antigravity IDE";
+        reads.File(ide + @"\Antigravity IDE.exe");
+        reads.File(reads.LocalAppData + @"\agy\bin\agy.exe");
+        reads.File(reads.LocalAppData + @"\Programs\Antigravity\Antigravity.exe");
+        if (ideHasRegistryEntry)
+            reads.Uninstall = [new("Antigravity IDE", "Google LLC", ide, "20251003")];
+
+        var result = await Discovery(reads).ReadInstallationsAsync(default);
+
+        Assert.False(result.Partial);
+        Assert.Equal(["v12", "v23", "v24"], result.Rows.Select(row => row.VariantId));
+        Assert.Equal(["IDE", "Command line", "App or earlier IDE"], result.Rows.Select(row => row.Variant));
+        Assert.All(result.Rows, row =>
+        {
+            Assert.Equal("Antigravity", row.Product);
+            Assert.Equal("Unknown", row.Method);
+            Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+            Assert.Contains(new TimelineFact("TargetCreated", Clue), row.Evidence);
+            Assert.DoesNotContain(row.Evidence, fact => fact.Kind is "WindowsPackage" or "GlobalPackage");
+        });
+        Assert.Equal(ideHasRegistryEntry, result.Rows[0].Evidence.Any(fact => fact.Kind == "WindowsEntry"));
     }
 
     [Fact]
@@ -727,6 +809,7 @@ public sealed class StorageDiscoveryTests
     {
         private readonly Dictionary<string, StorageDiscoveryFile> _files = new(StringComparer.OrdinalIgnoreCase);
         public DriveFact[] Drives = [];
+        public string? WindowsDirectory { get; init; }
         public LinuxRegistration[] Linux = [];
         public UninstallRegistration[] Uninstall = [];
         public PackagedRegistration[] Packages = [];

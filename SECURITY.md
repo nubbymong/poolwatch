@@ -384,19 +384,22 @@ PoolWatch run their code, change the wrong thing, or leak data.
   These are the two names of the same repository before and after the planned rename. A saved page is checked again
   against the saved version at start-up. The check never downloads or runs anything. The notice opens that page in
   your browser only when you click. There is no telemetry, crash upload or symbol server.
-- **Storage Watch knowledge** is a separate manual download. Only **Check for knowledge updates** makes
-  these requests. Up to three HTTPS GETs go to `api.github.com/repositories/1435312349` for the pointer
-  on main, the specified commit's verification record and the catalogue at that commit. No sign-in, cookies,
-  redirects or inventory. The check relies on HTTPS and [GitHub's verification of the signed commit](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification).
-  The author and committer must both be account 192402368. The verified approval must bind the exact
-  SHA-256 of the catalogue. A contributor's pull request or a generic signed merge cannot supply an approval.
-  The app accepts only newer compatible data, never executes it, and never follows its source links. It keeps
-  the accepted copy in the protected data folder. [Publication and limits](docs/knowledge-packs.md#storage-watch)
-  describe the trust placed in GitHub and in the owner.
-- **Memory Watch known-issue packs** (`knowledge/*.json`) remain part of the app. Each is still read as
-  untrusted (at most 32 KB, strict JSON, every field checked, links only to
-  github.com, learn.microsoft.com and support.microsoft.com). A pack holds text, pool tags, program names, numbers and
-  links: nothing in it is run, and it cannot make PoolWatch suggest or change anything.
+- **Knowledge updates.** The daily check for Storage Watch rules and Memory Watch explanations is
+  separate from release notices. Turn it off or choose **Check now** in **Settings → Advanced → Knowledge
+  updates**. It starts on for new installations. When upgrading, an existing release-check opt-out also
+  keeps automatic knowledge checks off until enabled. Each pack uses up to three HTTPS GETs to
+  `api.github.com/repositories/1435312349` for the pointer on main, the specified commit's verification
+  record and the data at that exact commit. GitHub sees the IP address. There is no sign-in, cookie,
+  redirect, inventory or account information in these requests.
+  The check relies on HTTPS and [GitHub's verification of the signed commit](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification).
+  The author and committer must both be account 192402368. Each approval names the pack and the exact
+  SHA-256 of its contents. A pull request or a generic signed merge cannot supply an approval.
+  The app accepts only newer compatible data. The two packs have separate revision checks and protected
+  caches. Failure of one leaves the other usable. See [publication and limits](docs/knowledge-packs.md).
+- **Memory Watch known issues** are read as untrusted data. Each issue is limited to 32 KB of strict JSON.
+  Links are limited to github.com, learn.microsoft.com and support.microsoft.com. A downloaded snapshot
+  must pass as a whole. It cannot add a system action, enable a fix, run code or open a link. New Storage
+  Watch knowledge never starts discovery or changes an existing inventory.
 
 <a id="what-poolwatch-changes-on-your-pc"></a>
 
@@ -410,10 +413,11 @@ of yours that needs your yes first): the uninstaller lists those, with why, and 
 
 | What | When | How it is confirmed |
 |---|---|---|
-| Stores a verified Storage Watch catalogue in the protected data folder. No changes to the app executable, current inventory or memory settings. | Only when a newer compatible pack passes validation. | **Check for knowledge updates** contacts GitHub on your request. |
-| Storage Watch compares the app and desktop accounts before opening an inventory. It reads local drive and Linux registration details, then Windows installation records and known locations. It saves progress, usage choices and evidence in the protected data folder. | Each read follows a notice. A mismatch or an unknown account prevents opening the inventory. | Choose **Next** for each read. You can confirm the results offline or pause. |
+| Saves verified knowledge and check status for Memory Watch and Storage Watch in the protected data folder. | A daily check, or **Check now**. Only newer compatible data replaces a pack. | **Settings → Advanced → Knowledge updates** controls automatic checks. |
+| Clears each account's Storage Watch setup and previous backup, including usage answers and agent reviews. Keeps Memory Watch, reports, knowledge and network choices. | Once per successful beta installation, including a reinstall, when that account next opens Storage Watch. | The beta installer warns before continuing. A silent beta install requires `/ACKSTORAGERESET`. |
+| Storage Watch compares the app and desktop accounts before opening an inventory. It reads local drive and Linux registration details, then Windows installation records and known locations. It saves progress and evidence in the protected data folder. | Each read follows a notice. A mismatch or an unknown account prevents opening the inventory. | Choose **Next** for each read. You can confirm the results offline or pause. |
 | Keeps one previous Storage Watch record per account in the protected data folder, replacing any older backup. Memory Watch settings and reports stay as they are. | Only after a separate confirmation. | Choose **Start again** for a confirmed or unreadable record. |
-| Prepares a Storage Watch prompt with an opaque request ID and installation evidence. It omits paths, drive letters, usage answers and account information. The app makes no agent connection. | Once you choose an eligible tool and acknowledge plan usage. | You review and transfer the text yourself. The app treats the reply as untrusted data. A reply cannot run a command or change a setting. |
+| Prepares a Storage Watch prompt with an opaque request ID and installation method evidence. New requests omit dates, paths, drive letters, usage answers and account information. The app makes no agent connection. | Once you choose an eligible tool and acknowledge plan usage. | You review and transfer the text yourself. The app treats the reply as untrusted data. A reply cannot run a command or change a setting. |
 | Starts its own real-time kernel ETW session (process starts and exits) and restarts it if it is stopped | Always, while running | Running PoolWatch |
 | Records a WPR trace (`wpr.exe`, instance "PoolWatch": kernel pool events, optionally Kernel-File and CPU sampling), at most 5 minutes; may end its own stuck `wpr.exe`, never someone else's recording | **Capture now** (tray menu), or on a pool alert when automatic captures are on (off by default; at most one an hour, never while the PC is saturated or in use); a headless run with `--capture-now` | The menu item, the setting, or the command line |
 | Empties the standby list (`NtSetSystemInformation`, after enabling SeProfileSingleProcessPrivilege in its own token); no file or process is touched | **Clear now**, the automatic clear (off until you turn it on in setup or Settings), the "lag before / after a clear" experiment; a headless run with `--clear-cache` | The button, the setting, starting the experiment, or the command line |
@@ -478,7 +482,8 @@ after an upgrade has **Done** in its place), so setup guards it against a press 
 - Once a release is published, the release workflow signs SLSA build provenance for its files (the setup, both zips and
   `SHA256SUMS.txt`) through GitHub's artifact attestations: a short-lived Sigstore certificate issued for that workflow
   run, so there is no signing key to keep or steal. GitHub keeps the attestation, and the release carries it too, as
-  `PoolWatch-<tag>.intoto.jsonl` ([how to check a file against it](docs/TECHNICAL.md#verify-a-release)).
+  `AI-Dev-Companion-<tag>.intoto.jsonl` from beta 3, previously `PoolWatch-<tag>.intoto.jsonl`
+  ([how to check a file against it](docs/TECHNICAL.md#verify-a-release)).
 
 ## Known limitations
 

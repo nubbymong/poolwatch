@@ -5,50 +5,56 @@ This guide covers the opt-in AI Dev Companion preview. For the stable interface,
 
 ## Storage Watch
 
-In beta 2, **Memory Watch** is the familiar PoolWatch view. Open **Storage Watch** from Simple or Advanced
-to review coding tools installed on this PC. You can go straight to setup, keep coding during both checks
-and finish offline. Your memory rules stay in effect if you pause and return later.
+> **Installing or reinstalling beta 3 resets Storage Watch.** The next time each Windows account
+> opens Storage Watch, its previous setup, backup, installation list, current use answers and agent
+> reviews are cleared. Memory Watch settings, recorded changes and reports stay as they are.
 
-Storage Watch needs to run under the same Windows account as your desktop. If someone else entered their
-administrator credentials, the app leaves their saved inventory and your setup alone.
+Open **Storage Watch** from Simple or Advanced. **Memory Watch** keeps running throughout.
+You can leave your coding tools open. Neither check goes through your projects or temporary folders.
+If someone else entered their administrator credentials, reopen the app with the same Windows account
+as your desktop before starting setup.
 
-**Check for knowledge updates** gets the latest approved rules for recognising tools. This is a separate
-choice from app updates. The button contacts GitHub and sends no details about your PC. If you are offline,
-the rules you already have still work. Updating the rules leaves your saved results alone and never starts
-a scan. Before confirming your list, you can go back and choose **Check again** to use newer rules.
+1. **Review your environment.** Read the notice and choose **Next**. Review the local drives, file systems
+   and Linux registrations Windows reports. The app leaves Linux, virtual machines and containers alone.
+   An unlabelled Windows volume can appear as **Windows (system drive)**. This does not rename the drive.
+2. **Find installed coding tools.** The next notice explains the check. Choose **Next** to read Windows
+   installation records and check known app locations. A desktop app and a command-line tool can use
+   different installers and drives. The drive shown is where that copy is installed. Projects can be anywhere.
+3. **Confirm your list.** Check the installations and any gaps, then choose **Confirm**. You can finish
+   offline, even with an empty list. Storage Watch makes no assumptions about which tools you still use.
+   File dates, registrations and updates cannot reliably tell you when you first installed a tool.
 
-1. **Check the environment.** Read the notice and choose **Next** to list local Windows drives, their file
-   systems and existing registrations for Linux on Windows. The app leaves Linux, virtual machines and
-   containers alone.
-2. **Find installed tools.** Choose **Next** after the second notice. The app checks installation records and
-   a short list of known locations. A desktop app and its command-line tool can have different installation
-   methods and drives. The drive shows where that copy is installed. Projects can be anywhere.
-3. **Record current use.** Mark the tools you still use. An inactive copy stays on the list. Using a tool
-   does not tell the app whether you pay for it or have access to a particular model.
-4. **Review the evidence.** You can go straight to the local results, even if the list is empty.
-   If you use a detected Codex CLI or Claude Code CLI, you can also ask it to review each copy’s method
-   and dated clues. This can count towards your plan. Check the suggested model and effort in your own
-   session. Preview the request, send it yourself and paste the reply back into Storage Watch.
-   If you pause, you can use the original reply when you return. Changing the agent or your answers
-   invalidates a pending request.
-5. **Confirm the inventory and timeline.** Check the dated clues and any agent suggestions before saving.
-   A date can reflect a repair, update or file copy. The first installation date may remain unknown.
+**Back** takes you to the page you came from. **Save for later** lets you pick up where you left off.
+You can pause, close the app and restart Windows without losing saved progress. Choose **Start again** to
+repeat a confirmed check or recover from an unreadable setup. This asks first and keeps one backup of
+the current Storage Watch record, replacing any earlier backup for the account.
 
-If saved results won’t open, try **Check for knowledge updates** first. After an update, close and reopen
-Storage Watch to retry your saved setup.
+### Optional review by copy and paste
 
-Choose **Start again** to repeat a confirmed check or recover from an unreadable setup. Confirming this
-choice keeps one backup of the current Storage Watch record, replacing any older backup for this account.
-Memory Watch settings and reports stay as they are.
+If Storage Watch detects Codex CLI or Claude Code CLI, you can ask it to review the installation
+method. It can flag a weak match as unknown. It cannot investigate your PC or establish installation dates.
+This can count towards your plan. Check the model and effort in your own session. Preview the request,
+send it yourself and paste the reply back into Storage Watch. Using the local results requires no agent.
+The app asks before discarding an answer. It keeps accepted findings locally and never saves raw pasted text.
 
 An optional agent request contains a random review identifier, each copy’s short reference, product and variant,
-the installation method and how certain it is, and the types and dates of the evidence. It leaves out
+the proposed installation method, its confidence and supporting evidence types. It leaves out dates,
 drive letters, paths, account details and your usage answers. You control what goes to your provider.
 Use a fresh session with file and command tools turned off. The agent only needs the supplied text.
 
-This check can miss portable tools, custom locations and tools inside Linux or virtual machines. A partial
+The local check can miss portable tools, custom locations and tools inside Linux or virtual machines. A partial
 result means some checks could not finish. Confirmation saves the reviewed snapshot. It cannot prove that
-every installation was found. This beta does not monitor new installations, search projects or delete files.
+every installation was found. This beta does not monitor new installations, search projects or delete project files.
+
+### Knowledge updates
+
+Open **Settings → Advanced → Knowledge updates** to check the version and last successful check for
+each watch, choose **Check now** or turn daily checks off. These checks contact GitHub. They send no
+installation list or usage answers. New installs start with daily checks on. If release notices were
+off before this upgrade, automatic knowledge checks start off too. The two choices are then independent.
+
+You can work offline with the last accepted rules. Updates never start a search or rewrite saved
+results. If saved results need a newer catalogue, check for updates, then reopen Storage Watch.
 
 <a id="at-first-start-set-up-poolwatch"></a>
 

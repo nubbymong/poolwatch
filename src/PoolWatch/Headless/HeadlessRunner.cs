@@ -29,7 +29,7 @@ internal static class HeadlessRunner
         log.EchoToConsole = true;
         var settings = LoadSettings(opt, paths);
         log.Info($"PoolWatch {typeof(HeadlessRunner).Assembly.GetName().Version} headless; out={paths.OutDir ?? paths.DataRoot}; interval={settings.SampleIntervalSeconds}s; duration={opt.DurationSeconds?.ToString() ?? "unbounded"}");
-        LogKnowledgeProblems(log);
+        LogKnowledgeProblems(log, new KnowledgeUpdates(paths).MemoryKnowledge());
 
         using var stopRequested = new ManualResetEventSlim();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopRequested.Set(); };
@@ -196,9 +196,10 @@ internal static class HeadlessRunner
     }
 
     /// <summary>At start-up (headless and the tray app): each knowledge pack left out, and why, once in the log.</summary>
-    internal static void LogKnowledgeProblems(Log log)
+    internal static void LogKnowledgeProblems(Log log, Core.Knowledge.KnowledgeBase? knowledge = null)
     {
-        foreach (var problem in Core.Knowledge.KnowledgeBase.Embedded().Problems) log.Info("knowledge pack left out: " + problem);
+        foreach (var problem in (knowledge ?? Core.Knowledge.KnowledgeBase.Embedded()).Problems)
+            log.Info("knowledge pack left out: " + problem);
     }
 
     internal static Settings LoadSettings(CommandLineOptions opt, AppPaths paths)

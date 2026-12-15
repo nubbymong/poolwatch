@@ -45,7 +45,7 @@ $arguments = @("/DAppVersion=$version", "/DPublishDir=$stage", "/O$Out")
 if ($SignTool) { $arguments += '/DSign', ('/Spwsign=$q' + $SignTool + '$q sign /fd sha256 /tr http://ts.ssl.com /td sha256 /sha1 ' + $Thumbprint + ' $f') }
 & "$inno\ISCC.exe" @arguments "$PSScriptRoot\PoolWatch.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed (exit $LASTEXITCODE)" }
-$setup = Join-Path $Out "PoolWatch-v$version-setup-win-x64.exe"
+$setup = Join-Path $Out "AI-Dev-Companion-v$version-setup-win-x64.exe"
 if (-not (Test-Path $setup)) { throw "The setup was not made: $setup" }
 # Its version info: the file version, as numbers and as text, is the Version above without a pre-release suffix, and
 # the copyright is LICENSE's line. Inno Setup writes each text over a fixed run of spaces in its setup and keeps the rest

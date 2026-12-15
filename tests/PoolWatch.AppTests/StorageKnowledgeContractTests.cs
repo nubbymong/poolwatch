@@ -7,10 +7,12 @@ namespace PoolWatch.AppTests;
 
 public sealed class StorageKnowledgeContractTests
 {
-    [Fact]
-    public void DeployedCatalogueIsACompatibleSuccessorOfThePreviousSnapshot()
+    [Theory]
+    [InlineData("storage-2026-12-14.2.json")]
+    [InlineData("storage-2026-12-14.3.json")]
+    public void DeployedCatalogueIsACompatibleSuccessorOfThePreviousSnapshot(string fixture)
     {
-        var previous = ReadCatalogue(Path.Combine("Fixtures", "storage-2026-12-14.2.json"));
+        var previous = ReadCatalogue(Path.Combine("Fixtures", fixture));
         var deployed = ReadCatalogue(StorageInstallationCatalogue.RelativePath);
 
         Assert.True(previous.IsCompatibleSuccessor(deployed),

@@ -721,7 +721,7 @@ public sealed class LauncherTests
         Assert.Contains("foreach ($exe in 'publish/fd/PoolWatch.exe', 'publish/fd/app/PoolWatch.exe', 'publish/sc/PoolWatch.exe', 'publish/sc/app/PoolWatch.exe') {", ci);
         Assert.Contains("if ($signed -lt 4) { throw", ci);
         Assert.Contains("foreach ($exe in 'publish/fd/PoolWatch.exe', 'publish/fd/app/PoolWatch.exe', 'publish/sc/PoolWatch.exe', 'publish/sc/app/PoolWatch.exe',\n" +
-                        "                           'setup/stage/PoolWatch.exe', 'setup/stage/app/PoolWatch.exe', \"setup/PoolWatch-$env:GITHUB_REF_NAME-setup-win-x64.exe\") {", ci);
+                        "                           'setup/stage/PoolWatch.exe', 'setup/stage/app/PoolWatch.exe', \"setup/AI-Dev-Companion-$env:GITHUB_REF_NAME-setup-win-x64.exe\") {", ci);
         // Each zip carries the launcher under both names its program had before 1.0, copied after the installer is built
         // from that folder and every signature is verified, and before the zips are made.
         int copyNames = ci.IndexOf("foreach ($d in 'publish/fd', 'publish/sc') {\n            Copy-Item \"$d/PoolWatch.exe\" \"$d/PoolWatch-selfcontained.exe\"\n", StringComparison.Ordinal);

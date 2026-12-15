@@ -1,11 +1,17 @@
 # Knowledge packs
 
+Memory Watch explanations and Storage Watch recognition rules have separate publication paths. The
+app ships with both packs and can check GitHub daily for newer versions. In **Settings → Advanced →
+Knowledge updates**, see each revision and check status, check now or disable automatic checks.
+A failure in one channel leaves the other usable. Neither check runs a tool, starts discovery, changes
+a saved result or applies a fix. Publishing a pack needs no app release.
+
 ## Storage Watch
 
 The [installation catalogue](../knowledge/storage/installation-catalogue.json) is the source of truth for
 what the app can recognise. Storage Watch reads it as data. Its contents can change without releasing the
-app. The catalogue shipped with the installer works offline. **Check for knowledge updates** is a separate
-choice from release notices. It never starts a local check or changes a saved finding.
+app. The catalogue shipped with the installer works offline. Knowledge checks have a separate setting
+from release notices.
 
 ### Research and evidence
 
@@ -51,7 +57,7 @@ can put the CLI outside npm. A shared Node executable alone would identify neith
 
 Editor extensions, nonstandard prefixes, portable copies, custom locations, other accounts and guests can
 be missed. WSL registration does not establish an installation inside Linux. See the
-[technical notes](TECHNICAL.md#storage-watch-in-beta-2) for file and date limits.
+[technical notes](TECHNICAL.md#storage-watch-in-beta-3) for file and date limits.
 
 The catalogue contains the WSL labels, evidence meanings and recommended model and effort for the
 supported review tools. A pack cannot add a new way to read Windows, start a tool, expand the set of
@@ -62,9 +68,17 @@ An optional top-level `metadata` object can hold descriptive information that ha
 Keep every behaviour field explicit. Ignoring an unfamiliar condition could otherwise make a rule match
 too many copies. A new kind of condition needs an updated reader.
 
-The compatibility tests compare the deployed file with the previous catalogue in the test fixtures
-and reload a saved setup. The first reference is the beta 2 development catalogue from commit
-`0a21670`. Beta 1 had no Storage Watch catalogue. When preparing a later version, retain compatibility
+OpenCode desktop has used more than one Windows installation folder.
+[Its build configuration](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/desktop/electron-builder.config.ts) also includes a command-line binary.
+Finding that bundled binary alone does not establish a separate CLI installation.
+[Google distributes Antigravity in several forms](https://antigravity.google/download/?os=windows).
+[An older IDE and the later app have shared an installation folder](https://discuss.ai.google.dev/t/antigravity-2-0-installer-breaks-existing-ide-install/145665).
+The shared path is labelled **App or earlier IDE**. The standalone IDE and CLI have distinct targets.
+These path matches cannot tell us whether a user installed via a store, package manager or downloaded setup.
+
+The compatibility tests compare the deployed file with two test fixtures and reload a saved setup.
+They cover the beta 2 development catalogue from commit `0a21670` and the released beta 2 catalogue
+from `4189566`. Beta 1 had no Storage Watch catalogue. When preparing a later version, retain compatibility
 with the last shipped catalogue and any independently published rules. Use a copy from the previous tag
 as the next reference. Keep earlier saved-data tests for formats still supported.
 
@@ -122,6 +136,27 @@ When the evidence on a PC matches a pack, PoolWatch:
 A pack only explains. It holds plain text, pool tags, program names, numbers and links to read, never a command, a path
 or anything PoolWatch would run, and it cannot make PoolWatch suggest or change anything: whether a suggestion appears
 is decided by PoolWatch's own rules, the same with or without packs.
+
+### Publish a Memory Watch snapshot
+
+Follow the [storage approval process](#publish-knowledge-independently) with these substitutions.
+
+1. Review the full set of top-level `knowledge/*.json` issue files. Exclude `schema.json` and all
+   subdirectories. In ordinal filename order, put the JSON objects in the `issues` array of
+   `knowledge/memory/snapshot.json`. The other two fields are `"schemaVersion":1` and a string
+   `revision` in `YYYY-MM-DD.N` form, higher than the bundled revision and any prior publication.
+   Write UTF-8 without a BOM using LF line endings. Hash the exact staged Git blob. A partial
+   list replaces the whole set, so check the issue IDs before approving.
+2. The owner signs a commit with the subject
+   `Approve AI Dev Companion memory knowledge <digest>`. Use the lowercase SHA-256 of that snapshot.
+   Storage approvals cannot authorise Memory Watch updates or vice versa.
+3. Publish the signed commit identifier in `knowledge/memory/approved.json` on main, using
+   `{"commit":"<sha>"}` with the full 40 lowercase hex digits. Until that pointer exists the
+   app uses the last accepted copy or the bundled set. A pointer alone cannot approve new data.
+4. Check both revisions and the offline result on a test machine. The protected
+   `memory-knowledge.pack` cache is independent of `storage-knowledge.pack`. The complete snapshot
+   must fit within 128 KiB and contain at most 100 issues. One invalid issue, repeated ID or
+   unsupported rule rejects the entire download. Correct a published mistake with a higher revision.
 
 ## The packs that ship
 
@@ -231,4 +266,5 @@ PoolWatch runs as administrator, so it reads each pack as untrusted, even though
   condition and match on the rest of the rule alone;
 - a pack that fails a check is left out whole, with the reason in the log; the other packs are not affected.
 
-These Memory Watch packs still ship inside the app. The Storage Watch update does not replace them.
+The rules above describe the embedded fallback. Downloaded snapshots also reject unsupported fields
+and conditions as a unit. The app controls which actions it offers.

@@ -192,6 +192,14 @@ public sealed class Settings
     /// </summary>
     [Description("Tell me when a new version is out. Checks GitHub once a day; information only, nothing is downloaded or installed. On by default. Applied when you save.")]
     public bool CheckForUpdates { get; set; } = true;
+
+    private volatile bool _checkForKnowledgeUpdates = true;
+    [Browsable(false)] // Advanced Settings has a dedicated knowledge updates panel.
+    public bool CheckForKnowledgeUpdates
+    {
+        get => _checkForKnowledgeUpdates;
+        set => _checkForKnowledgeUpdates = value;
+    }
     /// <summary>
     /// Which kernel pool notices the tray shows (a growth incident, the non-paged pool over its limit): every one (the
     /// default, also for an older settings.json without it), only those the tray icon shows red (as it opens, or once it
@@ -456,6 +464,8 @@ public sealed class Settings
             if (!Holds(json, "autoClearUrgent")) s.AutoClearUrgent = false;
             s.AutoClearUrgentAsk = false;
         }
+        // Seed old files from their release preference. The next save writes the separate choice.
+        if (!Holds(json, "checkForKnowledgeUpdates")) s.CheckForKnowledgeUpdates = s.CheckForUpdates;
         s.SettingsVersion = CurrentSettingsVersion;
         s.Normalize();
         return s;

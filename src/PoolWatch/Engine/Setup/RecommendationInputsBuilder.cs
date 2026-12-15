@@ -101,6 +101,7 @@ internal static class RecommendationInputsBuilder
     internal static RecommendationInputs WithTokenLeakSeen(RecommendationInputs inputs, Core.History.History history, IReadOnlyList<ClearRecord> clears,
         uint? liveForegroundLockTimeout, IEnumerable<ProcessRecord> running)
     {
+        // The shipped token-leak rule decides whether the guard can be offered. Updated knowledge can explain the offer.
         var knowledge = KnowledgeBase.Embedded();
         KnowledgeEvidence evidence;
         lock (history.SyncRoot)

@@ -78,9 +78,9 @@ if (Test-Path $smokeFile) {
              '11-storage-03-memory.png', '11-storage-04-drives.png', '11-storage-05-causes.png',
              '11-storage-06-overview.png', '11-storage-07-invitation.png', '11-storage-08-environment.png',
              '11-storage-09-environmentfacts.png', '11-storage-10-findapps.png', '11-storage-11-installedapps.png',
-             '11-storage-12-currentuse.png', '11-storage-13-agentcheck.png', '11-storage-14-review.png',
+             '11-storage-13-agentcheck.png', '11-storage-14-review.png',
              '11-storage-15-confirmed.png', '11-storage-13-request-preview.png',
-             '11-storage-local-review.png', '11-storage-local-confirmed.png'
+             '11-storage-local-confirmed.png'
     Assert-True ($shots.Count -eq $names.Count) "$($names.Count) screenshots ($($shots -join ', '))"
     # A CHECK-RAN line follows each check the tests pin: CI fails a run that does not print it (ci/expected-checks.txt).
     foreach ($n in $names) {
@@ -148,7 +148,7 @@ if (Test-Path $smokeFile) {
     $form = @($f.settingsForm)
     foreach ($item in 'Start at logon', 'Start AI Dev Companion when I sign in', 'Automatic cache clearing', 'Clear the standby cache automatically',
                       'Deeper capture', 'Deeper automatic captures', 'Token-leak guard', 'Guard against a kernel pool leak in Windows 11 24H2 and 25H2',
-                      'Update notices', 'Tell me when a new version is out.', 'Checks GitHub once a day; information only, nothing is downloaded or installed.',
+                      'Update notices', 'Tell me when a new version is out.', 'Release notices check GitHub daily and never download or install app updates. Daily knowledge checks download Storage Watch rules and Memory Watch explanations from GitHub. See Settings → Advanced → Knowledge updates. If release checks were off, knowledge checks start off too.',
                       'Notifications', 'Advanced...', 'Save', 'Close') {
         Assert-True ($item -in $form) "Settings shows '$item'"
     }

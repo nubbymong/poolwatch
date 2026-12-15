@@ -156,62 +156,6 @@ internal sealed class StorageAppMark : Control
     }
 }
 
-/// <summary>Read-only native tables expose full cells and column names to the keyboard and screen readers.</summary>
-internal sealed class StorageTable : DataGridView
-{
-    private int _measuredWidth, _measuredHeight;
-
-    public StorageTable(SetupScale scale, SetupFonts fonts, string name, (string Text, int Weight)[] columns, string[][] rows)
-    {
-        AccessibleName = name;
-        Font = fonts.Body;
-        BackgroundColor = SetupTheme.Window;
-        BorderStyle = BorderStyle.FixedSingle;
-        GridColor = SetupTheme.Line;
-        ReadOnly = true;
-        AllowUserToAddRows = false;
-        AllowUserToDeleteRows = false;
-        AllowUserToResizeRows = false;
-        AllowUserToResizeColumns = false;
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
-        ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-        EnableHeadersVisualStyles = false;
-        RowHeadersVisible = false;
-        MultiSelect = false;
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        ScrollBars = ScrollBars.Vertical;
-        DefaultCellStyle.BackColor = SetupTheme.Window;
-        DefaultCellStyle.ForeColor = SetupTheme.Ink;
-        DefaultCellStyle.SelectionBackColor = SystemColors.Highlight;
-        DefaultCellStyle.SelectionForeColor = SystemColors.HighlightText;
-        DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        DefaultCellStyle.Padding = new Padding(scale.S(5), scale.S(4), scale.S(5), scale.S(4));
-        AlternatingRowsDefaultCellStyle.BackColor = SetupTheme.Soft;
-        ColumnHeadersDefaultCellStyle.BackColor = SetupTheme.Soft;
-        ColumnHeadersDefaultCellStyle.ForeColor = SetupTheme.Ink;
-        ColumnHeadersDefaultCellStyle.Font = fonts.Bold;
-        ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        foreach (var (header, weight) in columns)
-            Columns.Add(new DataGridViewTextBoxColumn { HeaderText = header, FillWeight = weight, SortMode = DataGridViewColumnSortMode.NotSortable });
-        foreach (var row in rows) Rows.Add(row);
-        ClearSelection();
-    }
-
-    public int MeasureHeight(int width)
-    {
-        if (width == _measuredWidth) return _measuredHeight;
-        Width = width;
-        AutoResizeColumnHeadersHeight();
-        AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders);
-        var heights = Rows.Cast<DataGridViewRow>().Select(row => row.Height).ToArray();
-        // Read at least one complete row when it wraps at higher scaling. Larger grids scroll after the first few rows.
-        int visible = Math.Max(heights.Take(6).Sum(), heights.DefaultIfEmpty(RowTemplate.Height).Max());
-        _measuredWidth = width;
-        return _measuredHeight = ColumnHeadersHeight + visible + 2;
-    }
-}
-
 internal sealed class StorageHeading : TextBlock
 {
     public StorageHeading()

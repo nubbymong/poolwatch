@@ -20,6 +20,8 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     private const string PointerUrl = Repo + "/contents/knowledge/storage/approved.json?ref=main";
     private const string ApprovalUrl = Repo + "/commits?sha=" + Sha + "&per_page=1";
     private const string PackUrl = Repo + "/contents/knowledge/storage/installation-catalogue.json?ref=" + Sha;
+    private const string MemoryPointer = Repo + "/contents/knowledge/memory/approved.json?ref=main";
+    private const string MemoryPackUrl = Repo + "/contents/knowledge/memory/snapshot.json?ref=" + Sha;
     private const string Raw = "application/vnd.github.raw+json";
     private const string Json = "application/vnd.github+json";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "pw-storage-packs-" + Guid.NewGuid().ToString("N"));
@@ -29,8 +31,147 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         _paths = new AppPaths(Path.Combine(_root, "data"), outDir: null, secure: false);
 
     private string CacheFile => Path.Combine(_paths.DataRoot, StorageCatalogueUpdates.CacheName);
+    private string MemoryFile => Path.Combine(_paths.DataRoot, "memory-knowledge.pack");
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public async Task KnowledgeChannelsCheckIndependentlyAndReopenOffline()
+    {
+        var when = new DateTimeOffset(2037, 3, 15, 12, 0, 0, TimeSpan.Zero);
+        byte[] snapshot = MemoryPack(Compatible);
+        var storage = ForPack(Pack(Future), invalid: "author");
+        var memory = ForPack(snapshot, memory: true);
+        var responses = new Queue<FakeHttp>([storage, memory]);
+        var updates = new KnowledgeUpdates(_paths, () => responses.Dequeue(), _ => true, () => when);
+        string proof = Path.Combine(_paths.DataRoot, "saved-example.json");
+        File.WriteAllText(proof, "saved");
+
+        Assert.NotNull(updates.ReadStatus(KnowledgeKind.Storage).Revision);
+        Assert.Null(updates.ReadStatus(KnowledgeKind.Memory).LastSuccessfulCheckUtc);
+        Assert.Empty(storage.Requests);
+        Assert.Empty(memory.Requests);
+
+        Assert.Equal(KnowledgeOutcome.Unavailable, (await updates.CheckAsync(KnowledgeKind.Storage, default)).Outcome);
+        Assert.False(File.Exists(CacheFile));
+        var accepted = await updates.CheckAsync(KnowledgeKind.Memory, default);
+        Assert.Equal(new KnowledgeStatus(Compatible, when, KnowledgeOutcome.Installed), accepted);
+        Assert.Equal((MemoryPointer, Raw), memory.Requests[0]);
+        Assert.Equal((ApprovalUrl, Json), memory.Requests[1]);
+        Assert.Equal((MemoryPackUrl, Raw), memory.Requests[2]);
+        Assert.Equal("example-memory-issue", Assert.Single(updates.MemoryKnowledge().Entries).Id);
+        Assert.Equal(snapshot, File.ReadAllBytes(MemoryFile)[^snapshot.Length..]);
+        Assert.Equal("saved", File.ReadAllText(proof));
+
+        var offline = new FakeHttp(_ => throw new HttpRequestException("offline example"));
+        var reopened = Knowledge(offline);
+        Assert.Equal(Compatible, reopened.MemoryKnowledge().Revision);
+        Assert.Empty(offline.Requests);
+        Assert.Equal(when, reopened.ReadStatus(KnowledgeKind.Memory).LastSuccessfulCheckUtc);
+        Assert.Equal(new KnowledgeStatus(Compatible, when, KnowledgeOutcome.Unavailable),
+            await reopened.CheckAsync(KnowledgeKind.Memory, default));
+        Assert.Null(reopened.ReadStatus(KnowledgeKind.Storage).LastSuccessfulCheckUtc);
+    }
+
+    [Theory]
+    [InlineData("storage approval")]
+    [InlineData("storage body")]
+    [InlineData("digest mismatch")]
+    [InlineData("same revision with different bytes")]
+    [InlineData("replay")]
+    public async Task MemoryRejectsInvalidApprovalBodyAndReplay(string invalid)
+    {
+        await Knowledge(ForPack(MemoryPack(Compatible), memory: true)).CheckAsync(KnowledgeKind.Memory, default);
+        byte[] accepted = File.ReadAllBytes(MemoryFile);
+        byte[] candidate = MemoryPack(invalid == "replay" ? Older : Future);
+        if (invalid == "same revision with different bytes") candidate = [.. MemoryPack(Compatible), (byte)' '];
+        var handler = ForPack(invalid == "storage body" ? Pack(Future) : candidate, memory: true,
+            storageApproval: invalid == "storage approval",
+            served: invalid == "digest mismatch" ? MemoryPack(Compatible) : null);
+        var rejected = await Knowledge(handler).CheckAsync(KnowledgeKind.Memory, default);
+
+        Assert.Equal(KnowledgeOutcome.Unavailable, rejected.Outcome);
+        Assert.Equal(Compatible, rejected.Revision);
+        Assert.Equal(accepted, File.ReadAllBytes(MemoryFile));
+        if (invalid == "storage approval") Assert.DoesNotContain((MemoryPackUrl, Raw), handler.Requests);
+    }
+
+    [Fact]
+    public async Task AnInvalidMemoryApprovalDoesNotBlockStorageAndTheSameMemoryBytesAreCurrent()
+    {
+        byte[] approved = MemoryPack(Compatible);
+        var responses = new Queue<FakeHttp>([
+            ForPack(approved, invalid: "committer", memory: true),
+            ForPack(Pack(Future)),
+            ForPack(approved, memory: true),
+            ForPack(approved, memory: true),
+        ]);
+        var updates = new KnowledgeUpdates(_paths, () => responses.Dequeue(), _ => true, () => DateTimeOffset.UtcNow);
+        Assert.Equal(KnowledgeOutcome.Unavailable, (await updates.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        Assert.Null(updates.ReadStatus(KnowledgeKind.Memory).LastSuccessfulCheckUtc);
+        Assert.Equal(KnowledgeOutcome.Installed, (await updates.CheckAsync(KnowledgeKind.Storage, default)).Outcome);
+        Assert.Equal(Future, updates.ReadStatus(KnowledgeKind.Storage).Revision);
+        Assert.Equal(KnowledgeOutcome.Installed, (await updates.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        var snapshot = updates.MemoryKnowledge();
+        Assert.Equal(KnowledgeOutcome.Current, (await updates.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        Assert.Same(snapshot, updates.MemoryKnowledge());
+        Assert.Equal(KnowledgeOutcome.Installed, updates.ReadStatus(KnowledgeKind.Storage).Outcome);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DamagedMemoryCacheFallsBackAndOnlyAnIntactFloorAllowsRecovery(bool header)
+    {
+        await Knowledge(ForPack(MemoryPack(Compatible), memory: true)).CheckAsync(KnowledgeKind.Memory, default);
+        byte[] damaged = File.ReadAllBytes(MemoryFile);
+        damaged[header ? 0 : damaged.Length - 1] ^= 1;
+        File.WriteAllBytes(MemoryFile, damaged);
+        var stale = Knowledge(ForPack(MemoryPack(Compatible), memory: true));
+        Assert.Equal(PoolWatch.Core.Knowledge.KnowledgeBase.Embedded().Revision, stale.MemoryKnowledge().Revision);
+        Assert.Equal(KnowledgeOutcome.Unavailable, (await stale.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        Assert.Equal(damaged, File.ReadAllBytes(MemoryFile));
+        var newer = Knowledge(ForPack(MemoryPack(Future), memory: true));
+        var recovered = await newer.CheckAsync(KnowledgeKind.Memory, default);
+        Assert.Equal(header ? KnowledgeOutcome.Unavailable : KnowledgeOutcome.Installed, recovered.Outcome);
+    }
+
+    [Fact]
+    public async Task CancellationAndAnInterruptedMemoryWritePreserveThePreviousSnapshot()
+    {
+        await Knowledge(ForPack(MemoryPack(Compatible), memory: true)).CheckAsync(KnowledgeKind.Memory, default);
+        byte[] accepted = File.ReadAllBytes(MemoryFile);
+        using var stop = new CancellationTokenSource();
+        var cancelling = ForPack(MemoryPack(Future), memory: true, beforePack: _ =>
+        {
+            stop.Cancel();
+            return Task.CompletedTask;
+        });
+        Assert.Equal(KnowledgeOutcome.Cancelled, (await Knowledge(cancelling).CheckAsync(KnowledgeKind.Memory, stop.Token)).Outcome);
+        Assert.Equal(accepted, File.ReadAllBytes(MemoryFile));
+        var interrupted = Knowledge(ForPack(MemoryPack(Future), memory: true), entry =>
+            NoFollow.FinalPath(entry)?.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) != true);
+        Assert.Equal(KnowledgeOutcome.Unavailable, (await interrupted.CheckAsync(KnowledgeKind.Memory, default)).Outcome);
+        Assert.Equal(accepted, File.ReadAllBytes(MemoryFile));
+        Assert.Empty(Directory.GetFiles(_paths.DataRoot, "*.tmp"));
+    }
+
+    private KnowledgeUpdates Knowledge(FakeHttp handler, Func<SafeFileHandle, bool>? protectedEntry = null) =>
+        new(_paths, () => handler, protectedEntry ?? (_ => true), () => DateTimeOffset.UtcNow);
+
+    private static byte[] MemoryPack(string revision) => Encoding.UTF8.GetBytes("""
+        {
+          "schemaVersion": 1, "revision": "REVISION", "issues": [{
+            "format": 1,
+            "id": "example-memory-issue",
+            "title": "An example issue",
+            "explanation": "What happened.",
+            "workaround": "What helps.",
+            "evidence": [{ "tagGrowth": { "tags": ["Eg01"], "name": "example records", "minMBPerHour": 10 } }],
+            "links": [{ "title": "Example report", "url": "https://github.com/example/repository" }]
+          }]
+        }
+        """.Replace("REVISION", revision, StringComparison.Ordinal));
 
     [Fact]
     public async Task ViewingTheCurrentVersionIsOfflineUntilAnExplicitCheck()
@@ -304,7 +445,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task AnApprovedPackCanNarrowDetectionConfidenceAndDateGuidance()
+    public async Task AnApprovedPackCanNarrowDetectionConfidenceWithoutSharingWeakerClues()
     {
         byte[] initial = Pack(Compatible);
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(initial)).CheckAsync(default)).Outcome);
@@ -327,6 +468,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         var row = Assert.Single(inventory.Rows, installation => installation.VariantId == "v04");
         Assert.Equal("Unknown", row.Method);
         Assert.Equal(MethodEvidence.Unknown, row.Confidence);
+        Assert.Contains(row.Evidence, fact => fact.Kind == "GlobalPackage");
 
         var state = new StorageBaseline
         {
@@ -336,9 +478,23 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
             Agent = AgentChoice.Codex,
             Usage = new() { ["v04"] = ToolUse.InUse },
         };
-        var grant = Assert.IsType<StorageReviewGrant>(StorageReview.Consent(state, confirmed: true).ReviewGrant);
-        var registration = Assert.Single(grant.EvidenceGuide, guide => guide.Kind == "RegistrationDate");
-        Assert.Equal("registration", Assert.Single(registration.Events));
+        var consent = StorageReview.Consent(state, confirmed: true);
+        var grant = Assert.IsType<StorageReviewGrant>(consent.ReviewGrant);
+        Assert.Empty(grant.EvidenceGuide);
+        string prompt = StorageReview.BuildPrompt(consent);
+        Assert.DoesNotContain("RegistrationDate", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("GlobalPackage", prompt[(prompt.LastIndexOf('\n') + 1)..], StringComparison.Ordinal);
+        var previewed = StorageReview.MarkPreviewed(consent, consent.RequestId);
+        string local = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            version = 2,
+            requestId = previewed.RequestId,
+            findings = inventory.Rows.Select(item => new { id = item.Id, method = "Unknown", basis = "None" }),
+        });
+        Assert.True(StorageReview.TryRead(previewed, local, out _, out var error), error);
+        string fabricated = local.Replace($"\"id\":\"{row.Id}\",\"method\":\"Unknown\",\"basis\":\"None\"",
+            $"\"id\":\"{row.Id}\",\"method\":\"npm\",\"basis\":\"GlobalPackage\"", StringComparison.Ordinal);
+        Assert.False(StorageReview.TryRead(previewed, fabricated, out _, out _));
     }
 
     [Fact]
@@ -625,10 +781,12 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     private static FakeHttp ForPack(byte[] approved, string? invalid = null, byte[]? served = null,
-        Func<CancellationToken, Task>? beforePack = null, Func<string, byte[], HttpContent>? content = null)
+        Func<CancellationToken, Task>? beforePack = null, Func<string, byte[], HttpContent>? content = null,
+        bool memory = false, bool storageApproval = false)
     {
         string digest = Convert.ToHexStringLower(SHA256.HashData(approved));
-        string message = "Approve AI Dev Companion storage knowledge " + digest;
+        string message = (memory && !storageApproval ? "Approve AI Dev Companion memory knowledge " :
+            "Approve AI Dev Companion storage knowledge ") + digest;
         var response = JsonNode.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "StorageCommitFixture.json")))!.AsArray();
         var entry = response[0]!.AsObject();
         var commit = entry["commit"]!.AsObject();
@@ -661,9 +819,11 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
         {
             byte[] body = url switch
             {
-                PointerUrl => Encoding.UTF8.GetBytes("{\"commit\":\"" + Sha + "\"}"),
+                PointerUrl when !memory => Encoding.UTF8.GetBytes("{\"commit\":\"" + Sha + "\"}"),
+                MemoryPointer when memory => Encoding.UTF8.GetBytes("{\"commit\":\"" + Sha + "\"}"),
                 ApprovalUrl => Encoding.UTF8.GetBytes(response.ToJsonString()),
-                PackUrl => served ?? approved,
+                PackUrl when !memory => served ?? approved,
+                MemoryPackUrl when memory => served ?? approved,
                 _ => throw new InvalidOperationException("Unexpected URL"),
             };
             return new HttpResponseMessage(HttpStatusCode.OK)
@@ -716,7 +876,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
             Assert.False(request.Headers.Contains("Referer"));
             var uri = Assert.IsType<Uri>(request.RequestUri);
             Requests.Add((uri.AbsoluteUri, Assert.IsType<string>(Assert.Single(request.Headers.Accept).MediaType)));
-            if (uri.AbsoluteUri == PackUrl && beforePack is not null) await beforePack(token);
+            if ((uri.AbsoluteUri is PackUrl or MemoryPackUrl) && beforePack is not null) await beforePack(token);
             return reply(uri.AbsoluteUri);
         }
     }
