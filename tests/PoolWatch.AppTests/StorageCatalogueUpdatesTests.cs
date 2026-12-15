@@ -276,6 +276,20 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task ABadPreparationFieldCannotReplaceTheApprovedCatalogue()
+    {
+        byte[] accepted = Pack(Compatible);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(accepted)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
+        byte[] changed = Pack(Future, document => document["metadata"]!["preparation"]!["caches"]![0]!["envVar"] = "USERPROFILE");
+        var updates = Updates(ForPack(changed));
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await updates.CheckAsync(default)).Outcome);
+        Assert.Equal(Compatible, Current(updates));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
+        Assert.Equal("2026-12-15.1", updates.Current(new StorageDiscoveryBudget(default))?.Preparation?.Revision);
+    }
+
+    [Fact]
     public async Task MetadataMustBeAnObjectWhenPresent()
     {
         byte[] pack = Pack(Compatible, document => document["metadata"] = "Example text");

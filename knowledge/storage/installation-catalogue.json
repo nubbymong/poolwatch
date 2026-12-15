@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": "2026-12-14.3",
+  "revision": "2026-12-15.1",
   "wslVersions": [
     {
       "version": 1,
@@ -447,5 +447,447 @@
         "https://docs.npmjs.com/cli/v11/configuring-npm/folders/"
       ]
     }
-  ]
+  ],
+  "metadata": {
+    "preparation": {
+      "format": 1,
+      "revision": "2026-12-15.1",
+      "harnesses": [
+        {
+          "id": "claude-code",
+          "displayName": "Claude Code",
+          "markers": ["%USERPROFILE%\\.claude", "%USERPROFILE%\\.claude.json"],
+          "dataRoots": ["~\\.claude\\projects", "~\\.claude\\file-history", "~\\.claude\\debug"],
+          "cacheRoots": ["%LOCALAPPDATA%\\claude-cli-nodejs"],
+          "worktreeRoots": ["<repo>\\.claude\\worktrees"],
+          "projectMarkers": ["CLAUDE.md", ".claude"],
+          "notes": "Projects, file history and debug logs; chats move with the project path.",
+          "confidence": "confirmed",
+          "variantIds": ["v06"],
+          "diskFiles": []
+        },
+        {
+          "id": "codex",
+          "displayName": "Codex",
+          "markers": ["%USERPROFILE%\\.codex"],
+          "dataRoots": ["~\\.codex\\sessions", "~\\.codex\\archived_sessions", "~\\.codex\\log"],
+          "cacheRoots": [],
+          "worktreeRoots": ["~\\.codex\\worktrees"],
+          "projectMarkers": ["AGENTS.md"],
+          "notes": "Session transcripts; the worktree path needs checking on a real install.",
+          "confidence": "confirmed",
+          "variantIds": ["v04"],
+          "diskFiles": [],
+          "temporaryBehaviour": "Codex keeps temporary helper files in its default local tmp folder."
+        },
+        {
+          "id": "cursor",
+          "displayName": "Cursor",
+          "markers": ["%APPDATA%\\Cursor", "%USERPROFILE%\\.cursor"],
+          "dataRoots": ["%APPDATA%\\Cursor\\User\\workspaceStorage", "%APPDATA%\\Cursor\\User\\globalStorage"],
+          "cacheRoots": ["%LOCALAPPDATA%\\Cursor\\Cache", "%APPDATA%\\Cursor\\CachedData"],
+          "worktreeRoots": ["~\\.cursor\\worktrees"],
+          "projectMarkers": [".cursor", ".cursorrules"],
+          "notes": "Workspace storage and chat databases; never read, only sized.",
+          "confidence": "confirmed",
+          "variantIds": ["v20"],
+          "diskFiles": []
+        },
+        {
+          "id": "vscode",
+          "displayName": "VS Code",
+          "markers": ["%APPDATA%\\Code"],
+          "dataRoots": ["%APPDATA%\\Code\\User\\workspaceStorage"],
+          "cacheRoots": ["%APPDATA%\\Code\\Cache", "%APPDATA%\\Code\\CachedData", "~\\.vscode\\extensions"],
+          "worktreeRoots": [],
+          "projectMarkers": [".vscode"],
+          "notes": "Extensions and caches rebuild; workspace storage is the large part.",
+          "confidence": "confirmed",
+          "variantIds": [],
+          "diskFiles": []
+        },
+        {
+          "id": "windsurf",
+          "displayName": "Windsurf",
+          "markers": ["%APPDATA%\\Windsurf"],
+          "dataRoots": ["%APPDATA%\\Windsurf\\User\\workspaceStorage"],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": [".windsurf"],
+          "notes": "Layout to verify on a real install.",
+          "confidence": "verify",
+          "variantIds": [],
+          "diskFiles": []
+        },
+        {
+          "id": "gemini-cli",
+          "displayName": "Gemini CLI",
+          "markers": ["%USERPROFILE%\\.gemini"],
+          "dataRoots": ["~\\.gemini"],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": ["GEMINI.md"],
+          "notes": "Single data folder; layout to verify.",
+          "confidence": "verify",
+          "variantIds": ["v19"],
+          "diskFiles": []
+        },
+        {
+          "id": "opencode",
+          "displayName": "opencode",
+          "markers": ["%LOCALAPPDATA%\\opencode", "~\\.local\\share\\opencode"],
+          "dataRoots": ["%LOCALAPPDATA%\\opencode"],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": ["AGENTS.md", ".opencode"],
+          "notes": "Two candidate roots; confirm which this build uses.",
+          "confidence": "verify",
+          "variantIds": ["v09"],
+          "diskFiles": []
+        },
+        {
+          "id": "aider",
+          "displayName": "Aider",
+          "markers": ["%USERPROFILE%\\.aider"],
+          "dataRoots": ["~\\.aider"],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": [".aider.chat.history.md"],
+          "notes": "Most history sits in the project folder, not the data root.",
+          "confidence": "verify",
+          "variantIds": [],
+          "diskFiles": []
+        },
+        {
+          "id": "copilot",
+          "displayName": "GitHub Copilot",
+          "markers": ["%APPDATA%\\Code\\User\\globalStorage\\github.copilot"],
+          "dataRoots": ["%APPDATA%\\Code\\User\\globalStorage\\github.copilot"],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": [],
+          "notes": "An extension, not a separate app; shares VS Code's folders.",
+          "confidence": "verify",
+          "variantIds": ["v07", "v13"],
+          "diskFiles": []
+        },
+        {
+          "id": "ollama",
+          "displayName": "Ollama",
+          "markers": ["%USERPROFILE%\\.ollama"],
+          "dataRoots": ["~\\.ollama\\models"],
+          "cacheRoots": ["%LOCALAPPDATA%\\Ollama"],
+          "worktreeRoots": [],
+          "projectMarkers": [],
+          "notes": "Models are large single files; layers are shared between models.",
+          "confidence": "confirmed",
+          "variantIds": [],
+          "diskFiles": []
+        },
+        {
+          "id": "lmstudio",
+          "displayName": "LM Studio",
+          "markers": ["%USERPROFILE%\\.lmstudio"],
+          "dataRoots": ["~\\.lmstudio\\models"],
+          "cacheRoots": ["~\\.cache\\lm-studio"],
+          "worktreeRoots": [],
+          "projectMarkers": [],
+          "notes": "Two candidate model folders; confirm on a real install.",
+          "confidence": "verify",
+          "variantIds": [],
+          "diskFiles": []
+        },
+        {
+          "id": "docker",
+          "displayName": "Docker Desktop",
+          "markers": ["%LOCALAPPDATA%\\Docker"],
+          "dataRoots": [],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": ["Dockerfile", "compose.yaml", "docker-compose.yml"],
+          "notes": "The virtual disk is measured as one file; nothing inside it is read.",
+          "confidence": "confirmed",
+          "variantIds": [],
+          "diskFiles": ["%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx", "%LOCALAPPDATA%\\Docker\\wsl\\data\\ext4.vhdx"]
+        },
+        {
+          "id": "wsl",
+          "displayName": "WSL",
+          "markers": ["%LOCALAPPDATA%\\wsl"],
+          "dataRoots": [],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": [],
+          "notes": "Virtual disks only; no Linux folder is walked in this phase.",
+          "confidence": "confirmed",
+          "variantIds": [],
+          "diskFiles": ["%LOCALAPPDATA%\\Packages\\*\\LocalState\\ext4.vhdx"]
+        },
+        {
+          "id": "jetbrains",
+          "displayName": "JetBrains IDEs",
+          "markers": ["%LOCALAPPDATA%\\JetBrains", "%APPDATA%\\JetBrains"],
+          "dataRoots": ["%LOCALAPPDATA%\\JetBrains\\*\\caches"],
+          "cacheRoots": [],
+          "worktreeRoots": [],
+          "projectMarkers": [".idea"],
+          "notes": "Per-product caches rebuild on the next launch.",
+          "confidence": "confirmed",
+          "variantIds": [],
+          "diskFiles": []
+        }
+      ],
+      "tempRoots": [
+        {
+          "id": "user-temp",
+          "path": "%TEMP%",
+          "regenerates": true,
+          "needsAdmin": false
+        },
+        {
+          "id": "windows-temp",
+          "path": "%SystemRoot%\\Temp",
+          "regenerates": true,
+          "needsAdmin": false
+        },
+        {
+          "id": "inet-cache",
+          "path": "%LOCALAPPDATA%\\Microsoft\\Windows\\INetCache",
+          "regenerates": true,
+          "needsAdmin": false
+        },
+        {
+          "id": "wer",
+          "path": "%LOCALAPPDATA%\\Microsoft\\Windows\\WER",
+          "regenerates": true,
+          "needsAdmin": false
+        },
+        {
+          "id": "crash-dumps",
+          "path": "%LOCALAPPDATA%\\CrashDumps",
+          "regenerates": false,
+          "needsAdmin": false
+        },
+        {
+          "id": "update-downloads",
+          "path": "%SystemRoot%\\SoftwareDistribution\\Download",
+          "regenerates": true,
+          "needsAdmin": true
+        },
+        {
+          "id": "delivery-optimization",
+          "path": "%SystemRoot%\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization",
+          "regenerates": true,
+          "needsAdmin": true
+        },
+        {
+          "id": "winre-agent",
+          "path": "%SystemDrive%\\$WinREAgent",
+          "regenerates": false,
+          "needsAdmin": true
+        },
+        {
+          "id": "codex-temp",
+          "path": "%USERPROFILE%\\.codex\\tmp",
+          "regenerates": true,
+          "needsAdmin": false,
+          "harnessId": "codex"
+        }
+      ],
+      "caches": [
+        {
+          "id": "npm",
+          "displayName": "npm",
+          "kind": "package",
+          "envVar": "npm_config_cache",
+          "defaultPath": "%LOCALAPPDATA%\\npm-cache",
+          "sharedStore": false
+        },
+        {
+          "id": "pnpm-store",
+          "displayName": "pnpm store",
+          "kind": "package",
+          "envVar": "PNPM_HOME",
+          "defaultPath": "%LOCALAPPDATA%\\pnpm\\store",
+          "sharedStore": true,
+          "overrideSuffix": "store"
+        },
+        {
+          "id": "yarn-classic",
+          "displayName": "Yarn classic",
+          "kind": "package",
+          "envVar": "YARN_CACHE_FOLDER",
+          "defaultPath": "%LOCALAPPDATA%\\Yarn\\Cache",
+          "sharedStore": false
+        },
+        {
+          "id": "yarn-berry",
+          "displayName": "Yarn Berry",
+          "kind": "package",
+          "envVar": "YARN_GLOBAL_FOLDER",
+          "defaultPath": "%LOCALAPPDATA%\\Yarn\\Berry",
+          "sharedStore": false
+        },
+        {
+          "id": "bun",
+          "displayName": "Bun",
+          "kind": "package",
+          "envVar": "BUN_INSTALL_CACHE_DIR",
+          "defaultPath": "%USERPROFILE%\\.bun\\install\\cache",
+          "sharedStore": false
+        },
+        {
+          "id": "pip",
+          "displayName": "pip",
+          "kind": "package",
+          "envVar": "PIP_CACHE_DIR",
+          "defaultPath": "%LOCALAPPDATA%\\pip\\Cache",
+          "sharedStore": false
+        },
+        {
+          "id": "uv",
+          "displayName": "uv",
+          "kind": "package",
+          "envVar": "UV_CACHE_DIR",
+          "defaultPath": "%LOCALAPPDATA%\\uv\\cache",
+          "sharedStore": true
+        },
+        {
+          "id": "conda",
+          "displayName": "conda",
+          "kind": "package",
+          "envVar": null,
+          "defaultPath": "%USERPROFILE%\\.conda\\pkgs",
+          "sharedStore": false
+        },
+        {
+          "id": "cargo-registry",
+          "displayName": "Cargo registry",
+          "kind": "package",
+          "envVar": "CARGO_HOME",
+          "defaultPath": "%USERPROFILE%\\.cargo\\registry",
+          "sharedStore": false,
+          "overrideSuffix": "registry"
+        },
+        {
+          "id": "cargo-git",
+          "displayName": "Cargo git checkouts",
+          "kind": "package",
+          "envVar": "CARGO_HOME",
+          "defaultPath": "%USERPROFILE%\\.cargo\\git",
+          "sharedStore": false,
+          "overrideSuffix": "git"
+        },
+        {
+          "id": "go-mod",
+          "displayName": "Go modules",
+          "kind": "package",
+          "envVar": "GOMODCACHE",
+          "defaultPath": "%USERPROFILE%\\go\\pkg\\mod",
+          "sharedStore": false
+        },
+        {
+          "id": "go-build",
+          "displayName": "Go build cache",
+          "kind": "build",
+          "envVar": "GOCACHE",
+          "defaultPath": "%LOCALAPPDATA%\\go-build",
+          "sharedStore": false
+        },
+        {
+          "id": "nuget",
+          "displayName": "NuGet packages",
+          "kind": "package",
+          "envVar": "NUGET_PACKAGES",
+          "defaultPath": "%USERPROFILE%\\.nuget\\packages",
+          "sharedStore": false
+        },
+        {
+          "id": "gradle",
+          "displayName": "Gradle caches",
+          "kind": "build",
+          "envVar": "GRADLE_USER_HOME",
+          "defaultPath": "%USERPROFILE%\\.gradle\\caches",
+          "sharedStore": false,
+          "overrideSuffix": "caches"
+        },
+        {
+          "id": "maven",
+          "displayName": "Maven repository",
+          "kind": "package",
+          "envVar": "MAVEN_USER_HOME",
+          "defaultPath": "%USERPROFILE%\\.m2\\repository",
+          "sharedStore": false,
+          "overrideSuffix": "repository"
+        },
+        {
+          "id": "playwright",
+          "displayName": "Playwright browsers",
+          "kind": "browser",
+          "envVar": "PLAYWRIGHT_BROWSERS_PATH",
+          "defaultPath": "%LOCALAPPDATA%\\ms-playwright",
+          "sharedStore": false
+        },
+        {
+          "id": "puppeteer",
+          "displayName": "Puppeteer browsers",
+          "kind": "browser",
+          "envVar": "PUPPETEER_CACHE_DIR",
+          "defaultPath": "%USERPROFILE%\\.cache\\puppeteer",
+          "sharedStore": false
+        },
+        {
+          "id": "huggingface",
+          "displayName": "Hugging Face",
+          "kind": "model",
+          "envVar": "HF_HUB_CACHE",
+          "defaultPath": "%USERPROFILE%\\.cache\\huggingface",
+          "sharedStore": false
+        },
+        {
+          "id": "ollama-models",
+          "displayName": "Ollama models",
+          "kind": "model",
+          "envVar": "OLLAMA_MODELS",
+          "defaultPath": "%USERPROFILE%\\.ollama\\models",
+          "sharedStore": false
+        },
+        {
+          "id": "lmstudio-models",
+          "displayName": "LM Studio models",
+          "kind": "model",
+          "envVar": null,
+          "defaultPath": "%USERPROFILE%\\.lmstudio\\models",
+          "sharedStore": false
+        },
+        {
+          "id": "jetbrains-caches",
+          "displayName": "JetBrains caches",
+          "kind": "editor",
+          "envVar": null,
+          "defaultPath": "%LOCALAPPDATA%\\JetBrains\\*\\caches",
+          "sharedStore": false
+        },
+        {
+          "id": "vscode-cache",
+          "displayName": "VS Code cache",
+          "kind": "editor",
+          "envVar": null,
+          "defaultPath": "%APPDATA%\\Code\\Cache",
+          "sharedStore": false
+        },
+        {
+          "id": "cursor-cache",
+          "displayName": "Cursor cache",
+          "kind": "editor",
+          "envVar": null,
+          "defaultPath": "%APPDATA%\\Cursor\\Cache",
+          "sharedStore": false
+        }
+      ],
+      "projectMarkers": [".git", "package.json", "pnpm-workspace.yaml", "Cargo.toml", "go.mod", "pyproject.toml", "*.csproj", "*.sln", "pom.xml", "build.gradle", "composer.json", "Gemfile", "CMakeLists.txt", "project.godot", "*.uproject"],
+      "skipNames": [".git", "node_modules", "target", "bin", "obj", ".venv", "venv", "dist", "build", "vendor", ".next", "__pycache__", ".gradle", ".m2"],
+      "repositoryRoots": ["~\\.codex\\worktrees", "~\\.cursor\\worktrees"]
+    }
+  }
 }

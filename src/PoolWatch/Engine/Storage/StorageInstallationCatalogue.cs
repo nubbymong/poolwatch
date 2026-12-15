@@ -1,7 +1,7 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using PoolWatch.Core.Storage;
+using PoolWatch.Core.Storage.Preparation;
 
 namespace PoolWatch.Engine.Storage;
 
@@ -18,7 +18,7 @@ internal sealed class StorageInstallationCatalogue
         MaxDepth = 8
     };
 
-    // The optional metadata object is reserved for information that does not affect app behaviour.
+    // Format 1 readers before Local Preparation accept and ignore this optional metadata object.
     private sealed record Document(int Format, string Revision, StorageInstallationVariant[] Variants, StorageInstallationRule[] Rules,
         StorageWslVersion[] WslVersions, StorageEvidenceGuide[] Evidence, StorageAgentRecommendation[] AgentRecommendations,
         JsonElement Metadata = default);
@@ -31,10 +31,13 @@ internal sealed class StorageInstallationCatalogue
     public IReadOnlyList<StorageInstallationVariant> Variants { get; }
     public IReadOnlyList<StorageInstallationRule> Rules { get; }
     public StorageKnowledge Knowledge { get; }
+    public PreparationSection? Preparation { get; }
 
-    private StorageInstallationCatalogue(Document document, (int DateNumber, int Sequence) version)
+    private StorageInstallationCatalogue(Document document, (int DateNumber, int Sequence) version,
+        PreparationSection? preparation)
     {
         Revision = document.Revision;
+        Preparation = preparation;
         Version = version;
         Variants = Array.AsReadOnly(document.Variants);
         Rules = Array.AsReadOnly(document.Rules);
@@ -66,7 +69,8 @@ internal sealed class StorageInstallationCatalogue
         if (bytes.Length is 0 or > MaxBytes) return null;
         try
         {
-            if (JsonSerializer.Deserialize<Document>(bytes, JsonOptions) is not { Format: 1 } data ||
+            using var json = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 8 });
+            if (json.RootElement.Deserialize<Document>(JsonOptions) is not { Format: 1 } data ||
                 data.Metadata.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object) ||
                 !TryVersion(data.Revision, out var version) || data.Variants is not { Length: > 0 and <= 256 } ||
                 data.Rules is not { Length: > 0 and <= 512 } ||
@@ -93,27 +97,21 @@ internal sealed class StorageInstallationCatalogue
             if (!covered.SetEquals(variants) || !data.AgentRecommendations.All(r => variants.Contains(r.Variant)) ||
                 data.Rules.Where(rule => !rule.Retired).GroupBy(rule => rule.Kind).Any(group => group.Count() > (group.Key == "globalPackage" ? 24 : 16)))
                 return null;
-            return new StorageInstallationCatalogue(data, version);
+            PreparationSection? preparation = null;
+            if (data.Metadata.ValueKind == JsonValueKind.Object && data.Metadata.TryGetProperty("preparation", out var section))
+            {
+                preparation = PreparationSection.Load(Encoding.UTF8.GetBytes(section.GetRawText()), variants);
+                if (preparation is null) return null;
+            }
+            return new StorageInstallationCatalogue(data, version, preparation);
         }
         catch (Exception ex) when (BadJson(ex)) { return null; }
     }
 
     private static string RuleKey(StorageInstallationRule rule) => $"{rule.Kind}|{rule.Identity}|{rule.Target}";
 
-    internal static bool TryVersion(string? revision, out (int DateNumber, int Sequence) version)
-    {
-        version = default;
-        if (revision is not { Length: >= 12 and <= 21 } || revision[10] != '.' || revision[11] == '0' ||
-            !DateOnly.TryParseExact(revision.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-            return false;
-
-        var sequence = revision.AsSpan(11);
-        foreach (char digit in sequence)
-            if (!char.IsAsciiDigit(digit)) return false;
-        if (!int.TryParse(sequence, NumberStyles.None, CultureInfo.InvariantCulture, out int number)) return false;
-        version = (date.DayNumber, number);
-        return true;
-    }
+    internal static bool TryVersion(string? revision, out (int DateNumber, int Sequence) version) =>
+        StorageKnowledge.TryCatalogueVersion(revision, out version);
 
     private static bool ValidId(string? id) => id is { Length: 3 or 4 } && id[0] == 'v' && id != "v00" &&
         char.IsAsciiDigit(id[1]) && char.IsAsciiDigit(id[2]) &&
