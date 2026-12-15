@@ -62,6 +62,22 @@ public sealed class InstallerPagesTests
     /// <summary>A number constant of the script's code, set there once.</summary>
     private static int Number(string constant) => int.Parse(Assert.Single(Regex.Matches(Code(), $@"(?m)^\s*{constant} = (\d+);")).Groups[1].Value);
 
+    [Fact]
+    public void TheBetaWarningAppearsBeforeInstallOnBothPages()
+    {
+        string warning = Entry("CustomMessages", "BetaResetWarning");
+        Assert.Contains("reinstalling this beta", warning);
+        Assert.Contains("investigation progress and diagnostic logs", warning);
+        Assert.Contains("each Windows account", warning);
+        Assert.Contains("AI Dev Companion starts, even in the background, or when Storage Watch next opens", warning);
+        Assert.Contains("Memory Watch settings and reports stay as they are", warning);
+        foreach (string routine in new[] { "LayOutWelcomePage", "CreateReadyPage" })
+            Assert.Contains("CustomMessage('BetaResetWarning')", Body(routine));
+        Assert.Contains("AI Dev Companion starts, even in the background, or when Storage Watch next opens",
+            Entry("CustomMessages", "BetaResetFinished"));
+        Assert.Equal("AI-Dev-Companion-v{#AppVersion}-setup-win-x64", Entry("Setup", "OutputBaseFilename"));
+    }
+
     /// <summary>A PNG's width and height, read from its header.</summary>
     private static (int Width, int Height) PngSize(string path)
     {
@@ -85,7 +101,7 @@ public sealed class InstallerPagesTests
         Assert.Equal("admin", Entry("Setup", "PrivilegesRequired"));
         Assert.Equal("10.0.22000", Entry("Setup", "MinVersion"));
         Assert.Equal("Welcome to AI Dev Companion", Entry("Messages", "WelcomeLabel1"));
-        Assert.Equal("Keep an eye on Windows memory, spot unusual growth and clear standby memory when you need to.", Entry("Messages", "WelcomeLabel2"));
+        Assert.Equal("Keep Windows responsive during long coding sessions. Watch shows what’s happening. Guard applies the actions you choose.", Entry("Messages", "WelcomeLabel2"));
         Assert.Equal("Setup installs AI Dev Companion {#AppVersion}. A short guide helps you choose what to monitor on this PC.", Entry("CustomMessages", "WelcomeSetup"));
         Assert.Equal("Click Next to continue.", Entry("Messages", "ClickNext"));
         Assert.Equal("Ready to install", Entry("Messages", "WizardReady"));
@@ -96,8 +112,8 @@ public sealed class InstallerPagesTests
         Assert.Equal("Into %1.", Entry("CustomMessages", "ReadyInstallText"));
         Assert.Equal("Start in the tray", Entry("CustomMessages", "ReadyTrayTitle"));
         Assert.Equal("Next to the clock, as administrator, so it can read the kernel pool.", Entry("CustomMessages", "ReadyTrayText"));
-        Assert.Equal("Set up in about 3 minutes", Entry("CustomMessages", "ReadySetupTitle"));
-        Assert.Equal("Choose what to monitor on this PC.", Entry("CustomMessages", "ReadySetupText"));
+        Assert.Equal("Storage Watch", Entry("CustomMessages", "ReadySetupTitle"));
+        Assert.Equal("Local Preparation runs only when you select Start in the app.", Entry("CustomMessages", "ReadySetupText"));
         Assert.Equal("You stay in control", Entry("CustomMessages", "ReadySafeTitle"));
         Assert.Equal("You choose which fixes to apply. Uninstalling restores recorded changes or explains what could not be restored.", Entry("CustomMessages", "ReadySafeText"));
         Assert.Equal("AI Dev Companion is installed", Entry("Messages", "FinishedHeadingLabel"));
@@ -117,14 +133,14 @@ public sealed class InstallerPagesTests
     public void AnExistingInstallUsesTheUpgradeCopyUnlessTheUpdateNeedsARestart()
     {
         Assert.Equal("Update AI Dev Companion", Entry("CustomMessages", "UpgradeHeading"));
-        Assert.Equal("AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.", Entry("CustomMessages", "UpgradeMission"));
-        Assert.Equal("Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.", Entry("CustomMessages", "UpgradeSetup"));
+        Assert.Equal("PoolWatch is now part of AI Dev Companion. Your memory, process and service tools are still here.", Entry("CustomMessages", "UpgradeMission"));
+        Assert.Equal("Your existing Watch settings, Guard choices and reports carry over.", Entry("CustomMessages", "UpgradeSetup"));
         Assert.Equal("Ready to update", Entry("CustomMessages", "UpgradeReadyHeading"));
         Assert.Equal("Setup is ready to update AI Dev Companion on this PC.", Entry("CustomMessages", "UpgradeReadySummary"));
-        Assert.Equal("Keep your settings", Entry("CustomMessages", "UpgradeStep"));
+        Assert.Equal("Keep your choices", Entry("CustomMessages", "UpgradeStep"));
         Assert.Equal("Review your choices in Settings at any time.", Entry("CustomMessages", "UpgradeDetails"));
         Assert.Equal("AI Dev Companion is updated", Entry("CustomMessages", "UpgradeFinished"));
-        Assert.Equal("Your settings and reports are still in the same place. Open AI Dev Companion next to the clock to continue.", Entry("CustomMessages", "UpgradeSummary"));
+        Assert.Equal("Open AI Dev Companion next to the clock to review your settings and reports.", Entry("CustomMessages", "UpgradeSummary"));
         Assert.Contains("if ExistingInstall then begin WizardForm.WelcomeLabel1.Caption := CustomMessage('UpgradeHeading'); Mission.Caption := CustomMessage('UpgradeMission');", Body("LayOutWelcomePage"));
         Assert.Contains("SetupText.Caption := CustomMessage('UpgradeSetup'); SetupText.AdjustHeight;", Body("LayOutWelcomePage"));
         Assert.Contains("NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));", Body("CreateReadyPage"));
@@ -156,6 +172,8 @@ public sealed class InstallerPagesTests
         Assert.Empty(BlocksAround("CreateReadyPage", "SafeTitle := NewLabel(SafePanel, TextLeft, ScaleY(12), PageWidth - TextLeft - ScaleX(14), " +
             "CustomMessage('ReadySafeTitle'), True, SafeColor); " +
             "SafeText := NewLabel(SafePanel, TextLeft, 0, SafeTitle.Width, CustomMessage('ReadySafeText'), False, InkColor); " +
+            "if IsBetaBuild then begin SafeTitle.Caption := CustomMessage('BetaResetTitle'); SafeTitle.AdjustHeight; " +
+            "SafeText.Caption := CustomMessage('BetaResetWarning'); end; " +
             "SafeTitle.Color := SafeBackColor; SafeText.Color := SafeBackColor;"));
         Assert.Empty(BlocksAround("CreateReadyPage", "SafePanel.Color := SafeBackColor;"));
     }

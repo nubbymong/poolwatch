@@ -124,7 +124,7 @@ function Show-Waits([string]$name) {
 
 # Every setup and uninstall writes its own log (/LOG) to the output folder, which CI uploads (installer-e2e).
 function Install([string]$name) {
-    $p = Start-Process $Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
+    $p = Start-Process $Setup -ArgumentList ($silent + '/ACKSTORAGERESET' + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
     Show-Waits $name
     Assert-True ($p.ExitCode -eq 0) "${name}: setup exit code 0 (got $($p.ExitCode))"
     if ($p.ExitCode -ne 0) { Show-InstallFolder $name }
@@ -366,7 +366,7 @@ function Complete-RestartWork {
 # names the files it registers with it), and the holder still runs. Then the holder is ended and this test does the
 # restart's work: afterwards the install folder holds the new exe and no folder of the setup's own is left.
 function Assert-FinishesAtRestart([string]$name, [System.Diagnostics.Process]$process) {
-    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
+    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + '/ACKSTORAGERESET' + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
     $id = $process.Id
     Show-Waits $name
     $setupLog = Get-UninstallLog $name
@@ -562,7 +562,8 @@ function Get-Watched([string]$name) { "$(Get-Content -LiteralPath "$Out\$name-he
 # Runs the setup silently with $switches (never /NORESTART here, so that a restart asked for by mistake would restart the
 # runner and lose the job), its log in the output folder, and returns its exit code; a setup still running after 5
 # minutes is ended and counted as failed.
-function Invoke-Setup([string]$name, [string[]]$switches = @('/VERYSILENT', '/SUPPRESSMSGBOXES')) {
+function Invoke-Setup([string]$name, [string[]]$switches = @('/VERYSILENT', '/SUPPRESSMSGBOXES'), [bool]$acknowledgeReset = $true) {
+    if ($acknowledgeReset) { $switches += '/ACKSTORAGERESET' }
     $p = Start-Process $Setup -ArgumentList ($switches + '/SP-' + "/LOG=`"$Out\$name.log`"") -PassThru
     if (-not $p.WaitForExit(300000)) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -1450,5 +1451,64 @@ foreach ($fixture in $stableInstallers) {
         Write-Host 'CHECK-RAN: stable-upgrade-from-1-1-2'
     }
 }
+
+# Upgrade the pinned beta 2 release, then reinstall this beta without changing its version.
+$beta2File = 'PoolWatch-v1.2.0-beta.2-setup-win-x64.exe'
+$beta2Setup = Join-Path $Out $beta2File
+Invoke-WebRequest -Uri "https://github.com/nubbymong/poolwatch/releases/download/v1.2.0-beta.2/$beta2File" -OutFile $beta2Setup
+if ((Get-FileHash -LiteralPath $beta2Setup -Algorithm SHA256).Hash -ne '15abd8d9aec2c2f2ecae17a0940f0980a693f980617331f21ec7432edfa21b0e') {
+    throw "$beta2File does not match the pinned SHA-256"
+}
+$p = Start-Process $beta2Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\install-beta2.log`"") -Wait -PassThru
+Assert-True ($p.ExitCode -eq 0 -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2') 'beta 2 is installed from the pinned release'
+$generationFile = Join-Path $app 'storage-beta-install.txt'
+function Get-BetaGeneration {
+    if (Test-Path -LiteralPath $generationFile -PathType Leaf) {
+        return (Get-Content -LiteralPath $generationFile -TotalCount 1)
+    }
+    return ''
+}
+$beforeBetaUpgrade = Get-ProgramFiles
+$code = Invoke-Setup 'beta3-silent-refusal' -acknowledgeReset:$false
+$afterBetaRefusal = Get-ProgramFiles
+$unchanged = $afterBetaRefusal.Count -eq $beforeBetaUpgrade.Count -and
+    @($beforeBetaUpgrade.Keys | Where-Object { $beforeBetaUpgrade[$_] -ne $afterBetaRefusal[$_] }).Count -eq 0
+Assert-True ($code -ne 0 -and $unchanged -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2' -and
+    (Get-UninstallLog 'beta3-silent-refusal') -match '/ACKSTORAGERESET') 'silent beta setup requires acknowledgement before changing the installed beta'
+Write-Host 'CHECK-RAN: beta-silent-reset-refusal'
+
+Install 'upgrade-beta2-to-beta3'
+$firstGeneration = Get-BetaGeneration
+$currentVersion = (Get-Entry).DisplayVersion
+Assert-True ($firstGeneration -match '^[0-9a-fA-F]{32}$' -and $currentVersion -eq '1.2.0-beta.3') 'beta 2 upgrades to beta 3 and publishes the first generation'
+Write-Host 'CHECK-RAN: beta2-to-beta3-generation'
+$code = Invoke-SetupThatFails 'beta3-generation-rollback'
+Assert-True ($code -ne 0 -and (Get-BetaGeneration) -eq $firstGeneration) 'a failed setup keeps the last successful generation'
+Install 'reinstall-beta3-generation'
+$secondGeneration = Get-BetaGeneration
+Assert-True ($secondGeneration -match '^[0-9a-fA-F]{32}$' -and $secondGeneration -ne $firstGeneration -and
+    (Get-Entry).DisplayVersion -eq $currentVersion) 'reinstalling the same beta publishes a different generation'
+Write-Host 'CHECK-RAN: beta-same-version-generation'
+
+$deferredMarker = Join-Path $app 'storage-beta-pending.txt'
+$holder = Start-Holder $dll
+try {
+    $code = Invoke-Setup 'beta3-reset-after-restart'
+    $markerMove = @((Get-RestartWork) | Where-Object { $_.To -ieq $deferredMarker }) | Select-Object -Last 1
+    Assert-True ($code -eq 3010 -and (Get-BetaGeneration) -eq $secondGeneration -and $markerMove -and
+        -not (Test-Path -LiteralPath $deferredMarker)) 'a held same-version replacement queues a different generation and keeps the active marker'
+    Write-Host 'CHECK-RAN: beta-generation-queued'
+    $queuedGeneration = if ($markerMove) { Get-Content -LiteralPath $markerMove.From -TotalCount 1 } else { '' }
+}
+finally { Stop-Held $holder }
+$notDone = @(Complete-RestartWork)
+$publishedGeneration = if (Test-Path -LiteralPath $deferredMarker) { Get-Content -LiteralPath $deferredMarker -TotalCount 1 } else { '' }
+Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) 'the beta reinstall leaves no unfinished file replacements'
+Assert-True ($queuedGeneration -match '^[0-9a-fA-F]{32}$' -and $queuedGeneration -ne $secondGeneration -and
+    $publishedGeneration -eq $queuedGeneration -and -not (Test-Path -LiteralPath (Join-Path $app 'at-restart'))) 'the queued generation moves after all of the staged replacements'
+Write-Host 'CHECK-RAN: beta-generation-after-restart'
+
+Uninstall 'uninstall-beta3-generation' @('/DELETEDATA')
+Assert-True (-not (Test-Path -LiteralPath $generationFile) -and -not (Test-Path -LiteralPath $deferredMarker)) 'uninstall removes both installation generation records'
 
 Complete-Assertions 'Installer e2e'
