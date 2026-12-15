@@ -192,6 +192,9 @@ public sealed class Settings
     /// </summary>
     [Description("Tell me when a new version is out. Checks GitHub once a day; information only, nothing is downloaded or installed. On by default. Applied when you save.")]
     public bool CheckForUpdates { get; set; } = true;
+
+    [Description("Check GitHub in the background for new Storage Watch rules. At most once a day. Downloads approved data only and sends no details about your PC. Off by default. Applied when you save.")]
+    public bool CheckForStorageKnowledgeUpdates { get; set; }
     /// <summary>
     /// Which kernel pool notices the tray shows (a growth incident, the non-paged pool over its limit): every one (the
     /// default, also for an older settings.json without it), only those the tray icon shows red (as it opens, or once it

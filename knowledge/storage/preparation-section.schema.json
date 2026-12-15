@@ -89,7 +89,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 260,
-      "description": "An exact Windows template approved by the app for its record and purpose. No rearward traversal or embedded variables. Wildcard means a single whole segment.",
+      "description": "An approved Windows template for its record and purpose. Selected cache defaults can point to a bounded child of their compiled cache directory. No parent traversal or embedded variables. A wildcard matches one whole segment.",
       "pattern": "^[^\\u0000-\\u001F\"|]+$"
     },
     "harness": {

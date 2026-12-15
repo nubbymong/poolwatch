@@ -264,13 +264,15 @@ public class SimpleSettingsTests
     }
 
     [Fact]
-    public void SavingWritesExactlyTheTenSettingsAndNothingElse()
+    public void SavingWritesExactlyTheElevenSettingsAndNothingElse()
     {
-        // Nine since the Records part (what PoolWatch keeps on disk, and when it is cleaned up) joined the plain form, and
-        // ten with the urgent clear's box.
         var s = new Settings();
         string before = s.ToJson();
-        Assert.True(new SimpleSettings(true, 6m, 10.5m, true, true, false, PoolNoticeLevel.Off, RecordMode.Detailed, 30, Urgent: false).ApplyTo(s, out var problems));
+        var edited = new SimpleSettings(true, 6m, 10.5m, true, true, false, PoolNoticeLevel.Off, RecordMode.Detailed, 30, Urgent: false)
+        {
+            CheckForStorageKnowledgeUpdates = true
+        };
+        Assert.True(edited.ApplyTo(s, out var problems));
         Assert.Empty(problems);
         Assert.True(s.AutoClearEnabled);
         Assert.Equal(6, s.AutoClearEveryHours);
@@ -278,6 +280,7 @@ public class SimpleSettingsTests
         Assert.True(s.DeeperCapture);
         Assert.True(s.TokenGuardEnabled);
         Assert.False(s.CheckForUpdates);
+        Assert.True(s.CheckForStorageKnowledgeUpdates);
         Assert.Equal(PoolNoticeLevel.Off, s.PoolNotices);
         Assert.Equal((RecordMode.Detailed, 30), (s.RecordMode, s.RetentionDays));
         Assert.False(s.AutoClearUrgent);
@@ -290,6 +293,7 @@ public class SimpleSettingsTests
         other.AutoClearEnabled = back.AutoClearEnabled; other.AutoClearEveryHours = back.AutoClearEveryHours;
         other.AutoClearPoolGb = back.AutoClearPoolGb; other.DeeperCapture = back.DeeperCapture;
         other.TokenGuardEnabled = back.TokenGuardEnabled; other.CheckForUpdates = back.CheckForUpdates;
+        other.CheckForStorageKnowledgeUpdates = back.CheckForStorageKnowledgeUpdates;
         other.PoolNotices = back.PoolNotices; other.RecordMode = back.RecordMode; other.RetentionDays = back.RetentionDays;
         other.AutoClearUrgent = back.AutoClearUrgent;
         Assert.Equal(Settings.Parse(before).ToJson(), other.ToJson());

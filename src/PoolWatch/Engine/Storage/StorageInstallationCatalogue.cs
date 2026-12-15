@@ -55,6 +55,7 @@ internal sealed class StorageInstallationCatalogue
     public bool IsCompatibleSuccessor(StorageInstallationCatalogue candidate) =>
         candidate.Version.CompareTo(Version) > 0 &&
         candidate.Knowledge.SupportsPreviousObservations(Knowledge) &&
+        (Preparation is null || candidate.Preparation?.SupportsPreviousVariants(Preparation) == true) &&
         _variantBrands.All(v => candidate._variantBrands.GetValueOrDefault(v.Key) == v.Value) &&
         _ruleBindings.All(rule => candidate._ruleBindings.GetValueOrDefault(rule.Key) == rule.Value);
 

@@ -74,6 +74,9 @@ public sealed class PreparationSection
     /// <summary>Checks that every installation variant observed by a saved preparation run still has a binding.</summary>
     public bool SupportsSavedVariants(IEnumerable<string> savedVariants) => savedVariants.All(_variants.Contains);
 
+    /// <summary>An active catalogue can serve every preparation variant that the previous catalogue admitted.</summary>
+    public bool SupportsPreviousVariants(PreparationSection previous) => SupportsSavedVariants(previous._variants);
+
     /// <summary>Loads the full section or returns null. Installation IDs come from the enclosing validated catalogue.</summary>
     public static PreparationSection? Load(ReadOnlyMemory<byte> utf8, IReadOnlySet<string> installationVariants,
         IEnumerable<string>? savedVariants = null)

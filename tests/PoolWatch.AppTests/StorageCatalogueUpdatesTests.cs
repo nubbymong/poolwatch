@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
 using PoolWatch.Core.Storage;
+using PoolWatch.Core.Storage.Preparation;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Storage;
 
@@ -252,7 +253,7 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
     public async Task AnApprovedPackCanCarryOptionalMetadata()
     {
         byte[] pack = Pack(Compatible, document =>
-            document["metadata"] = JsonNode.Parse("""{"publishedBy":{"team":"Example Team"},"labels":["example"]}"""));
+            document["metadata"]!["publishedBy"] = JsonNode.Parse("""{"team":"Example Team","labels":["example"]}"""));
         var updates = Updates(ForPack(pack));
 
         Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(default)).Outcome);
@@ -273,6 +274,54 @@ public sealed class StorageCatalogueUpdatesTests : IDisposable
 
         Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await Updates(ForPack(pack)).CheckAsync(default)).Outcome);
         Assert.Empty(Directory.GetFiles(_paths.DataRoot));
+    }
+
+    [Fact]
+    public async Task AnApprovedKnowledgeUpdateNarrowsAnExistingToolCacheWithoutAnAppRelease()
+    {
+        byte[] changed = Pack(Compatible, document =>
+        {
+            var section = document["metadata"]!["preparation"]!;
+            section["revision"] = "2037-03-15.1";
+            section["caches"]!.AsArray().Single(c => (string?)c!["id"] == "pip")!["defaultPath"] =
+                @"%LOCALAPPDATA%\pip\Cache\http-v2";
+        });
+        var updates = Updates(ForPack(changed));
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await updates.CheckAsync(default)).Outcome);
+        var current = Assert.IsType<StorageInstallationCatalogue>(updates.Current(new StorageDiscoveryBudget(default)));
+        var preparation = Assert.IsType<PreparationSection>(current.Preparation);
+        Assert.Equal("2037-03-15.1", preparation.Revision);
+        var root = Assert.Single(preparation.Roots, r => r.Id == "pip");
+        Assert.Equal(PreparationPurpose.Cache, root.Purpose);
+        Assert.Equal(PreparationBase.LocalAppData, root.Base);
+        Assert.Equal(@"pip\Cache\http-v2", root.Suffix);
+        Assert.Equal(5, root.MaxDepth);
+        AssertSavedPack(changed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PromotionCannotDropAnExistingPreparationVariant(bool wholeSection)
+    {
+        byte[] accepted = Pack(Compatible);
+        Assert.Equal(StorageCatalogueUpdateOutcome.Installed, (await Updates(ForPack(accepted)).CheckAsync(default)).Outcome);
+        byte[] held = File.ReadAllBytes(CacheFile);
+        byte[] changed = Pack(Future, document =>
+        {
+            var metadata = document["metadata"]!.AsObject();
+            if (wholeSection)
+                metadata.Remove("preparation");
+            else
+            {
+                var harnesses = metadata["preparation"]!["harnesses"]!.AsArray();
+                harnesses.Remove(harnesses.Single(h => (string?)h!["id"] == "claude-code"));
+            }
+        });
+        var updates = Updates(ForPack(changed));
+        Assert.Equal(StorageCatalogueUpdateOutcome.Unavailable, (await updates.CheckAsync(default)).Outcome);
+        Assert.Equal(Compatible, Current(updates));
+        Assert.Equal(held, File.ReadAllBytes(CacheFile));
     }
 
     [Fact]

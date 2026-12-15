@@ -63,6 +63,13 @@ public sealed class PreparationSectionTests
     [InlineData(@"%LOCALAPPDATA%\Packages\prefix*\LocalState")]
     [InlineData(@"%LOCALAPPDATA%\Microsoft\Windows\INetCache:alternate")]
     [InlineData(@"%TEMP% ")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache-next")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache\..\Outside")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache\A\B\C")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache\v2.")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache\COM1.data")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache\v2:ads")]
+    [InlineData(@"%LOCALAPPDATA%\npm-cache\*")]
     public void ACacheDefaultOutsideItsPurposeRejectsTheWholeSection(string path)
     {
         var seed = Seed();

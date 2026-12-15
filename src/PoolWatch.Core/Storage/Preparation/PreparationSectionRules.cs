@@ -8,7 +8,7 @@ internal static partial class PreparationSectionRules
     private sealed record HarnessRule(string[] Variants, string[] Markers, string[] DataRoots, string[] CacheRoots,
         string[] Worktrees, string[] DiskFiles);
     private sealed record TempRule(string Path, bool Regenerates, bool NeedsAdmin, string? HarnessId);
-    private sealed record CacheRule(string Kind, string? EnvVar, string Path, bool SharedStore, string? OverrideSuffix);
+    private sealed record CacheRule(string Kind, string? EnvVar, string Path, bool SharedStore, string? OverrideSuffix, bool AllowDescendants = false);
 
     public static bool ValidHarness(PreparationSection.Harness h) =>
         h.Id is not null && HarnessPolicy.TryGetValue(h.Id, out var rule) && StorageKnowledge.IsDisplayLabel(h.DisplayName, 60) &&
@@ -26,7 +26,31 @@ internal static partial class PreparationSectionRules
 
     public static bool ValidCache(PreparationSection.Cache c) =>
         c.Id is not null && CachePolicy.TryGetValue(c.Id, out var rule) && StorageKnowledge.IsDisplayLabel(c.DisplayName, 60) &&
-        rule == new CacheRule(c.Kind, c.EnvVar, c.DefaultPath, c.SharedStore, c.OverrideSuffix);
+        c.Kind == rule.Kind && c.EnvVar == rule.EnvVar && c.SharedStore == rule.SharedStore &&
+        c.OverrideSuffix == rule.OverrideSuffix && CacheSubdepth(rule, c.DefaultPath) >= 0;
+
+    // The shipped template is the existing read boundary. A new root must be within it,
+    // with fewer levels left to walk and the same purpose. Moved overrides stay independent.
+    private static int CacheSubdepth(CacheRule rule, string? path)
+    {
+        if (path == rule.Path) return 0;
+        if (!rule.AllowDescendants || path is not { Length: <= 260 } ||
+            !path.StartsWith(rule.Path + "\\", StringComparison.Ordinal)) return -1;
+
+        string[] components = path[(rule.Path.Length + 1)..].Split('\\');
+        return components.Length <= 2 && components.All(CacheComponent) ? components.Length : -1;
+    }
+
+    private static bool CacheComponent(string segment)
+    {
+        if (segment.Length is 0 or > 48 || !char.IsAsciiLetterOrDigit(segment[0]) ||
+            !char.IsAsciiLetterOrDigit(segment[^1]) ||
+            !segment.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')) return false;
+        string name = segment.Split('.', 2)[0].ToUpperInvariant();
+        return name is not ("CON" or "PRN" or "AUX" or "NUL") &&
+            !(name.Length == 4 && (name.StartsWith("COM", StringComparison.Ordinal) ||
+                name.StartsWith("LPT", StringComparison.Ordinal)) && char.IsAsciiDigit(name[3]));
+    }
 
     public static bool ValidRepositoryRoots(string[]? roots) => Allowed(roots, RepositoryPolicy, 8);
 
@@ -74,7 +98,8 @@ internal static partial class PreparationSectionRules
 
         foreach (var c in data.Caches)
         {
-            yield return Root(c.Id, c.DefaultPath, PreparationPurpose.Cache, PreparationTier.Bounded, 6)
+            int subdepth = CacheSubdepth(CachePolicy[c.Id], c.DefaultPath);
+            yield return Root(c.Id, c.DefaultPath, PreparationPurpose.Cache, PreparationTier.Bounded, 6 - subdepth)
                 with { SharedStore = c.SharedStore };
 
             // The variable adds an independent candidate. The scanner still checks its resolved absolute path.
