@@ -76,6 +76,8 @@ installer-e2e.ps1 stable-upgrade-from-1-1-1
 installer-e2e.ps1 stable-upgrade-from-1-1-2
 installer-e2e.ps1 beta-silent-reset-refusal
 installer-e2e.ps1 beta2-to-beta3-generation
+installer-e2e.ps1 beta-generation-publication-blocked
+installer-e2e.ps1 beta-generation-publication-fails
 installer-e2e.ps1 beta-same-version-generation
 installer-e2e.ps1 beta-generation-queued
 installer-e2e.ps1 beta-generation-after-restart

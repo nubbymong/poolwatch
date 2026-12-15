@@ -443,9 +443,9 @@ var
   Shipped: TArrayOfString;
   { The Apps and Features entry as it was before the files (SaveEntryBefore): each value's name, and its text or its
     number (EntryIsNumber); EntrySaved when the entry was there, and EntryCount, how many values it had then (one that
-    is neither text nor a number among them); EntryNew when there was no entry then. And the uninstaller's program and
-    messages in the install folder that Inno Setup replaces (UninstallerBefore: their names, copied into Setup's
-    temporary folder). For DeinitializeSetup, which puts them back when the setup does not finish. }
+    is neither text nor a number among them); EntryNew when there was no entry then. Also the uninstaller's files
+    Inno Setup replaces (UninstallerBefore: their names, copied into Setup's temporary folder). For DeinitializeSetup,
+    which puts them back when the setup does not finish. }
   EntryNames, EntryText: TArrayOfString;
   EntryNumber: array of Cardinal;
   EntryIsNumber: array of Boolean;
@@ -472,6 +472,7 @@ var
     the install folder (the app constant) may not be known before it (Inno Setup sets it once its wizard has passed the
     folder page, which it does even with that page hidden). InstallDone: the setup got to its end (ssPostInstall). }
   LinkBefore: String;
+  LinkWasThere: Boolean;
   InstallBegun, InstallDone: Boolean;
   { OldAtRestart: an old file of the version that was there goes back only at the next restart, or stays set aside
     (PutAllBack); what starts PoolWatch until then is read from the install folder (UntilRestart). Refused: how many old
@@ -1818,7 +1819,8 @@ var
 begin
   Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
   LinkBefore := '';
-  if FileExists(Link) then
+  LinkWasThere := FileExists(Link);
+  if LinkWasThere then
     if FileCopy(Link, ExpandConstant('{tmp}\PoolWatch.lnk'), False) then
       LinkBefore := ExpandConstant('{tmp}\PoolWatch.lnk')
     else
@@ -1982,11 +1984,9 @@ begin
   PutNoticeValueBack('IconUri', NoticeIconState, NoticeIconBefore, ExpandConstant('{app}\poolwatch.png'));
 end;
 
-{ At ssInstall, when this run writes its uninstaller in the install folder App itself (UninstallDir): Inno Setup
-  replaces the uninstaller's program there (unins???.exe), and its messages (unins???.msg), before it writes the Apps
-  and Features entry, a step that can still fail, and its rollback leaves what it replaced. So each of those files there
-  is copied into Setup's temporary folder first (UninstallerBefore), and a setup that does not finish puts it back
-  (PutUninstallerBack). }
+{ At ssInstall, when this run writes its uninstaller in the install folder App itself (UninstallDir): preserve the
+  program and messages that Inno Setup can leave replaced on error. A beta also needs the .dat file, as generation
+  publication happens after Inno Setup has saved its uninstall log. }
 procedure SaveUninstallerBefore(const App: String);
 var
   Find: TFindRec;
@@ -2000,7 +2000,8 @@ begin
   try
     repeat
       Ext := ExtractFileExt(Find.Name);
-      if ((Find.Attributes and AttrFolder) = 0) and ((CompareText(Ext, '.exe') = 0) or (CompareText(Ext, '.msg') = 0)) then
+      if ((Find.Attributes and AttrFolder) = 0) and ((CompareText(Ext, '.exe') = 0) or
+        (CompareText(Ext, '.msg') = 0) or (IsBetaBuild and (CompareText(Ext, '.dat') = 0))) then
       begin
         Saved := ExpandConstant('{tmp}\uninstaller-before\') + Find.Name;
         if ForceDirectories(ExtractFileDir(Saved)) and FileCopy(App + '\' + Find.Name, Saved, False) then
@@ -2010,7 +2011,11 @@ begin
           UninstallerBefore[N] := Find.Name;
         end
         else
+        begin
           Log('Could not copy ' + App + '\' + Find.Name + ', so a setup that does not finish cannot put it back.');
+          if IsBetaBuild then
+            RaiseException('Could not save the previous uninstaller before replacing it.');
+        end;
       end;
     until not FindNext(Find);
   finally
@@ -2324,8 +2329,39 @@ begin
   end;
 end;
 
+{ Inno Setup already saved its uninstall log. Remove only files of the uninstaller this run created. Any file
+  that existed before is in UninstallerBefore and is put back separately. }
+procedure TakeBackBetaUninstaller(const App: String);
+var
+  Path, Base: String;
+  I, J: Integer;
+  Saved: Boolean;
+begin
+  Base := ChangeFileExt(ExpandConstant('{uninstallexe}'), '');
+  for I := 0 to 2 do
+  begin
+    if I = 0 then Path := Base + '.exe'
+    else if I = 1 then Path := Base + '.dat'
+    else Path := Base + '.msg';
+    Saved := False;
+    if CompareText(UninstallerDir, App) = 0 then
+      for J := 0 to GetArrayLength(UninstallerBefore) - 1 do
+        if CompareText(UninstallerBefore[J], ExtractFileName(Path)) = 0 then
+          Saved := True;
+    if not Saved then
+      if FileExists(Path) then
+        DeleteNowOrAtRestart(Path);
+  end;
+  if CompareText(UninstallerDir, App) <> 0 then
+  begin
+    RemoveDir(UninstallerDir);
+    RemoveDir(App + '\' + UninstallFolder);
+  end;
+end;
+
 { When Setup ends without getting to its end (cancelled, or failed): Inno Setup's rollback has deleted the new files it
-  wrote. When the setup replaced the files now, each file this version has (Shipped) that is still there is a new one
+  wrote. A failed beta publication calls this rollback directly, while the old files are still set aside. When the
+  setup replaced the files now, each file this version has (Shipped) that is still there is a new one
   the rollback could not delete, whether or not an old file was in its place, and is taken back first (TakeBack). Then
   each old file set aside goes back in its place (PutAllBack); when a new file could not be taken back now, every old
   file goes back only at the next restart instead, the launcher's names last, so that until then the install folder
@@ -2354,6 +2390,7 @@ var
 begin
   if InstallDone or not InstallBegun then
     Exit;
+  InstallBegun := False;
   App := ExpandConstant('{app}');
   Later := False;
   if not FinishAtRestart then
@@ -2363,12 +2400,17 @@ begin
   PutAllBack(Later);
   if not FinishAtRestart then
     DropNewFolders(App, Later);
+  if BetaMarkerFailed then
+    TakeBackBetaUninstaller(App);
   PutUninstallerBack;
   PutEntryBack;
   PutNoticeBack;
   Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
-  if (LinkBefore <> '') and not FileExists(Link) then
-    if FileCopy(LinkBefore, Link, True) then
+  if BetaMarkerFailed and (LinkBefore = '') and FileExists(Link) then
+    if not DeleteFile(Link) then
+      Log('Could not remove the new Start menu entry, ' + Link + '.');
+  if (LinkBefore <> '') and (BetaMarkerFailed or not FileExists(Link)) then
+    if FileCopy(LinkBefore, Link, not BetaMarkerFailed) then
       Log('Put back the Start menu entry, ' + Link + '.')
     else
       Log('Could not put back the Start menu entry, ' + Link + '.');
@@ -3074,10 +3116,12 @@ begin
     Generation := Format('%.8x%.8x%.8x%.8x', [Guid.A, Guid.B, Guid.C, Guid.D]);
     Temporary := Root + '\storage-beta-' + Generation + '.tmp';
     CheckBetaPath(Temporary, False, True);
-    if FileExists(Temporary) or not SaveStringToFile(Temporary,
-      Generation + #10 + CustomMessage('BetaBuildVersion') + #10 + Identity + #10 + Replacement, False) then
+    if FileExists(Temporary) then
       RaiseException('Could not write the Storage Watch activation record.');
     Written := True;
+    if not SaveStringToFile(Temporary,
+      Generation + #10 + CustomMessage('BetaBuildVersion') + #10 + Identity + #10 + Replacement, False) then
+      RaiseException('Could not write the Storage Watch activation record.');
     CheckBetaPath(Target, False, True);
     if Deferred then
       RestartReplace(Temporary, Target)
@@ -3345,7 +3389,9 @@ end;
   Features entry and notification values (SaveLinkBefore, SaveEntryBefore, SaveNoticeBefore). If Setup replaces the
   files immediately, it sets each old file aside (SetAllAside). Once Setup chooses where to write the uninstaller,
   it copies the one it replaces in the install folder (SaveUninstallerBefore).
-  At ssPostInstall, once the files are in place, a setup that finishes at the next restart first gives Windows its
+  At ssPostInstall a beta that replaced the files now publishes its generation before discarding backups. A failure
+  runs the rollback directly, as Inno Setup has already saved its uninstall log. A setup that finishes at the next
+  restart first gives Windows its
   files to move then (SwapAtRestart), and the earlier layout's files to delete
   after that (RemoveOldLayout, which also deletes one set aside to go back then), unless Windows could not be given
   them all (the restart then puts in place only a file another program keeps from being taken back whose move could not
@@ -3367,10 +3413,24 @@ begin
     SaveEntryBefore;
     SaveNoticeBefore;
     SetAllAside(App);
+    if not FinishAtRestart and IsBetaBuild then
+      if (LinkWasThere and (LinkBefore = '')) or
+        (not EntryNew and (not EntrySaved or (GetArrayLength(EntryNames) <> EntryCount))) or
+        (NoticeNameState = NoticeUnreadable) or (NoticeIconState = NoticeUnreadable) then
+        RaiseException('Could not save the previous installation information before replacing it.');
     SaveUninstallerBefore(App);
   end
   else if CurStep = ssPostInstall then
   begin
+    if not FinishAtRestart and IsBetaBuild then
+    begin
+      BetaMarkerFailed := not PublishBetaGeneration(App, False);
+      if BetaMarkerFailed then
+      begin
+        DeinitializeSetup;
+        Exit;
+      end;
+    end;
     InstallDone := True;
     if FinishAtRestart then
     begin
@@ -3391,8 +3451,6 @@ begin
         end;
     end;
     SweepUninstallers(App);
-    if not FinishAtRestart and IsBetaBuild then
-      BetaMarkerFailed := not PublishBetaGeneration(App, False);
   end;
 end;
 

@@ -1482,6 +1482,29 @@ $firstGeneration = Get-BetaGeneration
 $currentVersion = (Get-Entry).DisplayVersion
 Assert-True ($firstGeneration -match '^[0-9a-fA-F]{32}$' -and $currentVersion -eq '1.2.0-beta.3') 'beta 2 upgrades to beta 3 and publishes the first generation'
 Write-Host 'CHECK-RAN: beta2-to-beta3-generation'
+$beforePublicationFailure = Get-ProgramFiles
+$entryBeforePublicationFailure = Get-Entry
+$shortcutBeforePublicationFailure = if (Test-Path -LiteralPath $startMenu) { (Get-FileHash -LiteralPath $startMenu).Hash } else { '' }
+# Wait for the old launcher to be set aside, so the generation record is locked after the setup's file-use check.
+$holder = Start-Watcher 'beta3-publication-fails' 'PoolWatch.exe.*.old' $generationFile 'Read'
+try {
+    $code = Invoke-Setup 'beta3-publication-fails'
+    $failedLog = Get-UninstallLog 'beta3-publication-fails'
+    Assert-True ((Get-Watched 'beta3-publication-fails') -ieq $generationFile -and $code -eq 1603 -and
+        $failedLog -match 'Could not publish the Storage Watch activation record') 'a locked generation fails at publication'
+    Write-Host 'CHECK-RAN: beta-generation-publication-blocked'
+}
+finally { Stop-Held $holder }
+$filesAfterPublicationFailure = Get-ProgramFiles
+$entryAfterPublicationFailure = Get-Entry
+Assert-True ((Get-BetaGeneration) -eq $firstGeneration -and @(Get-RestartWork).Count -eq 0 -and
+    $filesAfterPublicationFailure.Count -eq $beforePublicationFailure.Count -and
+    @($beforePublicationFailure.Keys | Where-Object { $beforePublicationFailure[$_] -ne $filesAfterPublicationFailure[$_] }).Count -eq 0 -and
+    $entryAfterPublicationFailure.Count -eq $entryBeforePublicationFailure.Count -and
+    @($entryBeforePublicationFailure.Keys | Where-Object { $entryBeforePublicationFailure[$_] -ne $entryAfterPublicationFailure[$_] }).Count -eq 0 -and
+    $shortcutBeforePublicationFailure -ne '' -and (Test-Path -LiteralPath $startMenu) -and
+    (Get-FileHash -LiteralPath $startMenu).Hash -eq $shortcutBeforePublicationFailure) 'publication failure restores the previous installation and generation'
+Write-Host 'CHECK-RAN: beta-generation-publication-fails'
 $code = Invoke-SetupThatFails 'beta3-generation-rollback'
 Assert-True ($code -ne 0 -and (Get-BetaGeneration) -eq $firstGeneration) 'a failed setup keeps the last successful generation'
 Install 'reinstall-beta3-generation'

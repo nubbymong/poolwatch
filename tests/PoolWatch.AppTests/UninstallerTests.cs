@@ -1613,10 +1613,12 @@ public sealed class UninstallerTests
                 Generation := Format('%.8x%.8x%.8x%.8x', [Guid.A, Guid.B, Guid.C, Guid.D]);
                 Temporary := Root + '\storage-beta-' + Generation + '.tmp';
                 CheckBetaPath(Temporary, False, True);
-                if FileExists(Temporary) or not SaveStringToFile(Temporary,
-                  Generation + #10 + CustomMessage('BetaBuildVersion') + #10 + Identity + #10 + Replacement, False) then
+                if FileExists(Temporary) then
                   RaiseException('Could not write the Storage Watch activation record.');
                 Written := True;
+                if not SaveStringToFile(Temporary,
+                  Generation + #10 + CustomMessage('BetaBuildVersion') + #10 + Identity + #10 + Replacement, False) then
+                  RaiseException('Could not write the Storage Watch activation record.');
                 CheckBetaPath(Target, False, True);
                 if Deferred then
                   RestartReplace(Temporary, Target)
@@ -2527,7 +2529,8 @@ public sealed class UninstallerTests
             begin
               Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
               LinkBefore := '';
-              if FileExists(Link) then
+              LinkWasThere := FileExists(Link);
+              if LinkWasThere then
                 if FileCopy(Link, ExpandConstant('{tmp}\PoolWatch.lnk'), False) then
                   LinkBefore := ExpandConstant('{tmp}\PoolWatch.lnk')
                 else
@@ -2567,6 +2570,35 @@ public sealed class UninstallerTests
             end;
             """), Whole("DropAside"));
         Assert.Equal(OneLine("""
+            procedure TakeBackBetaUninstaller(const App: String);
+            var
+              Path, Base: String;
+              I, J: Integer;
+              Saved: Boolean;
+            begin
+              Base := ChangeFileExt(ExpandConstant('{uninstallexe}'), '');
+              for I := 0 to 2 do
+              begin
+                if I = 0 then Path := Base + '.exe'
+                else if I = 1 then Path := Base + '.dat'
+                else Path := Base + '.msg';
+                Saved := False;
+                if CompareText(UninstallerDir, App) = 0 then
+                  for J := 0 to GetArrayLength(UninstallerBefore) - 1 do
+                    if CompareText(UninstallerBefore[J], ExtractFileName(Path)) = 0 then
+                      Saved := True;
+                if not Saved then
+                  if FileExists(Path) then
+                    DeleteNowOrAtRestart(Path);
+              end;
+              if CompareText(UninstallerDir, App) <> 0 then
+              begin
+                RemoveDir(UninstallerDir);
+                RemoveDir(App + '\' + UninstallFolder);
+              end;
+            end;
+            """), Whole("TakeBackBetaUninstaller"));
+        Assert.Equal(OneLine("""
             procedure DeinitializeSetup;
             var
               I: Integer;
@@ -2575,6 +2607,7 @@ public sealed class UninstallerTests
             begin
               if InstallDone or not InstallBegun then
                 Exit;
+              InstallBegun := False;
               App := ExpandConstant('{app}');
               Later := False;
               if not FinishAtRestart then
@@ -2584,12 +2617,17 @@ public sealed class UninstallerTests
               PutAllBack(Later);
               if not FinishAtRestart then
                 DropNewFolders(App, Later);
+              if BetaMarkerFailed then
+                TakeBackBetaUninstaller(App);
               PutUninstallerBack;
               PutEntryBack;
               PutNoticeBack;
               Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
-              if (LinkBefore <> '') and not FileExists(Link) then
-                if FileCopy(LinkBefore, Link, True) then
+              if BetaMarkerFailed and (LinkBefore = '') and FileExists(Link) then
+                if not DeleteFile(Link) then
+                  Log('Could not remove the new Start menu entry, ' + Link + '.');
+              if (LinkBefore <> '') and (BetaMarkerFailed or not FileExists(Link)) then
+                if FileCopy(LinkBefore, Link, not BetaMarkerFailed) then
                   Log('Put back the Start menu entry, ' + Link + '.')
                 else
                   Log('Could not put back the Start menu entry, ' + Link + '.');
@@ -3047,10 +3085,24 @@ public sealed class UninstallerTests
                 SaveEntryBefore;
                 SaveNoticeBefore;
                 SetAllAside(App);
+                if not FinishAtRestart and IsBetaBuild then
+                  if (LinkWasThere and (LinkBefore = '')) or
+                    (not EntryNew and (not EntrySaved or (GetArrayLength(EntryNames) <> EntryCount))) or
+                    (NoticeNameState = NoticeUnreadable) or (NoticeIconState = NoticeUnreadable) then
+                    RaiseException('Could not save the previous installation information before replacing it.');
                 SaveUninstallerBefore(App);
               end
               else if CurStep = ssPostInstall then
               begin
+                if not FinishAtRestart and IsBetaBuild then
+                begin
+                  BetaMarkerFailed := not PublishBetaGeneration(App, False);
+                  if BetaMarkerFailed then
+                  begin
+                    DeinitializeSetup;
+                    Exit;
+                  end;
+                end;
                 InstallDone := True;
                 if FinishAtRestart then
                 begin
@@ -3071,8 +3123,6 @@ public sealed class UninstallerTests
                     end;
                 end;
                 SweepUninstallers(App);
-                if not FinishAtRestart and IsBetaBuild then
-                  BetaMarkerFailed := not PublishBetaGeneration(App, False);
               end;
             end;
             """), Whole("CurStepChanged"));
@@ -3682,7 +3732,8 @@ public sealed class UninstallerTests
               try
                 repeat
                   Ext := ExtractFileExt(Find.Name);
-                  if ((Find.Attributes and AttrFolder) = 0) and ((CompareText(Ext, '.exe') = 0) or (CompareText(Ext, '.msg') = 0)) then
+              if ((Find.Attributes and AttrFolder) = 0) and ((CompareText(Ext, '.exe') = 0) or
+                (CompareText(Ext, '.msg') = 0) or (IsBetaBuild and (CompareText(Ext, '.dat') = 0))) then
                   begin
                     Saved := ExpandConstant('{tmp}\uninstaller-before\') + Find.Name;
                     if ForceDirectories(ExtractFileDir(Saved)) and FileCopy(App + '\' + Find.Name, Saved, False) then
@@ -3691,8 +3742,12 @@ public sealed class UninstallerTests
                       SetArrayLength(UninstallerBefore, N + 1);
                       UninstallerBefore[N] := Find.Name;
                     end
-                    else
-                      Log('Could not copy ' + App + '\' + Find.Name + ', so a setup that does not finish cannot put it back.');
+                else
+                begin
+                  Log('Could not copy ' + App + '\' + Find.Name + ', so a setup that does not finish cannot put it back.');
+                  if IsBetaBuild then
+                    RaiseException('Could not save the previous uninstaller before replacing it.');
+                end;
                   end;
                 until not FindNext(Find);
               finally
@@ -4538,13 +4593,35 @@ public sealed class UninstallerTests
         Assert.Contains("N := GetArrayLength(Found); SetArrayLength(Found, N + 1); if (Find.Attributes and AttrFolder) <> 0 then Found[N] := '\\' + Name else Found[N] := Name;", aside);
         Assert.EndsWith("I := I + 1; end; end;", aside);
         string step = Whole("CurStepChanged");
-        Assert.Contains("if CurStep = ssInstall then begin InstallBegun := True; OldUninstaller := LauncherPath(App) = ''; SaveLinkBefore; SaveEntryBefore; SaveNoticeBefore; SetAllAside(App); SaveUninstallerBefore(App); end", step);
+        Assert.Contains("if CurStep = ssInstall then begin InstallBegun := True; OldUninstaller := LauncherPath(App) = ''; " +
+                        "SaveLinkBefore; SaveEntryBefore; SaveNoticeBefore; SetAllAside(App);", step);
+        Assert.Contains("SaveUninstallerBefore(App); end else if CurStep = ssPostInstall then", step);
         // The old files go only once every new one is in place (ssPostInstall): each whose new file is there is deleted.
-        Assert.Contains("else if CurStep = ssPostInstall then begin InstallDone := True; if FinishAtRestart then", step);
+        Assert.Contains("InstallDone := True; if FinishAtRestart then", step);
         Assert.Contains("else begin DropAside; RemoveOldLayout(App, False);", step);
         // The launcher's second name is read before that file is renamed, and kept for [Files].
         Assert.Contains("if not SecondNameLooked then begin SecondNameLooked := True; SecondNameWas := FileExists(SecondLauncherPath(ExpandConstant('{app}'))); end; " +
                         "Result := SecondNameWas;", Whole("SelfContainedNameThere"));
+    }
+
+    [Fact]
+    public void FailedBetaGenerationPublicationRestoresThePreviousInstallationBeforeFinishing()
+    {
+        string step = Whole("CurStepChanged");
+        Assert.Contains("if not FinishAtRestart and IsBetaBuild then begin BetaMarkerFailed := not PublishBetaGeneration(App, False); " +
+                        "if BetaMarkerFailed then begin DeinitializeSetup; Exit; end; end; InstallDone := True;", step);
+        Assert.True(step.IndexOf("InstallDone := True;", StringComparison.Ordinal) < step.IndexOf("DropAside;", StringComparison.Ordinal));
+        Assert.EndsWith("SweepUninstallers(App); end; end;", step);
+
+        string rollback = Whole("DeinitializeSetup");
+        Assert.Contains("if InstallDone or not InstallBegun then Exit; InstallBegun := False;", rollback);
+        Assert.Contains("if BetaMarkerFailed then TakeBackBetaUninstaller(App); PutUninstallerBack; PutEntryBack; PutNoticeBack;", rollback);
+        Assert.Contains("if BetaMarkerFailed and (LinkBefore = '') and FileExists(Link) then", rollback);
+        Assert.Contains("if FileCopy(LinkBefore, Link, not BetaMarkerFailed) then", rollback);
+        Assert.Contains("or (IsBetaBuild and (CompareText(Ext, '.dat') = 0))", Whole("SaveUninstallerBefore"));
+        string uninstall = Whole("TakeBackBetaUninstaller");
+        Assert.Contains("if not Saved then if FileExists(Path) then DeleteNowOrAtRestart(Path);", uninstall);
+        Assert.Contains("ExpandConstant('{uninstallexe}')", uninstall);
     }
 
     [Fact]
@@ -4575,10 +4652,11 @@ public sealed class UninstallerTests
         // rollback deletes too, is put back from the copy made before the files were set aside.
         string deinit = Whole("DeinitializeSetup");
         Assert.StartsWith("procedure DeinitializeSetup; var I: Integer; Later, Held: Boolean; App, Link, Text: String; begin if InstallDone or not InstallBegun then Exit; " +
-                          "App := ExpandConstant('{app}'); Later := False; " +
+                          "InstallBegun := False; App := ExpandConstant('{app}'); Later := False; " +
                           "if not FinishAtRestart then for I := 0 to GetArrayLength(Shipped) - 1 do if not TakeBack(Shipped[I]) then Later := True; " +
-                          "PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); PutUninstallerBack; PutEntryBack; PutNoticeBack;", deinit);
-        Assert.Contains("if (LinkBefore <> '') and not FileExists(Link) then if FileCopy(LinkBefore, Link, True) then", deinit);
+                          "PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); " +
+                          "if BetaMarkerFailed then TakeBackBetaUninstaller(App); PutUninstallerBack; PutEntryBack; PutNoticeBack;", deinit);
+        Assert.Contains("if (LinkBefore <> '') and (BetaMarkerFailed or not FileExists(Link)) then if FileCopy(LinkBefore, Link, not BetaMarkerFailed) then", deinit);
         string back = Whole("PutBack");
         Assert.Contains("Result := True; if FileExists(Target) or not FileExists(Aside) then Exit; if RenameFile(Aside, Target) then begin " +
                         "Log('Put back ' + Target + '.'); Exit; end;", back);
@@ -4607,7 +4685,7 @@ public sealed class UninstallerTests
         // after that test.
         string deinit = Whole("DeinitializeSetup");
         Assert.StartsWith("procedure DeinitializeSetup; var I: Integer; Later, Held: Boolean; App, Link, Text: String; begin " +
-                          "if InstallDone or not InstallBegun then Exit; App := ExpandConstant('{app}');", deinit);
+                          "if InstallDone or not InstallBegun then Exit; InstallBegun := False; App := ExpandConstant('{app}');", deinit);
         // InstallBegun is set in one place: first thing at ssInstall, before anything there can change a file or an entry
         // (the steps after it there are held in order by AFailedSetupPutsBackTheUninstallerItReplacedAndTheAppsAndFeaturesEntry).
         Assert.Single(Regex.Matches(Code(), @"\bInstallBegun := True;"));
@@ -4969,13 +5047,16 @@ public sealed class UninstallerTests
                         "else Log('Could not put back ' + Path + ' as it was before the setup' + HoldersOf(Path) + '.');", back);
         string saveUninstaller = Whole("SaveUninstallerBefore");
         Assert.Contains("SetArrayLength(UninstallerBefore, 0); if CompareText(UninstallDir(''), App) <> 0 then Exit; if FindFirst(App + '\\unins*', Find) then", saveUninstaller);
-        Assert.Contains("((CompareText(Ext, '.exe') = 0) or (CompareText(Ext, '.msg') = 0))", saveUninstaller);
+        Assert.Contains("((CompareText(Ext, '.exe') = 0) or (CompareText(Ext, '.msg') = 0) or (IsBetaBuild and (CompareText(Ext, '.dat') = 0)))", saveUninstaller);
         Assert.Contains("if ForceDirectories(ExtractFileDir(Saved)) and FileCopy(App + '\\' + Find.Name, Saved, False) then", saveUninstaller);
         Assert.Contains("Path := App + '\\' + UninstallerBefore[I]; Saved := ExpandConstant('{tmp}\\uninstaller-before\\') + UninstallerBefore[I];", back);
         Assert.Contains("Saved := ExpandConstant('{tmp}\\uninstaller-before\\') + Find.Name;", saveUninstaller);
         // Copied after SetAllAside, which may send the setup to the restart and so its uninstaller to a folder of its own.
-        Assert.Contains("SaveLinkBefore; SaveEntryBefore; SaveNoticeBefore; SetAllAside(App); SaveUninstallerBefore(App);", Whole("CurStepChanged"));
-        Assert.Contains("PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); PutUninstallerBack; PutEntryBack; PutNoticeBack;", Whole("DeinitializeSetup"));
+        string step = Whole("CurStepChanged");
+        Assert.Contains("SaveLinkBefore; SaveEntryBefore; SaveNoticeBefore; SetAllAside(App);", step);
+        Assert.True(step.IndexOf("SetAllAside(App);", StringComparison.Ordinal) < step.IndexOf("SaveUninstallerBefore(App);", StringComparison.Ordinal));
+        Assert.Contains("PutAllBack(Later); if not FinishAtRestart then DropNewFolders(App, Later); if BetaMarkerFailed then TakeBackBetaUninstaller(App); " +
+                        "PutUninstallerBack; PutEntryBack; PutNoticeBack;", Whole("DeinitializeSetup"));
     }
 
     [Fact]
@@ -5516,7 +5597,7 @@ public sealed class UninstallerTests
                         "if DeleteFile(Path) then", sweep);
         Assert.Contains("(CompareText(Path, UninstallerDir) <> 0) then if DelTree(Path, True, True, True) then", sweep);
         Assert.DoesNotContain("RestartReplace", sweep);
-        Assert.EndsWith("SweepUninstallers(App); if not FinishAtRestart and IsBetaBuild then BetaMarkerFailed := not PublishBetaGeneration(App, False); end; end;", Whole("CurStepChanged"));
+        Assert.EndsWith("SweepUninstallers(App); end; end;", Whole("CurStepChanged"));
         Assert.StartsWith("procedure SweepUninstallers(const App: String); var Find: TFindRec; Path, Mine: String; begin if UninstallerDir = '' then Exit;", Whole("SweepUninstallers"));
         Assert.EndsWith("RemoveDir(App + '\\' + UninstallFolder); end;", Whole("SweepUninstallers")); // only once it is empty
         // The uninstaller has its own files open itself (Inno Setup deletes them), so it does not count them, wherever they are.
@@ -7077,7 +7158,7 @@ public sealed class UninstallerTests
         }
         Checks(ScriptCode.PowerShell(e2e));
         var reads = checks.SelectMany(c => Regex.Matches(c, @"\((?:Get-Item|Get-FileHash -LiteralPath) (\$\w+)\)|ReadAllBytes\((\$\w+)\)").Select(m => (Check: c, Read: m))).ToList();
-        Assert.Equal(13, reads.Count); // the reader finds them: three pairs of versions, the zip step's three, two exes' bytes and two hashes
+        Assert.Equal(14, reads.Count); // three pairs of versions, the zip step's three, two exes' bytes and three hashes
         var unguarded = reads.Where(r =>
         {
             string file = r.Read.Groups[1].Success ? r.Read.Groups[1].Value : r.Read.Groups[2].Value, before = r.Check[..r.Read.Index];
@@ -7116,6 +7197,10 @@ public sealed class UninstallerTests
         InE2e("bool ok = DeviceIoControl(h, FSCTL_REQUEST_OPLOCK, ref input, Marshal.SizeOf(typeof(RequestInput)), output, 64, IntPtr.Zero, ov);");
         InE2e("`$f = [InstallFolderWatch]::Hold('$app', '$trigger', '$path', '$share', 600000, '$ready', '$heldFile')");
         InE2e("Start-Watcher 'upgrade-failed-held' 'LICENSE.*.old' $license 'Read'");
+        InE2e("Start-Watcher 'beta3-publication-fails' 'PoolWatch.exe.*.old' $generationFile 'Read'");
+        InE2e("$failedLog -match 'Could not publish the Storage Watch activation record'");
+        Assert.True(ScriptCode.CheckThenMarker(e2e, "Assert-True ((Get-BetaGeneration) -eq $firstGeneration -and @(Get-RestartWork).Count -eq 0",
+            "beta-generation-publication-fails"));
         InE2e("Start-Watcher 'upgrade-failed-late' '*.old' $dat 'ReadWrite'");
         InE2e("Start-Watcher 'upgrade-aside-held' '*.old' '' 'None'");
         // Apps and Features starts the uninstaller with /LOG, so it writes a log (UninstallLogging): the entry's command is
