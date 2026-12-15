@@ -100,6 +100,9 @@ internal static class PreparationCheckEvidence
         .OrderBy(g => g.Key.Status).ThenBy(g => g.Key.Reason).ThenBy(g => g.Key.Limit)
         .Select(g => new Gap(g.Key.Status, g.Key.Reason, g.Key.Limit, g.Count())).ToArray();
 
+    internal static long? MarkerTotal(PreparationRun run) => run.Results.Any(r => r.Markers.HasValue)
+        ? run.Results.Sum(r => (long)r.Markers.GetValueOrDefault()) : null;
+
     internal static Summary CoverageFor(PreparationRun run) => new(run.Coverage,
         run.Partial || run.Results.Any(r => r.Limit != PreparationLimit.None),
         run.Machine?.VolumeListUnavailable != false, run.Results.Count(r => r.UsedFallback),

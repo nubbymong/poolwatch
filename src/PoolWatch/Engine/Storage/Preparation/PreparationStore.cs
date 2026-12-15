@@ -122,6 +122,18 @@ internal sealed class PreparationStore : IPreparationStore
             Remove(path + ".tmp");
             Remove(path);
         }
+        // Older beta writers used a random suffix. Only accept their exact staging convention.
+        string root = _paths.Guard.CheckReal(_paths.DataRoot);
+        string prefix = Path.GetFileName(Baseline) + ".";
+        int examined = 0;
+        foreach (string path in Directory.EnumerateFiles(root, prefix + "*.tmp", SearchOption.TopDirectoryOnly))
+        {
+            if (++examined > 128 || !Current()) return false;
+            string name = Path.GetFileName(path);
+            if (name.Length == prefix.Length + 36 && name.StartsWith(prefix, StringComparison.Ordinal) &&
+                name.EndsWith(".tmp", StringComparison.Ordinal) &&
+                Guid.TryParseExact(name.AsSpan(prefix.Length, 32), "N", out _)) Remove(path);
+        }
         if (!Current()) return false;
         Replace(receipt, expected);
         return true;

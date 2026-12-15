@@ -96,8 +96,11 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
             if (reason == PreparationPause.None) _cancel = true;
             else if (_pause != PreparationPause.User) _pause = reason;
             _stop?.Cancel();
-            if (!_snapshot.Working && _snapshot.Run is { Status: PreparationStatus.Paused } run &&
-                (_cancel || reason == PreparationPause.User)) EndInterrupted(run);
+            // Persist the decision before waiting for native reads. A delayed worker cannot
+            // publish over this checkpoint, even if Windows shuts down while it is blocked.
+            if (_snapshot.Run is { } run && (run.Status == PreparationStatus.Running ||
+                run.Status == PreparationStatus.Paused && (_cancel || reason == PreparationPause.User)))
+                EndInterrupted(run.Recover());
         }
     }
 
@@ -130,7 +133,8 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
                 catch (Exception)
                 {
-                    Publish(new(_snapshot.Run, PreparationProblem.Read, false));
+                    lock (_gate)
+                        if (!token.IsCancellationRequested) Publish(new(_snapshot.Run, PreparationProblem.Read, false));
                 }
                 finally
                 {
@@ -167,7 +171,12 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
         }
         token.ThrowIfCancellationRequested();
         var scope = work.Pin(token);
-        if (scope is null) { Publish(new(before.Run, PreparationProblem.Knowledge, false)); return; }
+        if (scope is null)
+        {
+            lock (_gate)
+                if (!token.IsCancellationRequested) Publish(new(before.Run, PreparationProblem.Knowledge, false));
+            return;
+        }
         var now = _time.GetUtcNow();
         var run = start
             ? PreparationRun.Begin(Guid.NewGuid(), now, scope.Revision, scope.Digest, scope.Plan) with { ScopeDigest = scope.ScopeDigest }
@@ -175,7 +184,8 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
         if (run.Digest != scope.Digest || run.Revision != scope.Revision || run.ScopeDigest != scope.ScopeDigest ||
             !run.Plan.SequenceEqual(scope.Plan))
         {
-            Publish(new(run, PreparationProblem.Changed, false));
+            lock (_gate)
+                if (!token.IsCancellationRequested) Publish(new(run, PreparationProblem.Changed, false));
             return;
         }
         long paused = run.PausedAt is { } then ? Math.Max(0, (long)(now - then).TotalMilliseconds) : 0;
@@ -210,7 +220,7 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                 }
                 // Checkpoints reserve the next block before dispatch. A crash can lose unused
                 // allowance, but must never let a resumed scan spend it twice.
-                if (run.InFlight.Length == 0 || allowance is null) return true;
+                if ((!run.ObservingFacts && run.InFlight.Length == 0) || allowance is null) return true;
                 long entries = allowance.Entries, ms = allowance.ElapsedMs;
                 if ((entries + 2 * Budget.BatchEntries < run.Entries + run.ReservedEntries ||
                      run.Entries + run.ReservedEntries == Budget.MaxEntries) &&
@@ -226,9 +236,25 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
             }
         }
         var budget = allowance = new Budget(run.Entries, run.ActiveMs, headroom: Room, token: token);
+        bool BeginFacts()
+        {
+            run = run with
+            {
+                ObservingFacts = true, ReservedEntries = Math.Min(65_536, Budget.MaxEntries - run.Entries),
+                ReservedMs = Math.Min(2_000, Budget.MaxActiveMs - run.ActiveMs)
+            };
+            return Commit(run);
+        }
+        void EndFacts()
+        {
+            run = run with { Entries = budget.Entries, ActiveMs = budget.ElapsedMs, ObservingFacts = false,
+                ReservedEntries = 0, ReservedMs = 0 };
+        }
         if (run.Machine is null && budget.TryTake(0))
         {
+            if (!BeginFacts()) return;
             var machine = work.Drives(token);
+            EndFacts();
             if (budget.TryTake(0))
             {
                 run = run with { Machine = machine, Phase = PreparationPhase.Harnesses, ActiveMs = budget.ElapsedMs };
@@ -237,7 +263,10 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
         }
         if (run.Phase == PreparationPhase.Harnesses && budget.TryTake(0))
         {
+            if (!BeginFacts()) return;
             var tools = work.Harnesses(budget, token);
+            if (saveFailed) return;
+            EndFacts();
             if (budget.TryTake(0))
             {
                 run = run with { Harnesses = tools, Entries = budget.Entries, ActiveMs = budget.ElapsedMs,
@@ -274,6 +303,7 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
             if (budget.Stopped) break;
         }
         token.ThrowIfCancellationRequested();
+        if (saveFailed) return;
         if (pressure) { WaitForPressure(run); return; }
         if (budget.Stopped)
         {
@@ -317,13 +347,17 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
     {
         Status = _cancel ? PreparationStatus.Cancelled : PreparationStatus.Paused,
         Pause = _cancel ? PreparationPause.None : _pause, PausedAt = _cancel ? null : _time.GetUtcNow()
-    }, working: false);
+    }, working: false, interruption: true);
 
-    private bool Commit(PreparationRun run, bool working = true, bool replace = false)
+    private bool Commit(PreparationRun run, bool working = true, bool replace = false, bool interruption = false)
     {
-        bool saved = store.Save(run, replace);
-        Publish(saved ? new(run, PreparationProblem.None, working) : new(_snapshot.Run, PreparationProblem.Save, false));
-        return saved;
+        lock (_gate)
+        {
+            if (!interruption && !_current.IsCompleted && _stop?.IsCancellationRequested == true) return false;
+            bool saved = store.Save(run, replace);
+            Publish(saved ? new(run, PreparationProblem.None, working) : new(_snapshot.Run, PreparationProblem.Save, false));
+            return saved;
+        }
     }
 
     private void Publish(PreparationSnapshot next)

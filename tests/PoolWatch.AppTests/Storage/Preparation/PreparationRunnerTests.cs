@@ -23,6 +23,7 @@ public sealed class PreparationRunnerTests
     {
         public int Requests, Reads;
         public Action? OnMeasure;
+        public Action? OnDrives;
         public string Revision = "2026-01-01.1";
         public PreparationScope? Pin(CancellationToken stop)
         {
@@ -30,7 +31,11 @@ public sealed class PreparationRunnerTests
             return new(Revision, new string('a', 64), new string('b', 64),
                 [new("cache", PreparationPhase.Caches, 1, "Cache")]);
         }
-        public PreparationMachineFacts Drives(CancellationToken stop) => new([], false);
+        public PreparationMachineFacts Drives(CancellationToken stop)
+        {
+            OnDrives?.Invoke();
+            return new([], false);
+        }
         public HarnessFact[] Harnesses(Budget budget, CancellationToken stop) => [];
         public RootResult Measure(RootPlan root, PreparationMachineFacts facts, Budget budget, CancellationToken stop)
         {
@@ -109,6 +114,32 @@ public sealed class PreparationRunnerTests
         work.Revision = "2026-01-02.1";
         await runner.Resume();
         Assert.Equal(PreparationProblem.Changed, runner.Snapshot.Problem);
+        Assert.Equal(0, work.Reads);
+    }
+
+    [Fact]
+    public async Task PauseIsDurableEvenWhileAWindowsCallIsBlocked()
+    {
+        var memory = new Memory();
+        using var entered = new ManualResetEventSlim();
+        using var leave = new ManualResetEventSlim();
+        var work = new Work { OnDrives = () => { entered.Set(); leave.Wait(TimeSpan.FromSeconds(10)); } };
+        using var runner = Create(memory, work);
+        await runner.Initialise();
+        var task = runner.Start();
+        try
+        {
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(memory.Run!.ReservedMs > 0);
+            runner.Pause();
+            Assert.Equal(PreparationPause.User, memory.Run.Pause);
+            runner.Sleep();
+            Assert.Equal(PreparationPause.User, memory.Run.Pause);
+        }
+        finally { leave.Set(); }
+        await task;
+        Assert.Equal(PreparationPause.User, memory.Run!.Pause);
+        Assert.Equal(0, memory.Run.Coverage.Entries);
         Assert.Equal(0, work.Reads);
     }
 

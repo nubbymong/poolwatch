@@ -29,9 +29,12 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
     public string[] InFlight { get; init; } = [];
     public long ReservedEntries { get; init; }
     public long ReservedMs { get; init; }
+    public bool ObservingFacts { get; init; }
+    public long UnobservedEntries { get; init; }
+    public long UnobservedMs { get; init; }
 
     [JsonIgnore] public bool Finished => Status is PreparationStatus.Measured or PreparationStatus.Checked;
-    [JsonIgnore] public Coverage Coverage => Coverage.Of(Results, Entries, ActiveMs, Limit);
+    [JsonIgnore] public Coverage Coverage => Coverage.Of(Results, Entries - UnobservedEntries, ActiveMs - UnobservedMs, Limit);
     [JsonIgnore] public bool Partial => Limit != PreparationLimit.None || Machine?.VolumeListUnavailable != false ||
         Results.Any(r => r.Status != RootStatus.Complete && r.Reason is not (RootReason.Absent or RootReason.Duplicate)) ||
         Harnesses.Any(h => h.Evidence == HarnessEvidence.Unknown);
@@ -41,9 +44,11 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
             0, 0, PreparationLimit.None, [], []);
 
     // An interrupted root has no committed contribution. Charge its reserved allowance before retrying.
-    public PreparationRun Recover() => InFlight.Length == 0 ? this : this with
+    public PreparationRun Recover() => !ObservingFacts && InFlight.Length == 0 ? this : this with
     {
         Entries = Entries + ReservedEntries, ActiveMs = ActiveMs + ReservedMs,
+        UnobservedEntries = UnobservedEntries + ReservedEntries, UnobservedMs = UnobservedMs + ReservedMs,
+        ObservingFacts = false,
         InFlight = [], ReservedEntries = 0, ReservedMs = 0
     };
 
@@ -59,8 +64,10 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
             ReservedMs < 0 || ReservedMs > 60_000 - ActiveMs || ReservedEntries < 0 || ReservedEntries > 2_000_000 - Entries ||
             Plan is not { Length: <= 384 } || Results is not { Length: <= 384 } ||
             InFlight is not { Length: <= 2 } || Harnesses is not { Length: <= 128 } ||
-            (InFlight.Length == 0 && (ReservedMs != 0 || ReservedEntries != 0)) ||
-            (InFlight.Length > 0 && Status != PreparationStatus.Running))
+            UnobservedEntries < 0 || UnobservedEntries > Entries || UnobservedMs < 0 || UnobservedMs > ActiveMs ||
+            (ObservingFacts && (InFlight.Length != 0 || Phase is not (PreparationPhase.Drives or PreparationPhase.Harnesses))) ||
+            (!ObservingFacts && InFlight.Length == 0 && (ReservedMs != 0 || ReservedEntries != 0)) ||
+            ((ObservingFacts || InFlight.Length > 0) && Status != PreparationStatus.Running))
             return false;
 
         var remaining = new HashSet<string>(StringComparer.Ordinal);
@@ -92,7 +99,7 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
             accounted += root.Entries;
         }
         var tools = new HashSet<string>(StringComparer.Ordinal);
-        return accounted <= Entries && (!Finished || remaining.Count == 0) && InFlight.All(remaining.Remove) &&
+        return accounted <= Entries - UnobservedEntries && (!Finished || remaining.Count == 0) && InFlight.All(remaining.Remove) &&
             Harnesses.All(h => h is not null && Identifier(h.Id) && Enum.IsDefined(h.Evidence) && tools.Add(h.Id));
     }
 

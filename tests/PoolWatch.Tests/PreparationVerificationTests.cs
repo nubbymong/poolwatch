@@ -10,7 +10,7 @@ public sealed class PreparationVerificationTests
     private const string HarnessId = "synthetic-harness-name";
 
     [Fact]
-    public void CapacityAndConfirmedCrossCategoryOverlapRaiseOnlyC1()
+    public void CapacityAndConfirmedOverlapRaiseOnlyTheDriveWarning()
     {
         Assert.Empty(AnomalyRules.Check(Run()).Findings);
         var large = Run(Root(bytes: 101));
@@ -22,7 +22,7 @@ public sealed class PreparationVerificationTests
     }
 
     [Fact]
-    public void C1UsesCategoryTotalsPerDriveAndDoesNotOverflow()
+    public void CategoryTotalsArePerDriveAndDoNotOverflow()
     {
         var run = Run(Root(bytes: 60));
         var extra = new RootPlan("another-root", PreparationPhase.Caches, 6, "Cache");
@@ -37,7 +37,7 @@ public sealed class PreparationVerificationTests
     }
 
     [Fact]
-    public void ConfirmedAbsenceIsC2AndUnreadableHarnessSizeIsDetailOnly()
+    public void OnlyConfirmedAbsenceRaisesTheMissingLocationWarning()
     {
         var run = Run() with { Harnesses = [new(HarnessId, HarnessEvidence.Verified, true, true)] };
         var result = AnomalyRules.Check(run);
@@ -51,7 +51,7 @@ public sealed class PreparationVerificationTests
     }
 
     [Fact]
-    public void InvalidLengthRaisesC4AndPartialCoverageRaisesC5OnlyIfShownAsComplete()
+    public void InvalidLengthAndOverstatedCoverageRaiseDistinctWarnings()
     {
         Assert.Equal(PreparationCheckId.C4, Assert.Single(AnomalyRules.Check(Run(Root(bytes: -1))).Findings));
         Assert.Equal(PreparationCheckId.C4, Assert.Single(AnomalyRules.Check(Run(Root() with
@@ -63,7 +63,7 @@ public sealed class PreparationVerificationTests
     }
 
     [Fact]
-    public void FailedRootWithoutReasonRaisesC6()
+    public void FailedRootWithoutReasonRaisesAnExplanationWarning()
     {
         var failed = Root() with { Status = RootStatus.Skipped, Bytes = null, NativeError = 5 };
         Assert.Equal(PreparationCheckId.C6, Assert.Single(AnomalyRules.Check(Run(failed)).Findings));
@@ -148,6 +148,7 @@ public sealed class PreparationVerificationTests
             Assert.DoesNotContain(withheld, bundle.Text, StringComparison.OrdinalIgnoreCase);
         using var stale = JsonDocument.Parse(FeedbackBundle.Create(run with { Results = [Root(bytes: 30)] }, reply)!.Text);
         Assert.Equal(0, stale.RootElement.GetProperty("verdicts").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, stale.RootElement.GetProperty("counts").GetProperty("repositoryAndWorktreeMarkers").ValueKind);
         Assert.Null(FeedbackBundle.Create(run with { Status = PreparationStatus.Deferred }));
     }
 

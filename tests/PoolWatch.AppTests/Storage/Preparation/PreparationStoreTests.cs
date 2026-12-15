@@ -31,6 +31,9 @@ public sealed class PreparationStoreTests : IDisposable
         string other = Path.Combine(_root, "memory.json");
         File.WriteAllText(other, "unchanged");
         File.WriteAllText(store.Baseline + ".previous", "old");
+        string orphan = store.Baseline + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(orphan, "orphan");
+        File.WriteAllText(store.Baseline + ".other.tmp", "other");
         File.WriteAllText(store.Baseline + ".tmp", "old");
         File.WriteAllText(store.Baseline, "old");
         File.WriteAllText(store.FilePath + ".tmp", "old");
@@ -40,6 +43,8 @@ public sealed class PreparationStoreTests : IDisposable
         Assert.False(File.Exists(store.FilePath));
         Assert.False(File.Exists(store.Baseline + ".tmp"));
         Assert.False(File.Exists(store.Baseline + ".previous"));
+        Assert.False(File.Exists(orphan));
+        Assert.True(File.Exists(store.Baseline + ".other.tmp"));
         Assert.False(File.Exists(store.Baseline));
         Assert.Equal("unchanged", File.ReadAllText(other));
     }
@@ -128,6 +133,8 @@ public sealed class PreparationStoreTests : IDisposable
         var recovered = Open().Load().Run!.Recover();
         Assert.Equal(700, recovered.Entries);
         Assert.Equal(1050, recovered.ActiveMs);
+        Assert.Equal(300, recovered.Coverage.Entries);
+        Assert.Equal(300, recovered.Coverage.ActiveMs);
         Assert.Equal(42, Assert.Single(recovered.Results).Bytes);
         Assert.Equal(recovered, recovered.Recover());
     }

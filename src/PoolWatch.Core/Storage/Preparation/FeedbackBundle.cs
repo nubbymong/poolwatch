@@ -9,7 +9,7 @@ public sealed class FeedbackBundle
     private enum LengthBasis { Unknown, LogicalLength, AllocationEstimate }
     private sealed record Length(PreparationCheckEvidence.Category Category, LengthBasis Basis, ulong? ObservedBytes);
     private sealed record Counts(Length[] ObservedByCategory, PreparationCheckEvidence.HarnessCount[] Harnesses,
-        long RepositoryAndWorktreeMarkers);
+        long? RepositoryAndWorktreeMarkers);
     private sealed record Document(int Format, Units Units, PreparationCheckEvidence.Summary Coverage, Counts Counts,
         PreparationCheckEvidence.Gap[] Gaps, IReadOnlyList<PreparationCheckId> Findings,
         IReadOnlyList<PreparationCheckVerdict> Verdicts);
@@ -28,7 +28,7 @@ public sealed class FeedbackBundle
             .Select(g => new Length(g.Key.Category, g.Key.Basis,
                 PreparationCheckEvidence.DisplayBytes(PreparationCheckEvidence.SumBytes(g)))).ToArray();
         var counts = new Counts(lengths, PreparationCheckEvidence.Harnesses(current),
-            current.Results.Sum(r => (long)(r.Markers ?? 0)));
+            PreparationCheckEvidence.MarkerTotal(current));
         return new(new Document(1, new Units("bytes", "milliseconds", "count"),
             PreparationCheckEvidence.CoverageFor(current), counts, PreparationCheckEvidence.Gaps(current),
             AnomalyRules.Check(current, totalsShownAsComplete).Findings,

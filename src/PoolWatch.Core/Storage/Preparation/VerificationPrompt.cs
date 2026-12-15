@@ -27,7 +27,7 @@ public sealed class VerificationPrompt
         IReadOnlyList<PreparationCheckId> Checks, ReviewEvidence Evidence);
     private sealed record ReviewEvidence(PreparationCheckEvidence.Summary Coverage,
         PreparationCheckEvidence.Gap[] Gaps, PreparationCheckEvidence.HarnessCount[] Harnesses,
-        Volume[] Volumes, Readings[] WithoutVolume, long RepositoryAndWorktreeMarkers, PreparationCheckEvidence.Signals Signals,
+        Volume[] Volumes, Readings[] WithoutVolume, long? RepositoryAndWorktreeMarkers, PreparationCheckEvidence.Signals Signals,
         bool TotalsShownAsComplete, IReadOnlyList<PreparationCheckId> Findings);
     private sealed record Volume(int Slot, ulong? CapacityBytes, ulong? FreeBytes, ulong? AvailableBytes, PreparationVolumeSizing Sizing,
         PreparationVolumeReason Gap, Readings[] Observations);
@@ -87,7 +87,7 @@ public sealed class VerificationPrompt
             .Select(g => new Readings(g.Key, PreparationCheckEvidence.DisplayBytes(PreparationCheckEvidence.SumBytes(g)))).ToArray();
         return new(PreparationCheckEvidence.CoverageFor(run), PreparationCheckEvidence.Gaps(run),
             PreparationCheckEvidence.Harnesses(run), volumes, withoutVolume,
-            run.Results.Sum(r => (long)(r.Markers ?? 0)), PreparationCheckEvidence.SignalsFor(run), totalsShownAsComplete,
+            PreparationCheckEvidence.MarkerTotal(run), PreparationCheckEvidence.SignalsFor(run), totalsShownAsComplete,
             AnomalyRules.Check(run, totalsShownAsComplete).Findings);
     }
 }
