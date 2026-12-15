@@ -184,7 +184,7 @@ internal sealed class Sizer(IDirectorySource source)
                 if (token.IsCancellationRequested || !budget.TryTakeEntry()) return;
                 _entries++;
                 _observed = true;
-                if (node.Marked || HasName(excluded, entry.Name) || HasName(skipNames, entry.Name)) return;
+                if (node.Marked || HasName(excluded, entry.Name)) return;
                 if (entry.IsReparsePoint) { _links++; return; }
                 if (entry.IsOffline) { _offline++; return; }
                 if (MarkerCounter.IsMarker(entry.Name))
@@ -192,6 +192,8 @@ internal sealed class Sizer(IDirectorySource source)
                     if (markers) { node.Marked = true; _markers++; }
                     return;
                 }
+                // A marker is counted above but must never reach the directory queue.
+                if (HasName(skipNames, entry.Name)) return;
                 if (entry.IsDirectory) Queue(node, level, entry.Name);
                 else if (!markers) AddFile(entry);
             }

@@ -109,7 +109,7 @@ public sealed class SizerTests
         source.At(Root + @"\nested", Dir(".git"));
 
         var plan = Direct with { Phase = PreparationPhase.Markers, Depth = 6, Bounded = true };
-        var outer = Measure(source, plan, nested: [Root + @"\nested"]);
+        var outer = Measure(source, plan, nested: [Root + @"\nested"], skip: [".git", "node_modules"]);
         var nested = new Sizer(source).Measure(plan with { Id = "markers.2" }, Root + @"\nested", Ntfs, [], [], new Budget(), default);
 
         Assert.Equal(2, outer.Markers);
