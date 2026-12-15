@@ -131,6 +131,22 @@ public sealed class SizerTests
         Assert.Null(result.Bytes);
     }
 
+    [Theory]
+    [InlineData(2, RootReason.Absent)]
+    [InlineData(3, RootReason.Absent)]
+    [InlineData(15, RootReason.Changed)]
+    [InlineData(1168, RootReason.Changed)]
+    [InlineData(1617, RootReason.Changed)]
+    public void Top_level_vanished_root_is_absent_only_for_missing_path_errors(int error, RootReason expected)
+    {
+        var source = new Fixture { Failure = new(DirectoryReadState.Failed, ReasonCode.Vanished, error) };
+        var result = Measure(source);
+        Assert.Equal(RootStatus.Skipped, result.Status);
+        Assert.Equal(expected, result.Reason);
+        Assert.Equal(error, result.NativeError);
+        Assert.Null(result.Bytes);
+    }
+
     [Fact]
     public void Invalid_native_lengths_do_not_disguise_unreadable_entries_as_empty_files()
     {

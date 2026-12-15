@@ -16,7 +16,8 @@ public static class AnomalyRules
         var signals = PreparationCheckEvidence.SignalsFor(run);
         if (signals.CrossCategoryOverlaps > 0 ||
             totals.Any(row => capacities?[row.Drive].Any(v =>
-                v.Capacity is { } capacity && row.Bytes > capacity.TotalBytes) == true))
+                v.Capacity is { TotalBytes: > 0 } capacity && capacity.FreeBytes <= capacity.TotalBytes &&
+                capacity.AvailableBytes == capacity.FreeBytes && row.Bytes > capacity.TotalBytes) == true))
             findings.Add(PreparationCheckId.C1);
 
         if (signals.VerifiedHarnessesWithAbsentLocations > 0)
@@ -32,8 +33,18 @@ public static class AnomalyRules
         if (signals.ReadFailuresWithoutReason > 0)
             findings.Add(PreparationCheckId.C6);
 
-        return new(findings.AsReadOnly(), run.Harnesses.Count(h =>
-            h.Evidence == HarnessEvidence.Verified && h.NoReadableLocation));
+        return new(findings.AsReadOnly(), UnknownHarnessSizes(run));
+    }
+
+    private static int UnknownHarnessSizes(PreparationRun run)
+    {
+        var expected = run.Plan.Where(plan => plan.HarnessId is not null &&
+            plan.Phase is PreparationPhase.Temporary or PreparationPhase.Caches)
+            .ToLookup(plan => plan.HarnessId, StringComparer.Ordinal);
+        var measured = run.Results.Where(root => root.Bytes is >= 0).Select(root => root.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        return run.Harnesses.Count(h => h.Evidence == HarnessEvidence.Verified &&
+            (expected.Contains(h.Id) ? !expected[h.Id].Any(plan => measured.Contains(plan.Id)) : h.NoReadableLocation));
     }
 }
 

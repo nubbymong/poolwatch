@@ -175,7 +175,7 @@ internal sealed class Sizer(IDirectorySource source)
             if (result.State != DirectoryReadState.Complete && !node.Marked &&
                 !(result.State == DirectoryReadState.Stopped && budget.Stopped))
             {
-                var reason = Reason(result.Reason, level);
+                var reason = Reason(result, level);
                 if (_reason == RootReason.None) (_reason, _nativeError) = (reason, result.Win32Error);
             }
 
@@ -253,10 +253,11 @@ internal sealed class Sizer(IDirectorySource source)
             return false;
         }
 
-        private static RootReason Reason(ReasonCode reason, int level) => reason switch
+        private static RootReason Reason(DirectoryReadResult read, int level) => read.Reason switch
         {
             ReasonCode.Denied => RootReason.Denied,
-            ReasonCode.Vanished => level == 0 ? RootReason.Absent : RootReason.Changed,
+            ReasonCode.Vanished when level == 0 && Enumerator.MissingPath(read) => RootReason.Absent,
+            ReasonCode.Vanished => RootReason.Changed,
             ReasonCode.Network or ReasonCode.InvalidParameter => RootReason.Unsafe,
             ReasonCode.Offline => RootReason.Offline,
             ReasonCode.ReparsePoint => RootReason.Reparse,

@@ -5,7 +5,10 @@ namespace PoolWatch.Core.Storage.Preparation;
 public enum PreparationPhase { Drives, Harnesses, Temporary, Markers, Caches, Compose, Consistency }
 public enum PreparationStatus { Deferred, Running, Paused, Measured, Checked, Cancelled }
 public enum HarnessEvidence { Unknown, Verified, Trace, RecentWrite, Absent }
-public sealed record HarnessFact(string Id, HarnessEvidence Evidence, bool ExpectedAbsent, bool NoReadableLocation);
+public sealed record HarnessFact(string Id, HarnessEvidence Evidence, bool ExpectedAbsent, bool NoReadableLocation)
+{
+    [JsonRequired] public bool EvidenceGap { get; init; }
+}
 public sealed record RootPlan(string Id, PreparationPhase Phase, int Depth, string Purpose)
 {
     public string? HarnessId { get; init; }
@@ -37,7 +40,7 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
     [JsonIgnore] public Coverage Coverage => Coverage.Of(Results, Entries - UnobservedEntries, ActiveMs - UnobservedMs, Limit);
     [JsonIgnore] public bool Partial => Limit != PreparationLimit.None || Machine?.VolumeListUnavailable != false ||
         Results.Any(r => r.Status != RootStatus.Complete && r.Reason is not (RootReason.Absent or RootReason.Duplicate)) ||
-        Harnesses.Any(h => h.Evidence == HarnessEvidence.Unknown);
+        Harnesses.Any(h => h.Evidence == HarnessEvidence.Unknown || h.EvidenceGap);
 
     public static PreparationRun Begin(Guid id, DateTimeOffset now, string revision, string digest, RootPlan[] plan) =>
         new(id, now, revision, digest, plan, PreparationStatus.Running, PreparationPhase.Drives, PreparationPause.None,

@@ -9,7 +9,7 @@ internal sealed class HarnessDetector(IPreparationMetadataSource metadata)
         IReadOnlySet<string> matchingVerifiedVariants, Budget budget, CancellationToken token = default)
     {
         if (catalogue.Preparation is not { } preparation) return [];
-        var markers = preparation.Roots.Where(root => root.Purpose == PreparationPurpose.Marker &&
+        var harnessRoots = preparation.Roots.Where(root => root.HarnessId is not null &&
             root.Coverage == PreparationCoverage.Planned).ToLookup(root => root.HarnessId, StringComparer.Ordinal);
         var nativeRules = catalogue.RulesFor("nativeTarget").ToLookup(rule => rule.Variant, StringComparer.Ordinal);
         var active = catalogue.Rules.Where(rule => !rule.Retired).Select(rule => rule.Variant).ToHashSet(StringComparer.Ordinal);
@@ -18,7 +18,7 @@ internal sealed class HarnessDetector(IPreparationMetadataSource metadata)
         {
             var harness = preparation.Harnesses[i];
             bool present = false, absent = false, gap = false;
-            foreach (var marker in markers[harness.Id])
+            foreach (var marker in harnessRoots[harness.Id].Where(root => root.Purpose == PreparationPurpose.Marker))
             {
                 if (!CanRead())
                 {
@@ -28,25 +28,33 @@ internal sealed class HarnessDetector(IPreparationMetadataSource metadata)
 
                 var markerType = marker.Suffix == ".claude.json" ? PreparationEntryKind.File : PreparationEntryKind.Directory;
                 var result = Probe(marker.Base, marker.Suffix, markerType, out bool found);
-                if (found) present = true;
-                else if (result.State == DirectoryReadState.Complete || Enumerator.MissingPath(result)) absent = true;
-                else gap = true;
+                present |= found;
+                bool unreadable = Unreadable(result);
+                absent |= !found && !unreadable;
+                gap |= unreadable;
             }
 
             bool verified = false;
             foreach (string variant in harness.VariantIds)
             {
-                if (!CanRead()) break;
+                if (!CanRead())
+                {
+                    gap = true;
+                    break;
+                }
                 if (nativeRules.Contains(variant))
                 {
                     foreach (var rule in nativeRules[variant])
                     {
-                        if (!CanRead()) break;
+                        if (!CanRead())
+                        {
+                            gap = true;
+                            break;
+                        }
                         if (ApprovedNativeTarget(rule) is not { } target) continue;
                         var install = Probe(target.Base, target.Suffix, PreparationEntryKind.File, out verified);
                         if (verified) break;
-                        if (install.State != DirectoryReadState.Complete && !Enumerator.MissingPath(install))
-                            gap = true;
+                        gap |= Unreadable(install);
                     }
                 }
                 else if (present && active.Contains(variant) && matchingVerifiedVariants.Contains(variant))
@@ -60,7 +68,28 @@ internal sealed class HarnessDetector(IPreparationMetadataSource metadata)
                 : present ? HarnessEvidence.Trace
                 : absent && !gap ? HarnessEvidence.Absent
                 : HarnessEvidence.Unknown;
-            facts[i] = new(harness.Id, evidence, verified && absent, !present);
+            bool readableLocation = false;
+            if (verified)
+            {
+                foreach (var location in harnessRoots[harness.Id].Where(root => root.Purpose is
+                    PreparationPurpose.ToolTemporary or PreparationPurpose.Cache or PreparationPurpose.DiskImage))
+                {
+                    if (!CanRead())
+                    {
+                        gap = true;
+                        break;
+                    }
+
+                    var kind = location.Purpose == PreparationPurpose.DiskImage ? PreparationEntryKind.File : PreparationEntryKind.Directory;
+                    var read = Probe(location.Base, location.Suffix, kind, out bool found);
+                    readableLocation |= found;
+                    bool unreadable = Unreadable(read);
+                    absent |= !found && !unreadable;
+                    gap |= unreadable;
+                }
+            }
+
+            facts[i] = new(harness.Id, evidence, verified && absent, !readableLocation) { EvidenceGap = gap };
         }
         return facts;
 
@@ -85,6 +114,9 @@ internal sealed class HarnessDetector(IPreparationMetadataSource metadata)
             return observation.Read;
         }
     }
+
+    private static bool Unreadable(DirectoryReadResult result) =>
+        result.State != DirectoryReadState.Complete && !Enumerator.MissingPath(result);
 
     private static (PreparationBase Base, string Suffix)? ApprovedNativeTarget(StorageInstallationRule rule) =>
         (rule.Variant, rule.Identity, rule.Target, rule.RequiredTarget) switch

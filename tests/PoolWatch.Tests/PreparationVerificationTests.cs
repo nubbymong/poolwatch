@@ -21,6 +21,55 @@ public sealed class PreparationVerificationTests
             { Status = RootStatus.Skipped, Bytes = null, Reason = RootReason.Duplicate })).Findings);
     }
 
+    [Theory]
+    [InlineData(100, 50, 25)]
+    [InlineData(100, 110, 110)]
+    [InlineData(0, 0, 0)]
+    public void QuotaLimitedOrUnavailableTotalsDoNotRaiseCapacityWarning(int total, int free, int available)
+    {
+        var run = Run(Root(bytes: 101));
+        var volume = run.Machine!.Volumes[0] with
+        {
+            Capacity = new((ulong)total, (ulong)free, (ulong)available)
+        };
+        var quota = run with { Machine = new([volume], false) };
+        Assert.DoesNotContain(PreparationCheckId.C1, AnomalyRules.Check(quota).Findings);
+        var overlap = quota with { Results = [quota.Results[0] with { CrossCategoryOverlap = true }] };
+        Assert.Contains(PreparationCheckId.C1, AnomalyRules.Check(overlap).Findings);
+    }
+
+    [Fact]
+    public void C3UsesTheCommittedSizesOfExpectedRootsOverMetadataPresence()
+    {
+        var fixture = Run();
+        var plan = fixture.Plan[0] with { HarnessId = HarnessId };
+        var failed = fixture.Results[0] with { Status = RootStatus.Skipped, Reason = RootReason.Denied, Bytes = null };
+        var run = fixture with
+        {
+            Plan = [plan], Results = [failed], Harnesses = [new(HarnessId, HarnessEvidence.Verified, false, false)]
+        };
+        Assert.Equal(1, AnomalyRules.Check(run).ConfirmedHarnessesWithUnknownSize);
+        var measured = run with { Results = [Root(bytes: 0)], Harnesses = [new(HarnessId, HarnessEvidence.Verified, false, true)] };
+        Assert.Equal(0, AnomalyRules.Check(measured).ConfirmedHarnessesWithUnknownSize);
+    }
+
+    [Fact]
+    public void VerifiedHarnessEvidenceWithAnUnreadableGapKeepsRunPartial()
+    {
+        var harness = new HarnessFact(HarnessId, HarnessEvidence.Verified, false, false);
+        var run = Run() with { Harnesses = [harness] };
+        Assert.False(run.Partial);
+        var partial = run with { Harnesses = [harness with { EvidenceGap = true }] };
+        Assert.True(partial.Partial);
+    }
+
+    [Fact]
+    public void StoredHarnessFactsRequireAnExplicitEvidenceGap()
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<HarnessFact>(
+            """{"Id":"codex","Evidence":1,"ExpectedAbsent":false,"NoReadableLocation":false}"""));
+    }
+
     [Fact]
     public void CategoryTotalsArePerDriveAndDoNotOverflow()
     {

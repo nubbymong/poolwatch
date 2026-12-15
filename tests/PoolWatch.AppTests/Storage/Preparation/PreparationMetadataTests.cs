@@ -101,7 +101,7 @@ public sealed class PreparationMetadataTests : IDisposable
         string marker = Path.Combine(profile, ".codex");
         string target = Path.Combine(local, "Programs", "OpenAI", "Codex", "bin", "codex.exe");
         fake.Entries[target] = new(new DirectoryReadResult(DirectoryReadState.Failed, ReasonCode.Denied, 5), null);
-        Assert.Equal(new HarnessFact("codex", HarnessEvidence.Unknown, false, true), Codex());
+        Assert.Equal(new HarnessFact("codex", HarnessEvidence.Unknown, false, true) { EvidenceGap = true }, Codex());
 
         fake.Entries[target] = Present(FileAttributes.Normal);
         Assert.Equal(new HarnessFact("codex", HarnessEvidence.Verified, true, true), Codex());
@@ -113,7 +113,63 @@ public sealed class PreparationMetadataTests : IDisposable
         Assert.Equal(HarnessEvidence.Trace, Codex().Evidence);
 
         fake.Entries[marker] = new(new DirectoryReadResult(DirectoryReadState.Failed, ReasonCode.Denied, 5), null);
-        Assert.Equal(new HarnessFact("codex", HarnessEvidence.Unknown, false, true), Codex());
+        Assert.Equal(new HarnessFact("codex", HarnessEvidence.Unknown, false, true) { EvidenceGap = true }, Codex());
+    }
+
+    [Fact]
+    public void Verified_harness_does_not_get_a_readable_size_from_its_marker()
+    {
+        const string profile = @"C:\example-profile";
+        const string local = @"C:\example-local";
+        const string marker = profile + @"\.codex";
+        const string expectedLocation = marker + @"\tmp";
+        var fake = new MarkerFixture();
+        fake.Entries[local + @"\Programs\OpenAI\Codex\bin\codex.exe"] = Present(FileAttributes.Normal);
+        fake.Entries[marker] = Present(FileAttributes.Directory);
+        fake.Entries[expectedLocation] = new(new DirectoryReadResult(DirectoryReadState.Failed, ReasonCode.Denied, 5), null);
+        var detector = new HarnessDetector(fake);
+        string? Resolve(PreparationBase kind) => kind switch
+        {
+            PreparationBase.UserProfile => profile,
+            PreparationBase.LocalAppData => local,
+            _ => null
+        };
+        HarnessFact Codex() => Assert.Single(detector.Detect(ReadSeed(), Resolve, new HashSet<string>(), new Budget()), h => h.Id == "codex");
+
+        var denied = Codex();
+        Assert.Equal(HarnessEvidence.Verified, denied.Evidence);
+        Assert.True(denied.NoReadableLocation);
+        Assert.False(denied.ExpectedAbsent);
+        Assert.True(denied.EvidenceGap);
+
+        fake.Entries[expectedLocation] = Present(FileAttributes.Directory);
+        var present = Codex();
+        Assert.Equal(HarnessEvidence.Verified, present.Evidence);
+        Assert.False(present.NoReadableLocation);
+        Assert.False(present.EvidenceGap);
+
+        fake.Entries[expectedLocation] = new(new DirectoryReadResult(DirectoryReadState.Failed, ReasonCode.Vanished, 3), null);
+        var absent = Codex();
+        Assert.True(absent.NoReadableLocation);
+        Assert.True(absent.ExpectedAbsent);
+        Assert.False(absent.EvidenceGap);
+    }
+
+    [Theory]
+    [InlineData(false, HarnessEvidence.Trace)]
+    [InlineData(true, HarnessEvidence.Verified)]
+    public void Unreadable_companion_marker_is_a_gap_even_with_other_evidence(bool installed, HarnessEvidence expected)
+    {
+        const string profile = @"C:\example-profile";
+        var fake = new MarkerFixture();
+        fake.Entries[profile + @"\.claude"] = Present(FileAttributes.Directory);
+        fake.Entries[profile + @"\.claude.json"] = new(new DirectoryReadResult(DirectoryReadState.Failed, ReasonCode.Denied, 5), null);
+        if (installed) fake.Entries[profile + @"\.local\bin\claude.exe"] = Present(FileAttributes.Normal);
+        var result = Assert.Single(new HarnessDetector(fake).Detect(ReadSeed(),
+            kind => kind == PreparationBase.UserProfile ? profile : null, new HashSet<string>(), new Budget()),
+            h => h.Id == "claude-code");
+        Assert.Equal(expected, result.Evidence);
+        Assert.True(result.EvidenceGap);
     }
 
     private static PreparationMetadataResult Present(FileAttributes attributes) =>
