@@ -31,6 +31,30 @@ public class PreparationProgressTests
     }
 
     [Fact]
+    public void AutomaticResumeCannotUndoAUserDecisionOrAnError()
+    {
+        static PreparationSnapshot Paused(PreparationPause pause) =>
+            new(Run with { Status = PreparationStatus.Paused, Pause = pause }, PreparationProblem.None, false);
+        Assert.True(PreparationTray.Recover(Paused(PreparationPause.Pressure), LivePicture.Ready));
+        Assert.True(PreparationTray.Recover(Paused(PreparationPause.Sleep), LivePicture.Conservative));
+        Assert.False(PreparationTray.Recover(Paused(PreparationPause.Pressure), LivePicture.Busy));
+        Assert.False(PreparationTray.Recover(Paused(PreparationPause.User), LivePicture.Ready));
+        Assert.False(PreparationTray.Recover(Paused(PreparationPause.Sleep) with { Problem = PreparationProblem.Changed }, LivePicture.Ready));
+        Assert.False(PreparationTray.Recover(new(Run with { Status = PreparationStatus.Cancelled },
+            PreparationProblem.None, false), LivePicture.Ready));
+    }
+
+    [Fact]
+    public void MissingStaleAndFutureSamplesNeverPermitFullConcurrency()
+    {
+        Assert.Equal(LivePicture.Conservative, PreparationTray.Load(null, 15_000, 2, false));
+        Assert.Equal(LivePicture.Conservative, PreparationTray.Load(500, 15_000, 2, true));
+        Assert.Equal(LivePicture.Conservative, PreparationTray.Load(15_001, 15_000, 2, false));
+        Assert.Equal(LivePicture.Busy, PreparationTray.Load(14_123, 15_000, 2, true));
+        Assert.Equal(LivePicture.Ready, PreparationTray.Load(14_123, 15_000, 2, false));
+    }
+
+    [Fact]
     public void OnlyTheFirstGuideCompletionCanOfferAndRecordsMustBeFinished()
     {
         Assert.True(PreparationProgress.Offer(true, true, true, false));

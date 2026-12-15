@@ -2,7 +2,6 @@ using PoolWatch.Analysis;
 using PoolWatch.Core.Detection;
 using PoolWatch.Engine;
 using PoolWatch.Engine.Changes;
-using PoolWatch.Engine.Storage;
 using PoolWatch.Native;
 using PoolWatch.Ui.Setup;
 using PoolWatch.Ui.StorageWatch;
@@ -63,9 +62,8 @@ internal sealed class TrayApp : ApplicationContext, IShell
     /// <summary>The guard-notices mark of this app's session (<see cref="TokenLeakGuard.HoldGuardNoticesMark"/>), held from the first <see cref="StartTokenGuard"/> until this app exits.</summary>
     private Mutex? _guardNoticesMark;
     private SetupWizardForm? _guide;
-    private StorageWatchForm? _storageWatch;
-    private readonly StorageOverviewCache _storageOverview;
-    private readonly bool _storageUpgrade;
+    private LocalPreparationForm? _storageWatch;
+    private readonly PreparationTray? _preparation;
     /// <summary>Where each way into the app leads: setup until it was completed once (never in the CI UI test).</summary>
     private readonly FirstRunGate _gate;
     private ActiveChangesForm? _activeChanges;
@@ -119,9 +117,10 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _staying = new StayingNotice(ShowMemoryFromNotice, engine.Log.Info);
         _urgentQuestion = new UrgentQuestion(live, engine.Log.Info);
         Setup =new SetupContext(engine, analysis, _actions, live, ledger, this, smoke, new UpdateSwitch(live));
-        _storageUpgrade = Setup.Store.ShowLegacyStorageWelcome;
-        _storageOverview = new(() => new StorageStore(engine.Paths,
-            WindowsStorageDiscoveryReads.IsInteractiveAccount() ? Interop.CurrentUser()?.Value : null));
+        if (!smoke)
+            _preparation = new(engine.Paths, () => Setup.Probe.Last,
+                () => PreparationTray.Load(engine.Latest?.TickMs, Environment.TickCount64,
+                    _live.Running.SampleIntervalSeconds, UiData.SaturatedBusiest(_analysis) is not null));
         _settings = new SettingsWindow(Setup.NewSettings, ShowSettingsDialog, Bring);
         if (!smoke)
         {
@@ -141,6 +140,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         // The tray and both main views share a single Settings window.
         menu.Items.Add(SettingsMenuItem, null, (_, _) => _actions.Guarded(null, "Settings", ShowSettings));
         menu.Items.Add(FirstRunGate.MenuItem, null, (_, _) => OpenGuide());
+        _preparation?.AddMenu(menu, OpenStorage);
         menu.Items.Add("Active changes...", null, (_, _) => OpenActiveChanges());
         // Shown only once a look found the Claude or Codex desktop app installed: the links under AppData that leak inside them.
         var appDataLinks = new ToolStripMenuItem(AppDataLinksMenuItem, null, (_, _) => _actions.Guarded(null, "Links under AppData", ShowAppDataLinks)) { Visible = false };
@@ -233,6 +233,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         if (!_taskbar.Allowed) engine.Log.Info("the tray icon may not come back after Explorer restarts: Windows would not let its message through");
         // Tray refresh every 10 s: the pool's state and the guard's setting, two cheap reads (no painting, no animation).
         _timer.Tick += (_, _) => UpdateIcon();
+        _timer.Tick += (_, _) => PreparationTick();
         _timer.Start();
         UpdateIcon();
         // Each of PoolWatch's windows other than the main one (About, Report an issue, Active changes, Settings and its
@@ -252,6 +253,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
             recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords,
             recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true }, selectMemory: SelectMemoryArea);
         _gate.Start(showWindow);
+        _preparation?.Initialise();
         // After an upgrade from a version without the urgent clear, it is off until it is chosen: with automatic clearing
         // on, a question asks once at this start (Turn on, Leave off, Decide later), once setup was completed; never in the
         // CI UI test.
@@ -422,20 +424,30 @@ internal sealed class TrayApp : ApplicationContext, IShell
 
     private void SelectMemoryArea() => Form.ShowMemoryArea();
 
+    private void OpenStorage()
+    {
+        if (_gate.UsesGuideForOpen) { ShowWindow(); return; }
+        _actions.Guarded(null, "Storage Watch", ShowStorageWatch);
+    }
+
+    private void PreparationTick()
+    {
+        if (_preparation?.Tick(_storageWatch is { Visible: true },
+                _guide is null && Setup.Store.GuideCompleted && Setup.Store.RecordsChosen &&
+                _live.Running.CheckForStorageKnowledgeUpdates) is { } notice)
+            Balloon("Storage Watch · Local Preparation", notice, onClick: OpenStorage);
+    }
+
     public void ShowStorageWatch()
     {
-        if (Setup.Smoke) return;
+        if (_preparation is null) return;
         if (_storageWatch is { IsDisposed: false } current) { Bring(current); return; }
-        var updates = new StorageCatalogueUpdates(_engine.Paths);
-        var catalogue = updates.Current(new StorageDiscoveryBudget(default));
-        var session = new StorageWizardSession(new WindowsStorageDiscovery(_engine.Paths), new StorageStore(_engine.Paths, catalogue), _storageUpgrade);
         try
         {
-            var form = _storageWatch = new StorageWatchForm(session, updates: updates, knowledgeRevision: catalogue?.Revision);
+            var form = _storageWatch = _preparation.Viewer();
             form.FormClosed += (_, _) =>
             {
                 _storageWatch = null;
-                _storageOverview.Invalidate();
                 _form?.RefreshNow();
             };
             Open(form);
@@ -444,7 +456,6 @@ internal sealed class TrayApp : ApplicationContext, IShell
         {
             _storageWatch?.Dispose();
             _storageWatch = null;
-            session.Dispose();
             throw;
         }
     }
@@ -482,11 +493,15 @@ internal sealed class TrayApp : ApplicationContext, IShell
     {
         if (_guide is { IsDisposed: false } open) { Bring(open); return; }
         bool advancedBefore = _view?.Advanced == true;
-        var guide = _guide = new SetupWizardForm(Setup, firstRun: !Setup.Store.GuideCompleted, advanced: advancedBefore);
+        _preparation?.HoldUpdates();
+        bool first = !Setup.Store.GuideCompleted;
+        var guide = _guide = new SetupWizardForm(Setup, firstRun: first, advanced: advancedBefore);
         guide.FormClosed += (_, _) =>
         {
             _guide = null;
             _gate.SetupClosed(guide.Finished, guide.Advanced, advancedBefore);
+            if (PreparationProgress.Offer(first, guide.Finished, Setup.Store.RecordsChosen, Setup.Smoke))
+                OpenStorage();
         };
         Open(guide);
     }
@@ -553,8 +568,8 @@ internal sealed class TrayApp : ApplicationContext, IShell
 
     // ---------------------------------------------------------------- IShell
 
-    public Task<StorageOverviewText> ReadStorageOverview() => Setup.Smoke
-        ? Task.FromResult(StorageOverviewText.Unavailable) : _storageOverview.Read();
+    public Task<StorageOverviewText> ReadStorageOverview() =>
+        Task.FromResult(_preparation?.Overview ?? StorageOverviewText.Unavailable);
 
     /// <summary>The main window in Advanced view on a tab; before the first setup is done, setup (the view is not switched behind its back).</summary>
     public void ShowAdvanced(int tab) => _gate.ShowAdvanced(tab);
@@ -766,6 +781,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         _icon.Dispose();
         _menu.Dispose();
         _storageWatch?.Dispose();
+        _preparation?.Dispose();
         _form?.Dispose();
         _guardNoticesMark?.Dispose();
         base.ExitThreadCore();

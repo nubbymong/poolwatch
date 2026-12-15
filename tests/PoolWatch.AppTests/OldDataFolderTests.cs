@@ -54,6 +54,15 @@ public sealed class OldDataFolderTests
     /// </summary>
     private static readonly (string File, string Line, string Why)[] Allowed =
     [
+        ("src/PoolWatch/Engine/Storage/Preparation/PreparationLocations.cs", "string? localAppData = null, string? appData = null)", "validating the standard account folder before a bounded location check"),
+        ("src/PoolWatch/Engine/Storage/Preparation/PreparationLocations.cs", "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, mode),", "validating the standard account folder before a bounded location check"),
+        ("src/PoolWatch/Engine/Storage/Preparation/PreparationLocations.cs", "PreparationBase.LocalAppData => Standard(localAppData, profile + @\"\\AppData\\Local\"),", "validating the standard account folder before a bounded location check"),
+        ("src/PoolWatch/Engine/Storage/Preparation/PreparationLocations.cs", "if (Base(PreparationBase.LocalAppData) is not { } local) return null;", "validating the standard account folder before a bounded location check"),
+        ("src/PoolWatch/Engine/Storage/Preparation/PreparationLocations.cs", "if (Base(PreparationBase.LocalAppData) is not { } local || !Below(full, local) ||", "validating the standard account folder before a bounded location check"),
+        ("src/PoolWatch/Engine/Storage/Preparation/HarnessDetector.cs", "(\"v04\", \"localAppData\", @\"Programs\\OpenAI\\Codex\\bin\\codex.exe\", null) => (PreparationBase.LocalAppData, rule.Target),", "the exact per-user installation marker for this coding tool"),
+        ("src/PoolWatch/Engine/Storage/Preparation/HarnessDetector.cs", "(\"v07\", \"localAppData\", @\"GitHubCopilotCLI\\copilot.exe\", null) => (PreparationBase.LocalAppData, rule.Target),", "the exact per-user installation marker for this coding tool"),
+        ("src/PoolWatch/Engine/Storage/Preparation/HarnessDetector.cs", "(\"v13\", \"localAppData\", @\"Programs\\GitHub Copilot\\github.exe\", null) => (PreparationBase.LocalAppData, rule.Target),", "the exact per-user installation marker for this coding tool"),
+        ("src/PoolWatch/Engine/Storage/Preparation/HarnessDetector.cs", "(\"v20\", \"localAppData\", @\"Programs\\cursor\\Cursor.exe\", null) => (PreparationBase.LocalAppData, rule.Target),", "the exact per-user installation marker for this coding tool"),
         ("src/PoolWatch/Engine/AppPaths.cs", ": Environment.SpecialFolder.LocalApplicationData),",
             "the data folder of the Linux build, which never runs elevated (on Windows it is %ProgramData%\\PoolWatch)"),
         ("src/PoolWatch/Engine/Setup/EnvironmentProbe.cs", "string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);",
