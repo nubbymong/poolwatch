@@ -246,7 +246,7 @@ internal sealed class NoticeWindow : Form
     /// <summary>Puts <paramref name="notice"/>'s title and words in the window.</summary>
     public void Say(NoticeText notice)
     {
-        Title = TrayApp.NoticeTitle(notice.Title);
+        Title = TrayApp.NoticeTitle(TrayApp.MemoryWatchTitle(notice.Title));
         Text = "AI Dev Companion: " + Title;
         _words.Text = Cut(notice.Text).Replace("\n", Environment.NewLine);
     }

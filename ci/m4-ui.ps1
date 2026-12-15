@@ -100,8 +100,8 @@ if (Test-Path $smokeFile) {
 
     # The Simple view opens with Clear now and Settings, the footer, no tabs, the next clear and at most three cards.
     $simple = $f.simple
-    Assert-True ((@($simple.watches) -join '|') -eq 'Memory Watch|Storage Watch') "both watches are visible in Simple view"
-    Assert-True ((@($f.watches) -join '|') -eq 'Memory Watch|Storage Watch') "both watches are visible in Advanced view"
+    Assert-True ((@($simple.watches) -join '|') -eq 'Memory Watch|Process Watch|Service Watch|Storage Watch') "all four watches are visible in Simple view"
+    Assert-True ((@($f.watches) -join '|') -eq 'Memory Watch|Process Watch|Service Watch|Storage Watch') "all four watches are visible in Advanced view"
     Assert-True ((@($simple.buttons) -join '|') -eq 'Clear now|Settings') "the Simple view has two buttons: $(@($simple.buttons) -join ', ')"
     Assert-True ((@($simple.footer) -join '|') -eq 'Active changes|Advanced view') "the footer has Active changes and Advanced view: $(@($simple.footer) -join ', ')"
     Assert-True ($simple.tabsShown -eq $false) "the Simple view shows no tabs"

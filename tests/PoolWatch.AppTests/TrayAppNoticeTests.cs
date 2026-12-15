@@ -468,8 +468,8 @@ public sealed class TrayAppNoticeTests
     /// <summary>
     /// The tray app's wiring for its notices, its window and its icon, each a whole line of its own (one commented out does
     /// not match): a click on a notice goes to <see cref="BalloonClick"/>, which opens the main window for a notice with
-    /// nothing of its own, and so does each close; an incident's notice is one with nothing of its own, so it opens the
-    /// main window, and it comes as the incident opens or, under "Only when it needs attention", at the refresh of the icon
+    /// nothing of its own, and receives each close; an incident's notice opens Memory. It comes as the incident opens or,
+    /// under "Only when it needs attention", at the refresh of the icon
     /// once the incident turned red (<see cref="IncidentNotices"/>, under the history lock); no notice's title is
     /// "PoolWatch" (the toast names the app above it), and none is longer than a notice shows; a second start shows the
     /// window; the icon is added again when Explorer's taskbar comes back; and each of these stops as the app exits.
@@ -485,11 +485,13 @@ public sealed class TrayAppNoticeTests
             "_icon.BalloonTipClicked += (_, _) => _balloonClick.Clicked();",
             "_icon.BalloonTipClosed += (_, _) => _balloonClick.Closed();",
             "_notices = new IncidentNotices(analysis.Knowledge.Lookup, () => engine.Services, engine.Log.Info, tag => analysis.Detector.NonPagedRisers.Contains(tag));",
-            "_staying = new StayingNotice(ShowWindow, engine.Log.Info);",
+            "_staying = new StayingNotice(ShowMemoryFromNotice, engine.Log.Info);",
             "if (_notices.Opened(inc, _live.Running.PoolNotices) is { } notice) _ui.Post(_ => Notify(notice), null);",
             "foreach (var notice in NoticesTurnedRed()) Notify(notice);",
             "if (notice.Stays) _staying.Show(notice);",
-            "else Balloon(notice.Title, notice.Text);",
+            "else Balloon(MemoryWatchTitle(notice.Title), notice.Text, onClick: ShowMemoryFromNotice);",
+            "private void ShowMemoryFromNotice() => OpenWindow(_gate.ShowMemory);",
+            "private void SelectMemoryArea() => Form.ShowMemoryArea();",
             "_staying.Close();",
             "lock (_analysis.History.SyncRoot) return _notices.TurnedRed(_analysis.Incidents.Open, _live.Running.PoolNotices);",
             "_showSignal = smoke ? null : ShowSignal.Listen(() => _ui.Post(_ => ShowWindow(), null), engine.Log.Info);",
@@ -505,15 +507,22 @@ public sealed class TrayAppNoticeTests
         Assert.Contains("private void AddIconAgain() { _engine.Log.Info(\"a message said the taskbar is in place: the tray icon is added to it again\"); " +
                         "_icon.Visible = false; _icon.Visible = true; }", flat);
         Assert.Contains("private void ShowMain() { Form.Show(); if (Form.WindowState == FormWindowState.Minimized) Form.WindowState = FormWindowState.Normal; Form.Activate(); }", flat);
+        Assert.Contains("public void ShowMemoryWatch() { if (_storageWatch is { IsDisposed: false } storage) storage.Close(); SelectMemoryArea(); ShowMain(); }", flat);
+        Assert.Contains("Balloon(MemoryWatchTitle(\"Capture now\"), i is null ? \"A capture is already running.\" : $\"Capture started ({what}): {i.Id}\", onClick: ShowMemoryFromNotice);", source);
         // Every notice has a title of its own, and none is "PoolWatch".
         var calls = Regex.Matches(source, @"\bBalloon\((?<title>[^,]+),").Select(m => m.Groups["title"].Value.Trim()).ToList();
         Assert.True(calls.Count >= 9, string.Join(" | ", calls));
         Assert.DoesNotContain(calls, t => t.Contains("\"PoolWatch\"", StringComparison.Ordinal));
         Assert.DoesNotContain("BalloonTipTitle = \"PoolWatch\"", source);
-        foreach (string title in new[] { "\"Capture now\"", "\"Experiment\"", "\"Timeline mark\"", "TokenLeakFoundTitle", "ChangesTitle", "notice.Title" })
+        foreach (string title in new[] { "MemoryWatchTitle(\"Capture now\")", "\"Experiment\"", "\"Timeline mark\"", "TokenLeakFoundTitle", "ChangesTitle", "MemoryWatchTitle(notice.Title)" })
             Assert.Contains("Balloon(" + title + ", ", source);
-        Assert.Equal("Windows token leak found", TrayApp.TokenLeakFoundTitle);
-        Assert.Equal("Service profile at start", TrayApp.ChangesTitle);
+        Assert.Equal("Memory Watch: Windows token leak found", TrayApp.TokenLeakFoundTitle);
+        Assert.Equal("Service Guard: Service profile at start", TrayApp.ChangesTitle);
+        Assert.Equal("Memory Watch: A link under AppData is back", TrayApp.LinksBackTitle);
+        Assert.Contains("Balloon(TokenLeakFoundTitle, notice, 10_000, ShowTokenGuard);", source);
+        Assert.Contains("Balloon(ChangesTitle, text, 10_000, OpenActiveChanges)", source);
+        Assert.Matches(@"NotifyChanges\(string text\)\s*=>\s*_ui.Post\(_\s*=>\s*\{\s*ChangesMade\(\);\s*Balloon\(ChangesTitle", source);
+        Assert.Contains("Balloon(LinksBackTitle, Core.Links.LinkWords.CameBack(back), 10_000, ShowAppDataLinks);", source);
         // A title too long for a notice is cut where it still shows, marked.
         Assert.Equal("Capture now", TrayApp.NoticeTitle("Capture now"));
         string cut = TrayApp.NoticeTitle(new string('x', 40) + " " + new string('y', 40));

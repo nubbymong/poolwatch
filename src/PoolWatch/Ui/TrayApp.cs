@@ -64,6 +64,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     private Mutex? _guardNoticesMark;
     private SetupWizardForm? _guide;
     private StorageWatchForm? _storageWatch;
+    private readonly StorageOverviewCache _storageOverview;
     private readonly bool _storageUpgrade;
     /// <summary>Where each way into the app leads: setup until it was completed once (never in the CI UI test).</summary>
     private readonly FirstRunGate _gate;
@@ -91,6 +92,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     private readonly TaskbarWatch _taskbar;
     /// <summary>The token-leak guard in the tray while this sign-in is not protected: the amber dot, its line, and a click that turns it on.</summary>
     private readonly GuardTray _guardTray;
+    public bool TokenProtectionLost { get; private set; }
     /// <summary>Windows' setting-change message, passed to the token-leak guard (<see cref="TokenLeakGuard.SettingChanged"/>).</summary>
     private readonly Microsoft.Win32.UserPreferenceChangedEventHandler _onSettingChange;
     /// <summary>PoolWatch's windows other than the main one: when one stops showing, its memory is given back (<see cref="OtherWindows"/>).</summary>
@@ -114,10 +116,12 @@ internal sealed class TrayApp : ApplicationContext, IShell
         // A click on a notice: what that notice offers, else the main window (also a click from the notification centre).
         _balloonClick = new BalloonClick(ShowWindow, engine.Log.Info);
         _notices = new IncidentNotices(analysis.Knowledge.Lookup, () => engine.Services, engine.Log.Info, tag => analysis.Detector.NonPagedRisers.Contains(tag));
-        _staying = new StayingNotice(ShowWindow, engine.Log.Info);
+        _staying = new StayingNotice(ShowMemoryFromNotice, engine.Log.Info);
         _urgentQuestion = new UrgentQuestion(live, engine.Log.Info);
         Setup =new SetupContext(engine, analysis, _actions, live, ledger, this, smoke, new UpdateSwitch(live));
         _storageUpgrade = Setup.Store.ShowLegacyStorageWelcome;
+        _storageOverview = new(() => new StorageStore(engine.Paths,
+            WindowsStorageDiscoveryReads.IsInteractiveAccount() ? Interop.CurrentUser()?.Value : null));
         _settings = new SettingsWindow(Setup.NewSettings, ShowSettingsDialog, Bring);
         if (!smoke)
         {
@@ -152,7 +156,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         {
             var i = _analysis.CaptureNow();
             string what = Core.Incidents.CaptureGovernor.ScopeFor(Core.Incidents.CaptureSource.Manual, _engine.Settings).Describe();
-            Balloon("Capture now", i is null ? "A capture is already running." : $"Capture started ({what}): {i.Id}");
+            Balloon(MemoryWatchTitle("Capture now"), i is null ? "A capture is already running." : $"Capture started ({what}): {i.Id}", onClick: ShowMemoryFromNotice);
         }));
         menu.Items.Add("Since boot report", null, (_, _) => _actions.Guarded(null, "Since boot", () => _actions.SinceBoot(null)));
         menu.Items.Add("Open incident folder", null, (_, _) => _actions.OpenIncidentFolder());
@@ -243,10 +247,10 @@ internal sealed class TrayApp : ApplicationContext, IShell
         // step opens alone at each start until its Done, or a Settings save that changes the record mode or the cleanup
         // days; meanwhile Reports only, the default, is in force.
         _gate = new FirstRunGate(completed: () => Setup.Store.GuideCompleted, smoke: smoke, openSetup: OpenGuide, showMain: ShowMain,
-            switchToAdvanced: tab => Form.ShowAdvanced(tab), switchToSimple: () => Form.ShowView(advanced: false),
+            switchToAdvanced: tab => Form.ShowAdvanced(tab), switchView: advanced => Form.ShowView(advanced),
             rememberView: advanced => _view?.Remember(advanced), startUpdates: () => _updates?.Start(),
             recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords,
-            recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true });
+            recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true }, selectMemory: SelectMemoryArea);
         _gate.Start(showWindow);
         // After an upgrade from a version without the urgent clear, it is off until it is chosen: with automatic clearing
         // on, a question asks once at this start (Turn on, Leave off, Decide later), once setup was completed; never in the
@@ -280,7 +284,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     internal const string TokenLeakFoundNotice = "AI Dev Companion found the Windows token leak on this PC. Click here to see the guard that stops it.";
 
     /// <summary>That notice's title.</summary>
-    internal const string TokenLeakFoundTitle = "Windows token leak found";
+    internal const string TokenLeakFoundTitle = MemoryWatchPrefix + "Windows token leak found";
 
     /// <summary>Whether the tray's watch looks in now: once setup was completed, and only where the check could run at all.</summary>
     internal static bool WatchFromTray(bool setupCompleted, Core.Setup.TokenLeakStatus? leak) =>
@@ -410,8 +414,13 @@ internal sealed class TrayApp : ApplicationContext, IShell
     public void ShowMemoryWatch()
     {
         if (_storageWatch is { IsDisposed: false } storage) storage.Close();
+        SelectMemoryArea();
         ShowMain();
     }
+
+    private void ShowMemoryFromNotice() => OpenWindow(_gate.ShowMemory);
+
+    private void SelectMemoryArea() => Form.ShowMemoryArea();
 
     public void ShowStorageWatch()
     {
@@ -423,7 +432,12 @@ internal sealed class TrayApp : ApplicationContext, IShell
         try
         {
             var form = _storageWatch = new StorageWatchForm(session, updates: updates, knowledgeRevision: catalogue?.Revision);
-            form.FormClosed += (_, _) => _storageWatch = null;
+            form.FormClosed += (_, _) =>
+            {
+                _storageWatch = null;
+                _storageOverview.Invalidate();
+                _form?.RefreshNow();
+            };
             Open(form);
         }
         catch
@@ -514,7 +528,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
     /// The title of the tray's notice when something PoolWatch fixed for links under AppData is back (a tool put its link
     /// or its variable back); the notice names it (<see cref="Core.Links.LinkWords.CameBack"/>).
     /// </summary>
-    internal const string LinksBackTitle = "A link under AppData is back";
+    internal const string LinksBackTitle = MemoryWatchPrefix + "A link under AppData is back";
 
     /// <summary>
     /// The look for links under AppData from the tray: at most once an hour (<see cref="Engine.AppDataLinkWatch.ScanIfOld"/>), once
@@ -539,14 +553,19 @@ internal sealed class TrayApp : ApplicationContext, IShell
 
     // ---------------------------------------------------------------- IShell
 
+    public Task<StorageOverviewText> ReadStorageOverview() => Setup.Smoke
+        ? Task.FromResult(StorageOverviewText.Unavailable) : _storageOverview.Read();
+
     /// <summary>The main window in Advanced view on a tab; before the first setup is done, setup (the view is not switched behind its back).</summary>
     public void ShowAdvanced(int tab) => _gate.ShowAdvanced(tab);
+
+    public void ChangesMade() => _form?.ChangesMade();
 
     /// <summary>Active changes, one at a time (modeless: it reads its list off the UI thread).</summary>
     public void ShowActiveChanges()
     {
         if (_activeChanges is { IsDisposed: false } open) { Bring(open); return; }
-        _activeChanges = new ActiveChangesForm(Setup.Ledger, _actions);
+        _activeChanges = new ActiveChangesForm(Setup.Ledger, _actions, ChangesMade);
         _activeChanges.FormClosed += (_, _) => _activeChanges = null;
         Open(_activeChanges);
     }
@@ -648,6 +667,7 @@ internal sealed class TrayApp : ApplicationContext, IShell
         foreach (var notice in NoticesTurnedRed()) Notify(notice);
         var t = _engine.Latest?.Totals;
         bool guardNotProtected = _guardTray.NotProtected;
+        TokenProtectionLost = guardNotProtected;
         var state = GuardTray.State(UiData.State(_analysis), guardNotProtected);
         if (t is not null && state != _state) { _icon.Icon = TrayIcons.For(state); _state = state; }
         string text = t is { } x ? $"AI Dev Companion: paged {Fmt.Bytes((long)x.CommittedPaged)}, non-paged {Fmt.Bytes((long)x.CommittedNonPaged)}" : "AI Dev Companion: starting";
@@ -666,22 +686,30 @@ internal sealed class TrayApp : ApplicationContext, IShell
 
     /// <summary>
     /// A kernel pool notice: the non-paged pool's, which stays (<see cref="NoticeText.Stays"/>), in its own window until it
-    /// is closed (<see cref="StayingNotice"/>); any other by the clock, whose click opens the main window.
+    /// is closed (<see cref="StayingNotice"/>); any other by the clock. Both open Memory when clicked.
     /// </summary>
     private void Notify(NoticeText notice)
     {
         if (notice.Stays) _staying.Show(notice);
-        else Balloon(notice.Title, notice.Text);
+        else Balloon(MemoryWatchTitle(notice.Title), notice.Text, onClick: ShowMemoryFromNotice);
     }
 
     /// <summary>
     /// A notice in the tray from any thread about changes PoolWatch made by itself (a service profile applied at start): a
     /// click on it opens Active changes, which lists them, each with a way to put it back.
     /// </summary>
-    public void NotifyChanges(string text) => _ui.Post(_ => Balloon(ChangesTitle, text, 10_000, OpenActiveChanges), null);
+    public void NotifyChanges(string text) => _ui.Post(_ =>
+    {
+        ChangesMade();
+        Balloon(ChangesTitle, text, 10_000, OpenActiveChanges);
+    }, null);
 
     /// <summary>The title of the notice about changes PoolWatch made by itself at start (<see cref="NotifyChanges"/>).</summary>
-    internal const string ChangesTitle = "Service profile at start";
+    internal const string ChangesTitle = "Service Guard: Service profile at start";
+
+    private const string MemoryWatchPrefix = "Memory Watch: ";
+
+    internal static string MemoryWatchTitle(string title) => MemoryWatchPrefix + title;
 
     /// <summary>
     /// A notice by the clock (Windows 11 shows it as a toast, with PoolWatch's name and icon above it, so the title is the
@@ -763,14 +791,16 @@ internal sealed class TrayApp : ApplicationContext, IShell
 /// <param name="openSetup">Opens setup, or brings the one open to the front.</param>
 /// <param name="showMain">Shows the main window.</param>
 /// <param name="switchToAdvanced">Switches the main window to its Advanced view on a tab (0 Pool causes, 1 Services, 2 Tasks and startup apps).</param>
-/// <param name="switchToSimple">Switches the main window to its Simple view (setup run again chose it).</param>
+/// <param name="switchView">Applies setup's detail preference to the main window's current area.</param>
 /// <param name="rememberView">Keeps the view chosen in setup (true: Advanced) for the next start.</param>
 /// <param name="startUpdates">Starts the update check (once; again does nothing).</param>
 /// <param name="recordsChosen">What PoolWatch keeps on disk was chosen once (read each time: the Records step marks it). Null: always.</param>
 /// <param name="openRecords">Opens the Records step alone, or brings the setup window open to the front.</param>
 /// <param name="recordsOpen">Whether the Records step is already open.</param>
-internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action openSetup, Action showMain, Action<int> switchToAdvanced, Action switchToSimple,
-    Action<bool> rememberView, Action startUpdates, Func<bool>? recordsChosen = null, Action? openRecords = null, Func<bool>? recordsOpen = null)
+/// <param name="selectMemory">Selects Memory in the open main window.</param>
+internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action openSetup, Action showMain, Action<int> switchToAdvanced, Action<bool> switchView,
+    Action<bool> rememberView, Action startUpdates, Func<bool>? recordsChosen = null, Action? openRecords = null, Func<bool>? recordsOpen = null,
+    Action? selectMemory = null)
 {
     /// <summary>The tray menu's item that opens setup (again).</summary>
     public const string MenuItem = "Run setup again...";
@@ -794,6 +824,7 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
     private bool _mainAfterRecords;
 
     private Action? _guardOfferAfterRecords;
+    private bool _memoryAfterRecords;
 
     /// <summary>
     /// The tray app starts: setup while it was never completed; else the Records step alone while no record mode was
@@ -818,26 +849,33 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
         if (!_mainAfterRecords) return;
         _mainAfterRecords = false;
         var offer = _guardOfferAfterRecords;
+        bool focusMemory = _memoryAfterRecords;
         _guardOfferAfterRecords = null;
-        ShowWindow(offer);
+        _memoryAfterRecords = false;
+        ShowWindow(offer, focusMemory);
     }
 
     /// <summary>Brings setup forward while incomplete or while the Records step is open.</summary>
     public void ShowWindow() => ShowWindow(offer: null);
 
-    internal void ShowTokenGuard(Action offer) => ShowWindow(offer);
+    internal void ShowTokenGuard(Action offer) => ShowWindow(offer, focusMemory: true);
 
-    private void ShowWindow(Action? offer)
+    internal void ShowMemory() => ShowWindow(offer: null, focusMemory: true);
+
+    private void ShowWindow(Action? offer, bool focusMemory = false)
     {
         if (SetupFirstNow) openSetup();
         else if (RecordsOpenNow && openRecords is not null)
         {
             _mainAfterRecords = true;
             _guardOfferAfterRecords ??= offer;
+            _memoryAfterRecords |= focusMemory;
             openRecords();
         }
         else
         {
+            // Select before showing or restoring, so the old page never starts a read.
+            if (focusMemory) selectMemory?.Invoke();
             showMain();
             offer?.Invoke();
         }
@@ -851,8 +889,8 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
             openSetup();
             return;
         }
-        showMain();
         switchToAdvanced(tab);
+        showMain();
     }
 
     /// <summary>
@@ -867,9 +905,8 @@ internal sealed class FirstRunGate(Func<bool> completed, bool smoke, Action open
         if (!finished) return;
         rememberView(advanced);
         startUpdates();
+        if (advanced != advancedBefore) switchView(advanced);
         ShowWindow();
-        if (advanced && !advancedBefore) switchToAdvanced(0);
-        else if (!advanced && advancedBefore) switchToSimple();
     }
 }
 
@@ -931,7 +968,7 @@ internal sealed class GuardTray(Func<bool> notProtected, Func<Task<bool>> turnOn
 
 /// <summary>
 /// What a click on one of the tray's notices does. Every click opens something: the place the latest notice offers (Active
-/// changes, the token-leak guard), once, else the main window (<paramref name="openWindow"/>), which is also what a notice
+/// changes, Memory, or the token-leak guard), once, else the main window (<paramref name="openWindow"/>), which is also what a notice
 /// with nothing of its own opens. Windows says only that a notice of this icon was clicked, never which, and it can still
 /// send that click after the notice left the screen (from the notification centre), so a close changes nothing: a close
 /// that comes late, after the next notice showed, can never take that notice's action away. Each notice shown, each

@@ -16,17 +16,10 @@ using PoolWatch.Ui.StorageWatch;
 namespace PoolWatch.Ui;
 
 /// <summary>
-/// The main window (DESIGN.md section 11), in one of two views under one header. The header says the kernel pool now
-/// (paged and non-paged), which way it went in the last 10 minutes, when the next cache clear runs and what the last one
-/// freed, one statement per fact, with Clear now (and Settings on Pool causes). The Simple view, the default: four
-/// tiles over the graph's 6 hours (growth per hour without the clears, what they cleared, the net change, and the memory
-/// in use), the graph, and "Get more from PoolWatch" cards. The Advanced view: the graph with its 1 h / 6 h / 24 h choice
-/// (the graph's axis always spans the whole window, the time before PoolWatch started a labelled band) and the growth
-/// and clear stats beside it, then the tabs (Pool causes with the Impact column, Services, Tasks and startup apps). Both
-/// have Active changes with the count of changes in effect, the update notice when a newer release is out, and the
-/// Advanced view switch at the bottom; everything else is in the tray menu. Refreshes on a 10 s timer that runs only while the window is visible
-/// and not minimised, the Simple view's tiles and cards at most once a minute; nothing is rendered or recomputed while it
-/// is hidden, and hiding it drops what only it shows.
+/// The main window opens on Overview unless a specific area was requested. The sidebar selects a single
+/// area. Memory, services and processes share the existing engine, and only the visible page reads
+/// its data. The Simple/Advanced preference survives navigation. Closing hides the window and stops
+/// its refresh timer. Storage, Settings and Active changes retain their own windows.
 /// </summary>
 internal sealed class MainForm : Form
 {
@@ -50,8 +43,13 @@ internal sealed class MainForm : Form
     // The two views and the footer they share.
     private readonly SimpleView _simple = new() { Dock = DockStyle.Fill };
     private readonly TableLayoutPanel _advanced = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = SystemColors.Window };
-    private readonly TableLayoutPanel _footer = new() { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 6, RowCount = 1 };
-    private readonly WatchNavigation _watchNavigation;
+    private readonly TableLayoutPanel _footer = new() { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 5, RowCount = 1 };
+    private readonly SuiteSidebar _sidebar;
+    private readonly SuiteHeading _heading;
+    private readonly SuitePanel _reports;
+    private readonly OverviewPanel _overview;
+    private OverviewChanges? _overviewChanges;
+    private Task<StorageOverviewText>? _pendingStatus;
     /// <summary>Active changes: the window that lists every change in effect, with the count beside it.</summary>
     private readonly LinkLabel _activeChanges = new() { Text = "Active changes", AutoSize = true, UseMnemonic = false, LinkBehavior = LinkBehavior.HoverUnderline };
     private readonly CountBadge _changesCount = new();
@@ -74,7 +72,9 @@ internal sealed class MainForm : Form
     private static readonly TimeSpan SimpleEvery = TimeSpan.FromMinutes(1);
 
     private readonly PoolChart _chart = new() { Dock = DockStyle.Fill };
-    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
+    private readonly Panel _pages = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+    private readonly Panel[] _detailsPages;
+    private SuiteView Current => _switch.Current;
     // The Advanced view's top row: the graph with its 1 h / 6 h / 24 h choice, and beside it the growth and clear stats of
     // that window (the session's choice: it is not kept across starts).
     private readonly Panel _graphRow = new() { Dock = DockStyle.Fill };
@@ -128,14 +128,8 @@ internal sealed class MainForm : Form
         _update = update;
         _tasksTab = new TasksTab(this, _tips, context);
         // An AI agent's answer applied from Services may have switched startup apps and tasks: that tab reads them again.
-        _servicesTab = new ServicesTab(this, _tips, context, agentApplied: _tasksTab.ReadAgain);
-        _switch = new ViewSwitch(_tabs, change => LayOutOnce(this, _advanced, change, FitGraphRow), ArrangeView, ReadView, tabChanged: () =>
-        {
-            // The tab's rows and its header (the Services tabs have the smaller one: their lists need the rows), in one
-            // layout of the window.
-            LayOutOnce(this, _advanced, () => { LayoutAdvancedRows(); HeaderHeight(); }, FitGraphRow);
-            RefreshNow();
-        });
+        _servicesTab = new ServicesTab(this, _tips, context, agentApplied: () => { _tasksTab.ReadAgain(); ChangesMade(); });
+        _switch = new ViewSwitch(change => LayOutOnce(this, _advanced, change, FitGraphRow), ArrangeView, ReadView);
         Text = "AI Dev Companion";
         Icon = TrayIcons.App;
         Font = new Font("Segoe UI", 9f);
@@ -177,22 +171,19 @@ internal sealed class MainForm : Form
             _statusSamples = -1;
             RefreshNow(force: true);
         });
-        _tabs.TabPages.Add(CausesPage());
-        _tabs.TabPages.Add(ServicesPage());
-        _tabs.TabPages.Add(TasksPage());
+        _detailsPages = [CausesPage(), _servicesTab.Page, _tasksTab.Page];
+        _pages.Controls.AddRange(_detailsPages);
         _advanced.Padding = Px(16, 12, 16, 4);
         _advanced.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var (graphRow, tabsRow) = AdvancedRows(servicesTab: false);
         _advanced.RowStyles.Add(graphRow);
         _advanced.RowStyles.Add(tabsRow);
-        _tabs.Margin = Padding.Empty;
         _advanced.Controls.Add(_graphRow, 0, 0);
-        _advanced.Controls.Add(_tabs, 0, 1);
+        _advanced.Controls.Add(_pages, 0, 1);
 
         // The footer, the same in both views.
         _footer.Padding = Px(16, 8, 16, 8);
         _footer.BackColor = SystemColors.Window;
-        _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -213,26 +204,37 @@ internal sealed class MainForm : Form
             _view?.Remember(_advancedBox.Checked);
             SafeRefresh(() => SetView(_advancedBox.Checked));
         };
-        _tips.SetToolTip(_advancedBox, "Pool causes, background services, exports and every setting.");
-        _watchNavigation = new WatchNavigation(
-            () => _actions.Guarded(this, "Open Memory Watch", _context.Shell.ShowMemoryWatch),
-            () => _actions.Guarded(this, "Open Storage Watch", _context.Shell.ShowStorageWatch), S);
+        _tips.SetToolTip(_advancedBox, "Show pool causes, detailed memory history and advanced settings.");
+        _sidebar = new SuiteSidebar(OpenArea, S, _tips) { TabIndex = 0 };
+        _sidebar.FitWidth(ClientSize.Width);
+        _heading = new SuiteHeading(S, startup => SafeRefresh(() => _switch.Open(SuiteArea.Services, startup)));
+        _overview = new OverviewPanel(S, OpenArea);
+        _reports = new SuitePanel(S);
+        void Report(string title, string description, Action action) =>
+            _reports.AddLink(title, description, () => _actions.Guarded(this, title, action));
+        Report("Since boot report", "Summarise memory use and activity since Windows started.", () => _actions.SinceBoot(this));
+        Report("Open incident folder", "Review saved reports, evidence and timelines.", () => _actions.OpenIncidentFolder());
+        Report("Copy latest summary", "Copy a summary of the most recent incident to the clipboard.", () => _actions.CopyLatestIncidentSummary(this));
+        Report("Export report…", "Prepare a report to share. Redaction is on by default.", () => _actions.ExportReport(this, null));
         _updateNotice.Margin = new Padding(S(10), S(5), S(8), 0);
         _updateNotice.LinkClicked += (_, _) => _actions.Guarded(this, "Open the release page", () => { if (_shownUpdate is { } r) UiActions.OpenWebPage(r.PageUrl); });
         _tips.SetToolTip(_updateNotice, "Opens the release page on GitHub in your browser. You choose whether to download and install the app update.");
         _footer.Controls.Add(_changesIcon, 0, 0);
         _footer.Controls.Add(_activeChanges, 1, 0);
         _footer.Controls.Add(_changesCount, 2, 0);
-        _footer.Controls.Add(_watchNavigation, 3, 0);
-        _footer.Controls.Add(_updateNotice, 4, 0);
-        _footer.Controls.Add(_advancedBox, 5, 0);
+        _footer.Controls.Add(_updateNotice, 3, 0);
+        _footer.Controls.Add(_advancedBox, 4, 0);
         _footer.SizeChanged += (_, _) => FitUpdateNotice();
         _changesCount.SizeChanged += (_, _) => FitUpdateNotice();
 
         Controls.Add(_simple); // fill first, then the docked edges
         Controls.Add(_advanced);
+        Controls.Add(_overview);
+        Controls.Add(_reports);
         Controls.Add(_footer);
         Controls.Add(_header);
+        Controls.Add(_heading);
+        Controls.Add(_sidebar);
         _simple.ActionClicked += RunSuggestion;
         _simple.HideClicked += r =>
         {
@@ -300,7 +302,7 @@ internal sealed class MainForm : Form
     };
 
     /// <summary>The header buttons of the view and tab shown now.</summary>
-    private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_hideOnServiceTabs.Contains(b) || SettingsShown(IsAdvanced, _tabs.SelectedIndex));
+    private IEnumerable<Button> ShownButtons => _headerButtons.Where(b => !_hideOnServiceTabs.Contains(b) || SettingsShown(IsAdvanced, Current.PageIndex));
 
     /// <summary>
     /// Simple always has Settings, even after switching back from a compact Advanced tab.
@@ -316,31 +318,58 @@ internal sealed class MainForm : Form
     /// </summary>
     private void SetView(bool advanced) => _switch.Show(advanced);
 
-    /// <summary>The view's parts, inside the switch's one layout of the window: the Advanced view on the tab picked now, or the Simple view.</summary>
-    private void ArrangeView(bool advanced)
+    internal void ShowMemoryArea() => OpenArea(SuiteArea.Memory);
+
+    private void OpenArea(SuiteArea area)
     {
-        if (advanced)
+        switch (area)
+        {
+            case SuiteArea.Storage: _actions.Guarded(this, "Storage Watch", _context.Shell.ShowStorageWatch); break;
+            case SuiteArea.Changes: _actions.Guarded(this, "Active changes", _context.Shell.ShowActiveChanges); break;
+            case SuiteArea.Settings: _actions.Guarded(this, "Settings", _context.Shell.ShowSettings); break;
+            default: SafeRefresh(() => _switch.Open(area)); break;
+        }
+    }
+
+    // Configure the destination before it becomes visible. No collector reads happen here.
+    private void ArrangeView(SuiteView view)
+    {
+        _sidebar.Highlight(view.Area);
+        _heading.Display(view);
+        _header.Visible = view.ShowsGraph;
+        _overview.Visible = view.Area == SuiteArea.Overview;
+        _reports.Visible = view.Area == SuiteArea.Reports;
+        if (view.PageIndex == 2) _tasksTab.ShowProcesses(view.Processes);
+        if (view.ShowsDetails)
         {
             LayoutAdvancedRows();
-            _chart.Margin = Px(0, 0, 12, 0);
-            _graphRow.Controls.Add(_chart);
-            _chart.BringToFront(); // the fill docks last, after the stats panel
-            _chart.Span = _window.Span;
-            _chart.SpanBox.SelectedIndex = StatsWindow.All.ToList().IndexOf(_window);
-            _chart.SpanOption = true;
-            _chart.RamOption = true;
-            _chart.ShowRam = _context.Live.Running.ShowRam;
+            for (int i = 0; i < _detailsPages.Length; i++)
+                _detailsPages[i].Visible = i == view.PageIndex;
         }
-        else
+        if (view.ShowsGraph)
         {
-            _simple.SetChart(_chart);
-            _chart.Span = PoolChart.SimpleSpan;
-            _chart.SpanOption = false;
-            _chart.RamOption = false;
+            if (view.Advanced)
+            {
+                _chart.Margin = Px(0, 0, 12, 0);
+                _graphRow.Controls.Add(_chart);
+                _chart.BringToFront();
+                _chart.Span = _window.Span;
+                _chart.SpanBox.SelectedIndex = StatsWindow.All.ToList().IndexOf(_window);
+                _chart.SpanOption = true;
+                _chart.RamOption = true;
+                _chart.ShowRam = _context.Live.Running.ShowRam;
+            }
+            else
+            {
+                _simple.SetChart(_chart);
+                _chart.Span = PoolChart.SimpleSpan;
+                _chart.SpanOption = false;
+                _chart.RamOption = false;
+            }
         }
-        _advanced.Visible = advanced;
-        _simple.Visible = !advanced;
-        _advancedBox.Checked = advanced;
+        _advanced.Visible = view.ShowsDetails;
+        _simple.Visible = view.ShowsGraph && !view.Advanced;
+        _advancedBox.Checked = view.Advanced;
         HeaderHeight();
     }
 
@@ -387,7 +416,7 @@ internal sealed class MainForm : Form
     /// <summary>The rows as the tab picked now wants them (<see cref="AdvancedRows"/>; Tasks and startup apps as Services).</summary>
     private void LayoutAdvancedRows()
     {
-        bool services = _tabs.SelectedIndex >= 1;
+        bool services = Current.PageIndex >= 1;
         if (services == _servicesRows) return;
         _servicesRows = services;
         var (graph, tabs) = AdvancedRows(services);
@@ -399,14 +428,12 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>
-    /// Switches to the Advanced view on a tab (0 Pool causes, 1 Services, 2 Tasks and startup apps), as the owner asked
-    /// from a suggestion; kept like the switch. From the Simple view the tab is picked inside the switch, which reads only
-    /// that tab; in the Advanced view the tab's own change lays it out and reads it (<see cref="ViewSwitch.ShowAdvanced"/>).
+    /// A suggestion can request detailed pool causes or a service page. Only pool causes changes the saved view.
     /// </summary>
     public void ShowAdvanced(int tab)
     {
-        _view?.Remember(true);
-        _switch.ShowAdvanced(tab);
+        if (tab == 0) _view?.Remember(true);
+        _switch.FollowSuggestion(tab);
     }
 
     /// <summary>Switches the open window to the Simple or the Advanced view (setup run again chose one); kept like the switch.</summary>
@@ -426,7 +453,7 @@ internal sealed class MainForm : Form
     {
         if (IsDisposed || !Visible || OwnedForms.Any(f => f.Visible)) return;
         if (TokenGuardOfferIn(IsAdvanced) == TokenGuardOffer.Settings) _actions.Guarded(this, "Settings", _context.Shell.ShowSettings);
-        else ReadSimpleNow();
+        // Simple already refreshed its cards when the gate selected Memory.
     }
 
     /// <summary>Where a view offers the token-leak guard: the Simple view as a card, the Advanced view in Settings (its switch and hint).</summary>
@@ -439,6 +466,7 @@ internal sealed class MainForm : Form
     private void LayoutHeader()
     {
         if (_buttons.Controls.Count == 0) return;
+        _sidebar.FitWidth(ClientSize.Width);
         HeaderHeight();
         FitGraphRow();
     }
@@ -457,10 +485,10 @@ internal sealed class MainForm : Form
     /// <summary>The header's buttons and height for the view and tab shown now (the graph's row is fitted after the window docks).</summary>
     private void HeaderHeight()
     {
-        if (_buttons.Controls.Count == 0) return;
-        bool settings = SettingsShown(IsAdvanced, _tabs.SelectedIndex);
+        if (_buttons.Controls.Count == 0 || !Current.ShowsGraph) return;
+        bool settings = SettingsShown(IsAdvanced, Current.PageIndex);
         foreach (var b in _hideOnServiceTabs) if (b.Visible != settings) b.Visible = settings;
-        LayoutHeader(_header, _headerView, _buttons, ShownButtons.ToList(), ClientSize.Width, IsAdvanced, _tabs.SelectedIndex);
+        LayoutHeader(_header, _headerView, _buttons, ShownButtons.ToList(), ClientSize.Width - _sidebar.Width, IsAdvanced, Current.PageIndex);
     }
 
     /// <summary>
@@ -493,7 +521,7 @@ internal sealed class MainForm : Form
     /// <summary>The graph's row as the window has it now (<see cref="FitGraphRow(TableLayoutPanel, Control, PoolChart, GrowthPanel, bool)"/>).</summary>
     private void FitGraphRow()
     {
-        if (IsAdvanced) FitGraphRow(_advanced, _graphRow, _chart, _growth, servicesRows: _servicesRows);
+        if (Current.ShowsGraph && IsAdvanced) FitGraphRow(_advanced, _graphRow, _chart, _growth, servicesRows: _servicesRows);
     }
 
     /// <summary>
@@ -620,7 +648,11 @@ internal sealed class MainForm : Form
             if (_context.Probe.Last?.TokenLeak != Core.Setup.TokenLeakStatus.NeedsTest) return;
             if (_context.Recommendations.WatchTokenLeak(_context.Inputs()) is not { } check) return;
             await check;
-            if (!IsDisposed && Visible) ReadSimpleNow();
+            if (!IsDisposed && Visible)
+            {
+                if (Current.Area == SuiteArea.Overview) RefreshNow();
+                else ReadSimpleNow();
+            }
         }
         catch (Exception ex)
         {
@@ -643,14 +675,17 @@ internal sealed class MainForm : Form
         _ => null,
     };
 
-    private void ReadSimpleNow() => RefreshNow(force: true);
+    private void ReadSimpleNow()
+    {
+        if (Current.ShowsGraph && !IsAdvanced) RefreshNow(force: true);
+    }
 
     /// <summary>A suggestion's button: its change runs off the UI thread (RecommendationActions), then its answer shows on the card.</summary>
     private async void RunSuggestion(Recommendation r)
     {
         var (ok, message) = await _context.Recommendations.Run(r, this);
         if (IsDisposed) return;
-        _countSchedule.Soon(); // a change it made is an active change
+        ChangesMade();
         _simple.ShowOutcome(r, ok, message);
         ReadSimpleNow();
     }
@@ -713,7 +748,7 @@ internal sealed class MainForm : Form
 
     // ---------------------------------------------------------------- Pool causes
 
-    private TabPage CausesPage()
+    private Panel CausesPage()
     {
         var widths = CauseColumnWidths(_causes.Font, S);
         for (int i = 0; i < PoolCauses.Columns.Length; i++) _causes.Columns.Add(PoolCauses.Columns[i], widths[i]);
@@ -739,7 +774,7 @@ internal sealed class MainForm : Form
         _causesSplit.SplitterWidth = S(6);
         _causesSplit.List = _causes;
         _causesSplit.DetailsLeast = () => _causesSplit.Panel2.Padding.Vertical + details.TitleLine;
-        var page = new TabPage("Pool causes") { UseVisualStyleBackColor = true, Padding = Px(4, 4, 4, 4) };
+        var page = new Panel { Dock = DockStyle.Fill, Text = "Pool causes", Padding = Px(4, 4, 4, 4) };
         page.Controls.Add(_causesSplit);
         return page;
     }
@@ -1220,14 +1255,6 @@ internal sealed class MainForm : Form
         return sb.ToString().TrimEnd() + "\r\n";
     }
 
-    // ---------------------------------------------------------------- Services
-
-    /// <summary>The Services tab (ServicesTab): the window adds its page and refreshes it while it shows.</summary>
-    private TabPage ServicesPage() => _servicesTab.Page;
-
-    /// <summary>The Tasks and startup apps tab (TasksTab): the window adds its page and refreshes it while it shows.</summary>
-    private TabPage TasksPage() => _tasksTab.Page;
-
     // ---------------------------------------------------------------- refresh
 
     /// <summary>The last window read, by sample and span: the panel and Pool causes read the same one once per new sample.</summary>
@@ -1245,6 +1272,7 @@ internal sealed class MainForm : Form
     private void UpdateTimer()
     {
         bool active = Visible && WindowState != FormWindowState.Minimized;
+        if (_timer.Enabled == active) return;
         _timer.Enabled = active;
         if (active) RefreshNow();
     }
@@ -1263,8 +1291,7 @@ internal sealed class MainForm : Form
     private void RefreshVisible(bool force)
     {
         using var _ui = Core.Util.Profiler.Stage("ui.refresh");
-        var state = UiData.State(_analysis);
-        bool graphVisible = !IsAdvanced || _tabs.SelectedIndex == 0;
+        bool graphVisible = Current.ShowsGraph;
         if (graphVisible != _graphVisible)
         {
             _graphVisible = graphVisible;
@@ -1295,14 +1322,17 @@ internal sealed class MainForm : Form
                         _chart.SetRam(columns, total);
                     }
                 }
+                var state = UiData.State(_analysis);
+                UpdateHeader(state);
             }
-            UpdateHeader(state);
         }
-        if (!IsAdvanced)
+        if (Current.Area == SuiteArea.Overview)
+            RefreshOverview();
+        else if (graphVisible && !IsAdvanced)
             using (Core.Util.Profiler.Stage(RefreshStage(advanced: false, 0))) ReadSimple(force);
-        else
-            using (Core.Util.Profiler.Stage(RefreshStage(advanced: true, _tabs.SelectedIndex)))
-                switch (_tabs.SelectedIndex)
+        else if (Current.ShowsDetails)
+            using (Core.Util.Profiler.Stage(RefreshStage(advanced: true, Current.PageIndex)))
+                switch (Current.PageIndex)
                 {
                     case 0: RefreshCauses(force); break;
                     case 1: _servicesTab.Refresh(); break;
@@ -1310,7 +1340,26 @@ internal sealed class MainForm : Form
                 }
         ShowUpdate(_update());
         RefreshChangeCount();
-        PumpRankings();
+        if (graphVisible) PumpRankings();
+    }
+
+    private void RefreshOverview()
+    {
+        var status = _context.Shell.ReadStorageOverview();
+        if (!status.IsCompleted && status != _pendingStatus)
+            _ = RefreshWhenReady(status);
+        _overview.Display(OverviewReader.Read(_context, _overviewChanges, IsAdvanced),
+            status.IsCompletedSuccessfully ? status.Result : StorageOverviewText.Loading);
+    }
+
+    private async Task RefreshWhenReady(Task<StorageOverviewText> status)
+    {
+        _pendingStatus = status;
+        await status;
+        if (_pendingStatus != status || IsDisposed || Disposing) return;
+        _pendingStatus = null;
+        if (Current.Area == SuiteArea.Overview && Visible && WindowState != FormWindowState.Minimized)
+            SafeRefresh(RefreshOverview);
     }
 
     /// <summary>
@@ -1323,17 +1372,36 @@ internal sealed class MainForm : Form
     /// The count beside Active changes: the changes in effect, read off the UI thread when <see cref="ChangeCountSchedule"/>
     /// says it is due, and shown back on the UI thread.
     /// </summary>
+    internal void ChangesMade()
+    {
+        if (IsDisposed || Disposing) return;
+        _countSchedule.Soon();
+        _overviewChanges = null;
+        _changesCount.Count = null;
+        if (!Visible || WindowState == FormWindowState.Minimized) return;
+        if (Current.Area == SuiteArea.Overview) SafeRefresh(RefreshOverview);
+        RefreshChangeCount();
+    }
+
     private void RefreshChangeCount()
     {
         if (!_countSchedule.Start(Core.Model.Moment.Now())) return;
         var ledger = _context.Ledger;
-        Task.Run(() => ledger.List().Count).ContinueWith(t =>
+        Task.Run(() => OverviewChanges.From(ledger.List())).ContinueWith(t =>
         {
             void ShowCount()
             {
-                _countSchedule.Done();
+                bool current = _countSchedule.Done();
                 if (t.IsFaulted) _engine.Log.Info("the active changes were not counted: " + t.Exception!.GetBaseException().Message);
-                else _changesCount.Count = t.Result;
+                if (!current)
+                {
+                    if (!IsDisposed && Visible && WindowState != FormWindowState.Minimized) RefreshChangeCount();
+                    return;
+                }
+                _overviewChanges = t.IsCompletedSuccessfully ? t.Result : OverviewChanges.Unavailable;
+                _changesCount.Count = _overviewChanges.BadgeCount;
+                if (Current.Area == SuiteArea.Overview && Visible && WindowState != FormWindowState.Minimized)
+                    SafeRefresh(RefreshOverview);
             }
             try
             {
@@ -1591,12 +1659,12 @@ internal sealed class MainForm : Form
     /// </summary>
     public void StartSoakCycle()
     {
-        var walk = _soakWalk = new SoakWalk(_tabs.TabCount);
+        var walk = _soakWalk = new SoakWalk(_detailsPages.Length);
         var t = _soakTimer = new System.Windows.Forms.Timer { Interval = 60_000 };
         t.Tick += (_, _) => SafeRefresh(() =>
         {
             if (walk.Next() is not { } page) return; // stopped for the end-of-run screenshots
-            if (page < 0) { SetView(false); return; }
+            if (page < 0) { _switch.ShowMemory(false); return; }
             _switch.ShowAdvanced(page); // as a suggestion opens a tab: from the Simple view only that tab is read
             if (page == 0 && _causes.Items.Count > 0 && _causes.SelectedItems.Count == 0) _causes.Items[0].Selected = true;
             RefreshNow();
@@ -1629,7 +1697,7 @@ internal sealed class MainForm : Form
     /// </summary>
     public object SmokeStats()
     {
-        SetView(false);
+        _switch.ShowMemory(false);
         Application.DoEvents();
         var simple = new
         {
@@ -1637,7 +1705,7 @@ internal sealed class MainForm : Form
             footer = new[] { _activeChanges.Text, _advancedBox.Text },
             watches = VisibleWatches(),
             activeChanges = _changesCount.Count,
-            tabsShown = _tabs.Visible,
+            tabsShown = _pages.Visible,
             view = _simple.SmokeStats(_headerView.Facts.NextTitle),
             layoutProblems = LayoutProblems(),
         };
@@ -1645,10 +1713,10 @@ internal sealed class MainForm : Form
         Application.DoEvents();
         var advancedButtons = VisibleButtons();
         var advancedWatches = VisibleWatches();
-        _tabs.SelectedIndex = 1;
+        _switch.ShowAdvanced(1);
         RefreshNow(force: true);
         int serviceRows = _servicesTab.Rows;
-        _tabs.SelectedIndex = 0;
+        _switch.ShowAdvanced(0);
         RefreshNow(force: true);
         var kinds = _causeRows.GroupBy(r => r.Kind.ToString()).ToDictionary(g => g.Key, g => g.Count());
         // No flashing: one refresh keeps the row objects and the selection; Ctrl+C copies exactly what the row shows.
@@ -1668,24 +1736,24 @@ internal sealed class MainForm : Form
         string detailsTitle = _detailTitle.Text, details = _detailText.Text;
         // Every tab, each with the tab selected (a hidden page is not laid out for the user): Services and Tasks and startup
         // apps once their lists have loaded, as the user sees them (their wrapping bars are what clipped before).
-        _tabs.SelectedIndex = 1;
+        _switch.ShowAdvanced(1);
         RefreshNow(force: true);
         for (int i = 0; i < 200 && !_servicesTab.Loaded; i++) { Application.DoEvents(); Thread.Sleep(100); }
-        _tabs.SelectedIndex = 2;
+        _switch.ShowAdvanced(2);
         RefreshNow(force: true);
         for (int i = 0; i < 200 && !_tasksTab.Loaded; i++) { Application.DoEvents(); Thread.Sleep(100); }
         List<string> BothTabs()
         {
-            _tabs.SelectedIndex = 0;
+            _switch.ShowAdvanced(0);
             Application.DoEvents();
             var p = LayoutProblems().Select(x => "Pool causes: " + x).ToList();
-            _tabs.SelectedIndex = 1;
+            _switch.ShowAdvanced(1);
             Application.DoEvents();
             p.AddRange(LayoutProblems().Select(x => "Services: " + x));
-            _tabs.SelectedIndex = 2;
+            _switch.ShowAdvanced(2);
             Application.DoEvents();
             p.AddRange(LayoutProblems().Select(x => "Tasks and startup apps: " + x));
-            _tabs.SelectedIndex = 0;
+            _switch.ShowAdvanced(0);
             return p;
         }
         var layout = BothTabs();
@@ -1736,8 +1804,7 @@ internal sealed class MainForm : Form
         bool timerWhileHidden = _timer.Enabled;
         // The hide dropped the rows: shown again, Pool causes must list them again (the leak's incident at least).
         Show();
-        SetView(true);
-        _tabs.SelectedIndex = 0;
+        _switch.ShowAdvanced(0);
         RefreshNow(force: true);
         int rowsAfterHide = Rows(_causes);
         SetView(false);
@@ -1750,7 +1817,7 @@ internal sealed class MainForm : Form
             status = _headerView.Facts.Spoken, statusKind = _statusKind.ToString(), chartPoints, chartPointsWhileHidden, taskRowsWhileHidden, taskListRowsWhileHidden,
             growth = _growth.Texts,
             chartTitle = _chart.LastTitle, chartBand = _chart.BandWords,
-            tabs = _tabs.TabPages.Cast<TabPage>().Select(p => p.Text).ToList(),
+            tabs = _detailsPages.Select(p => p.Text).ToList(),
             buttons = advancedButtons,
             watches = advancedWatches,
             rows, causeKinds = kinds, detailsTitle, details = details.Length > 600 ? details[..600] : details,
@@ -1762,8 +1829,7 @@ internal sealed class MainForm : Form
         };
     }
 
-    private string[] VisibleWatches() => _watchNavigation.Controls.Cast<Control>()
-        .Where(c => c.Visible).Select(c => c.AccessibleName ?? c.Text).ToArray();
+    private string[] VisibleWatches() => _sidebar.VisibleWatches();
 
     /// <summary>
     /// CI: text that does not fit, controls outside their parent or on a sibling (<see cref="ClippedControls"/>), the status
@@ -1773,16 +1839,19 @@ internal sealed class MainForm : Form
     {
         PerformLayout();
         _chart.Refresh(); // paint now, so the chart's layout is the current one
-        if (IsAdvanced) _growth.Refresh();
+        if (Current.ShowsGraph && IsAdvanced) _growth.Refresh();
         _headerView.Refresh();
         var p = new List<string>();
-        if (IsAdvanced && _growth.NeededHeight > _growth.Height + 1) p.Add($"the growth and clear stats need {_growth.NeededHeight} px, have {_growth.Height}");
-        int need = _headerView.NeededHeight(_headerView.Width);
-        if (need > _headerView.Height + 1) p.Add($"the header's facts need {need} px, have {_headerView.Height}");
-        p.AddRange(_headerView.Problems());
-        if (_header.Bottom > ClientSize.Height || _headerView.Width < S(200)) p.Add($"the header does not fit ({_header.Bounds}, facts {_headerView.Bounds})");
+        if (Current.ShowsGraph)
+        {
+            if (IsAdvanced && _growth.NeededHeight > _growth.Height + 1) p.Add($"the growth and clear stats need {_growth.NeededHeight} px, have {_growth.Height}");
+            int need = _headerView.NeededHeight(_headerView.Width);
+            if (need > _headerView.Height + 1) p.Add($"the header's facts need {need} px, have {_headerView.Height}");
+            p.AddRange(_headerView.Problems());
+            if (_header.Bottom > ClientSize.Height || _headerView.Width < S(200)) p.Add($"the header does not fit ({_header.Bounds}, facts {_headerView.Bounds})");
+        }
         ClippedControls(this, p);
-        if (_chart.LastLayout is { } l) p.AddRange(l.Problems().Select(x => "chart: " + x));
+        if (Current.ShowsGraph && _chart.LastLayout is { } l) p.AddRange(l.Problems().Select(x => "chart: " + x));
         return p;
     }
 
@@ -1842,8 +1911,7 @@ internal sealed class MainForm : Form
     {
         var files = new List<string>();
         void Shot(Control c, string name) => files.Add(SmokeShots.Save(c, dir, name, _engine.Paths.Guard));
-        SetView(true);
-        _tabs.SelectedIndex = 0;
+        _switch.ShowAdvanced(0);
         _causes.SelectedItems.Clear();
         RefreshNow(force: true);
         // The background ranking spaces its work out (RankPlan); for the screenshots, rank every listed tag now.
@@ -1854,17 +1922,17 @@ internal sealed class MainForm : Form
         SetView(true);
         if (_causes.Items.Count > 0) { _causes.Items[0].Selected = true; ShowCauseDetails(); }
         Shot(this, "2-advanced-view.png");
-        _tabs.SelectedIndex = 1;
+        _switch.ShowAdvanced(1);
         RefreshNow(force: true);
         // The services list loads in the background: wait for it (at most 20 s) so the shot shows it.
         for (int i = 0; i < 200 && !_servicesTab.Loaded; i++) { Application.DoEvents(); Thread.Sleep(100); }
         Shot(this, "3-services.png");
-        _tabs.SelectedIndex = 2;
+        _switch.ShowAdvanced(2);
         RefreshNow(force: true);
         for (int i = 0; i < 200 && !_tasksTab.Loaded; i++) { Application.DoEvents(); Thread.Sleep(100); }
         _tasksTab.SelectFirst(); // the detail panel shows the top row
         Shot(this, "3b-tasks-and-startup-apps.png");
-        _tabs.SelectedIndex = 0;
+        _switch.ShowAdvanced(0);
         using (var settings = _context.NewSettings())
         {
             settings.StartPosition = FormStartPosition.CenterParent;
@@ -1884,6 +1952,7 @@ internal sealed class MainForm : Form
         if (disposing)
         {
             _timer.Dispose();
+            if (_chart.Parent is null) _chart.Dispose();
             _soakTimer?.Dispose();
             _tips.Dispose();
         }

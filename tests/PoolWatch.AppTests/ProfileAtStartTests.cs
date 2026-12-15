@@ -1008,7 +1008,7 @@ public sealed class ProfileAtStartTests : IDisposable
         Assert.Equal(["Active changes", "window"], opened);
         opened.Clear();
         click.Shown("Windows token leak found", () => opened.Add("guide"));
-        click.Shown("Kernel pool: Open files (File) is growing", null); // a newer notice with nothing of its own: the window
+        click.Shown("Experiment", null);                    // a newer notice with nothing of its own: the window
         click.Clicked();
         Assert.Equal(["window"], opened);
         opened.Clear();
@@ -1022,17 +1022,23 @@ public sealed class ProfileAtStartTests : IDisposable
         click.Closed();                                     // the first notice's close, late, after the second showed
         click.Clicked();
         Assert.Equal(["guide"], opened);
+        opened.Clear();
+        click.Shown("Memory Watch: Kernel pool: Open files (File) is growing", () => opened.Add("memory"));
+        click.Closed();                                     // an incident can still be opened from the notification centre
+        click.Clicked();
+        click.Clicked();
+        Assert.Equal(["memory", "window"], opened);
 
         // One line for each notice shown, each click and the first close after each notice; none for a second close.
         click.Shown("Timeline mark", null);
         click.Closed();
         click.Closed();
         Assert.Equal(1, log.Count(l => l == "notice closed (the latest was \"Timeline mark\")"));
-        Assert.Contains("notice shown: Kernel pool: Open files (File) is growing", log);
+        Assert.Contains("notice shown: Memory Watch: Kernel pool: Open files (File) is growing", log);
         Assert.Contains("notice clicked: \"Service profile at start\" opens its place", log);
-        Assert.Contains("notice clicked (the latest was \"Kernel pool: Open files (File) is growing\"): the main window opens", log);
-        Assert.Equal(7, log.Count(l => l.StartsWith("notice shown: ", StringComparison.Ordinal)));
-        Assert.Equal(5, log.Count(l => l.StartsWith("notice clicked", StringComparison.Ordinal)));
-        Assert.Equal(3, log.Count(l => l.StartsWith("notice closed", StringComparison.Ordinal)));
+        Assert.Contains("notice clicked (the latest was \"Experiment\"): the main window opens", log);
+        Assert.Equal(8, log.Count(l => l.StartsWith("notice shown: ", StringComparison.Ordinal)));
+        Assert.Equal(7, log.Count(l => l.StartsWith("notice clicked", StringComparison.Ordinal)));
+        Assert.Equal(4, log.Count(l => l.StartsWith("notice closed", StringComparison.Ordinal)));
     }
 }

@@ -51,6 +51,8 @@
   <ItemGroup>
     <!-- Shared 1.0 artwork. About and setup use the banner. Window icons use the key, tray icons add state badges. -->
     <EmbeddedResource Include="Assets\companion-banner.png" LogicalName="companion-banner.png" />
+    <EmbeddedResource Include="Assets\companion-lockup-light.png" LogicalName="companion-lockup-light.png" />
+    <EmbeddedResource Include="Assets\companion-lockup-dark.png" LogicalName="companion-lockup-dark.png" />
     <EmbeddedResource Include="..\..\docs\brand\poolwatch-emblem-512.png" LogicalName="poolwatch-emblem.png" />
     <EmbeddedResource Include="Assets\poolwatch.ico" LogicalName="poolwatch.ico" />
     <EmbeddedResource Include="Assets\tray-healthy.ico" LogicalName="tray-healthy.ico" />
