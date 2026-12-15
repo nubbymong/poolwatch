@@ -12,12 +12,14 @@ grow and can clear the standby cache. You choose which fixes to apply and can re
 published builds. The preview upgrades PoolWatch in place.
 
 **In 1.2.0-beta.2** · **Memory Watch** keeps the existing PoolWatch tools and settings.
-[Storage Watch](docs/USER-GUIDE.md#storage-watch) adds a one-time review of installed coding tools. You can
+Storage Watch adds a one-time review of installed coding tools. You can
 pause at any step. Memory Watch keeps working while you decide whether to finish.
 
 **In development** · The new Overview brings Memory, Processes, Services and Storage together.
 Each **Watch** shows what the app observes. **Guard** shows the actions you control. Storage
-Guard is inactive. The [user guide](docs/USER-GUIDE.md#overview) describes the new layout.
+Guard is inactive. [Local Preparation](docs/USER-GUIDE.md#storage-watch) checks your environment
+only when you start it. Installing or reinstalling this beta resets Storage Watch progress and results.
+Memory Watch settings and reports carry over. The [user guide](docs/USER-GUIDE.md#overview) describes the new layout.
 
 <p align="center">
   <a href="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img alt="Tests on main: status" src="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
@@ -222,11 +224,12 @@ signed build provenance, a record of the commit and the workflow run that built 
 
 ## Privacy
 
-You can finish Storage Watch setup offline. **Check for knowledge updates** asks GitHub for
-[reviewed detection rules](docs/knowledge-packs.md#storage-watch) when you click it. GitHub sees your IP
-address. The app sends no inventory, paths, usage answers or account details. A knowledge update never
-starts a search. If you choose an agent review, you send the installation summary to your own agent.
-[Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you share it.
+Storage Watch works offline. In the development build, **Keep Storage Watch rules up to date**
+is a separate choice in Settings. If enabled, it asks GitHub for
+[reviewed detection rules](docs/knowledge-packs.md#storage-watch). GitHub sees your IP address.
+The app sends no inventory, paths or account details. A knowledge update never starts a search.
+If you choose to use your own agent, you decide whether to send the previewed figures to its provider.
+[Read about Local Preparation](docs/USER-GUIDE.md#storage-watch) before sharing results.
 
 The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer
 stable release is out.

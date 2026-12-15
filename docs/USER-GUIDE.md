@@ -18,52 +18,51 @@ The **Advanced view** switch adds detail and remembers your choice. You can reac
 
 ## Storage Watch
 
-Choose **Storage** on the sidebar or the **Storage Watch** card on Overview
-to review coding tools installed on this PC. You can go straight to setup, keep coding during both checks
-and finish offline. Your memory rules stay in effect if you pause and return later.
+Choose **Storage** to open **Local Preparation**. This is a one-time check of the environment your
+coding tools use. A new install offers it after you finish the guide. You can choose **Later**, keep
+coding and return from Overview. Opening the window never starts a check.
 
-Storage Watch needs to run under the same Windows account as your desktop. If someone else entered their
-administrator credentials, the app leaves their saved inventory and your setup alone.
+**During the beta**, each successful install or reinstall resets Storage Watch progress and findings
+for each Windows account when AI Dev Companion next starts. Your Memory Watch settings, reports,
+change records and files you exported yourself stay in place.
 
-**Check for knowledge updates** gets the latest approved rules for recognising tools. This is a separate
-choice from app updates. The button contacts GitHub and sends no details about your PC. If you are offline,
-the rules you already have still work. Updating the rules leaves your saved results alone and never starts
-a scan. Before confirming your list, you can go back and choose **Check again** to use newer rules.
+### Start or pause a check
 
-1. **Check the environment.** Read the notice and choose **Next** to list local Windows drives, their file
-   systems and existing registrations for Linux on Windows. The app leaves Linux, virtual machines and
-   containers alone.
-2. **Find installed tools.** Choose **Next** after the second notice. The app checks installation records and
-   a short list of known locations. A desktop app and its command-line tool can have different installation
-   methods and drives. The drive shows where that copy is installed. Projects can be anywhere.
-3. **Record current use.** Mark the tools you still use. An inactive copy stays on the list. Using a tool
-   does not tell the app whether you pay for it or have access to a particular model.
-4. **Review the evidence.** You can go straight to the local results, even if the list is empty.
-   If you use a detected Codex CLI or Claude Code CLI, you can also ask it to review each copy’s method
-   and dated clues. This can count towards your plan. Check the suggested model and effort in your own
-   session. Preview the request, send it yourself and paste the reply back into Storage Watch.
-   If you pause, you can use the original reply when you return. Changing the agent or your answers
-   invalidates a pending request.
-5. **Confirm the inventory and timeline.** Check the dated clues and any agent suggestions before saving.
-   A date can reflect a repair, update or file copy. The first installation date may remain unknown.
+Choose **Start** to use the app's existing administrator rights for a read-only check. The check uses
+local drive information, evidence of coding tools, and directory entries in approved locations.
+It skips links, network drives and offline files. It never reads project contents, starts a guest,
+pauses a service or removes anything. Windows must be able to verify the installation and the
+signed-in user. A different administrator account cannot start a check on your behalf.
 
-If saved results won’t open, try **Check for knowledge updates** first. After an update, close and reopen
-Storage Watch to retry your saved setup.
+Work runs below normal priority. The active checking budget is one minute or two million entries,
+whichever comes first. Time spent paused is separate. If a limit stops the check, the report explains
+what is missing. When Memory Watch has no recent load reading, a single worker handles the check.
 
-Choose **Start again** to repeat a confirmed check or recover from an unreadable setup. Confirming this
-choice keeps one backup of the current Storage Watch record, replacing any older backup for this account.
-Memory Watch settings and reports stay as they are.
+- **Close** leaves the work running. Use the tray menu to open Storage Watch or pause the check.
+- **Pause** waits for you to resume, even across restarts. A pause caused by system load clears automatically.
+- **Cancel** withdraws permission. Starting again requires another explicit choice.
+- If the app exits, unfinished work can resume the next time it opens under the same account.
+  A change to the approved locations or rules requires a fresh start.
 
-An optional agent request contains a random review identifier, each copy’s short reference, product and variant,
-the installation method and how certain it is, and the types and dates of the evidence. It leaves out
-drive letters, paths, account details and your usage answers. You control what goes to your provider.
-Use a fresh session with file and command tools turned off. The agent only needs the supplied text.
+### Read your Environment overview
 
-This check can miss portable tools, custom locations and tools inside Linux or virtual machines. A partial
-result means some checks could not finish. Confirmation saves the reviewed snapshot. It cannot prove that
-every installation was found. This beta does not monitor new installations, search projects or delete files.
+Windows reports drive capacity and free space. The other figures come from locations reached during
+this check. Open a detail view, or **Coverage** to see limits, exclusions, skipped locations and
+interruptions. **Back** returns to the report without repeating the work.
 
-<a id="at-first-start-set-up-poolwatch"></a>
+A trace can outlast an installation. A Git marker can represent a worktree or a submodule. Files
+with several names or shared storage can count more than once. On FAT32 and exFAT, allocations can be
+estimates. A virtual disk's file length tells you little about free space inside the guest. Leave files
+in place until you know which tools and projects need them.
+
+**Check results** runs local consistency checks on the saved report. You can preview and copy a
+separate request to your own agent. Pasting it into a cloud tool sends the displayed figures to that
+provider. No agent starts automatically. **Feedback** previews a file of counts and check results
+that you can save and inspect. Sharing it is a separate decision.
+
+For automatic rule updates, choose **Keep Storage Watch rules up to date** in Settings. This is
+off by default. It checks GitHub separately from app updates, without sending your inventory.
+The bundled rules work offline. An update never starts a new check.
 
 ## At first start
 

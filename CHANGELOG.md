@@ -4,6 +4,13 @@ Changes in AI Dev Companion and its earlier PoolWatch releases, newest first.
 
 ## Unreleased
 
+- **Local Preparation** replaces the previous Storage Watch setup journey. Start a bounded local
+  check, pause it from the tray and open the dated report to see measurements and coverage.
+  No installation timeline or usage questionnaire is shown.
+- **Installing or reinstalling this beta resets Storage Watch** when the app next starts for
+  each Windows account. Memory settings, reports and unrelated changes carry over.
+- Choose automatic Storage Watch rule updates in Settings. The default is off.
+
 - The main window opens on **Overview**. See memory and CPU use, recent activity, recorded
   changes and Storage Watch setup progress. Choose a card to open that area.
 - **Watch** shows what the app observes. **Guard** shows the actions you can take and any
