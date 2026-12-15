@@ -100,6 +100,9 @@ public sealed class PreparationMetadataTests : IDisposable
             h => h.Id == "codex");
         string marker = Path.Combine(profile, ".codex");
         string target = Path.Combine(local, "Programs", "OpenAI", "Codex", "bin", "codex.exe");
+        fake.Entries[target] = new(new DirectoryReadResult(DirectoryReadState.Failed, ReasonCode.Denied, 5), null);
+        Assert.Equal(new HarnessFact("codex", HarnessEvidence.Unknown, false, true), Codex());
+
         fake.Entries[target] = Present(FileAttributes.Normal);
         Assert.Equal(new HarnessFact("codex", HarnessEvidence.Verified, true, true), Codex());
 

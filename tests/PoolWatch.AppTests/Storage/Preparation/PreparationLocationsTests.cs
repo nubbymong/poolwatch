@@ -29,7 +29,7 @@ public class PreparationLocationsTests
     [Fact]
     public void AllowsOnlyRecognisableLocalOverridesAndAlwaysKeepsTheDefault()
     {
-        var known = new PreparationLocations(@"C:\Users\Example", @"C:\Windows", _ => @"C:\Users\Example\.cache\pip");
+        var known = new PreparationLocations(@"C:\Users\Example", @"C:\Windows", name => name == "CACHE" ? @"C:\Users\Example\.cache\pip" : null);
         Assert.Equal(@"C:\Users\Example\.cache\pip", known.Resolve(Override));
         Assert.Equal(@"C:\Users\Example\AppData\Local\Temp", known.Base(PreparationBase.UserTemp));
         Assert.Equal(@"C:\Users\Example\AppData\Roaming", known.Base(PreparationBase.AppData));

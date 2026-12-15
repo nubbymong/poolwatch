@@ -79,7 +79,7 @@ internal sealed partial class Enumerator
                 gap ??= found.Read;
             if (found.Read.State == DirectoryReadState.Complete && found.Entry is { } entry)
                 visit(path, new EntryRef(path.AsSpan(path.LastIndexOf('\\') + 1), entry.Attributes, entry.Length,
-                    entry.AllocationSize, entry.LastWriteFileTime, entry.FileId, entry.ReparseTag));
+                    entry.AllocationSize, entry.LastWriteFileTime, entry.FileId, entry.ReparseTag, entry.HasInvalidSize));
         }
 
         return (gap ?? new DirectoryReadResult(DirectoryReadState.Complete)) with { UsedFallback = fallback };
@@ -148,7 +148,7 @@ internal sealed partial class Enumerator
                     return;
                 }
                 if (!KindMatches(entry.IsDirectory, kind)) return;
-                found = new(entry.Attributes, entry.Length, entry.AllocationSize, entry.LastWriteFileTime, entry.FileId, entry.ReparseTag);
+                found = new(entry.Attributes, entry.Length, entry.AllocationSize, entry.LastWriteFileTime, entry.FileId, entry.ReparseTag, entry.HasInvalidSize);
                 if (entry.IsReparsePoint || entry.IsOffline) outcome = Skip(entry);
             }, ref batch);
             if (parsed == ParseResult.Stopped) return Stopped();

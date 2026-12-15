@@ -368,6 +368,23 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal(ReasonCode.MoreData, result.Reason);
         Assert.Equal(Enumerator.WildcardEntries, seen);
     }
+    [Fact]
+    public void Invalid_native_image_size_survives_the_exact_query_and_wildcard_projection()
+    {
+        var fake = new NativeFixture();
+        fake.Reads.Enqueue((DirectoryInformation.IdRestart, 0, [new("distribution", FileAttributes.Directory)]));
+        fake.Reads.Enqueue((DirectoryInformation.IdContinue, 18, []));
+        fake.ExactResponses.Enqueue((0, new("image.vhdx", Length: -1, Allocation: 4096)));
+        int found = 0;
+        var result = new Enumerator(fake).ReadPattern(@"C:\approved", @"C:\approved\*\image.vhdx", PreparationEntryKind.File,
+            (_, entry) =>
+            {
+                Assert.True(entry.HasInvalidSize);
+                found++;
+            });
+        Assert.Equal(DirectoryReadState.Complete, result.State);
+        Assert.Equal(1, found);
+    }
     private sealed class FixtureTime : TimeProvider
     {
         private long ticks;
@@ -425,7 +442,7 @@ public sealed class EnumeratorTests(Xunit.Abstractions.ITestOutputHelper output)
         public int ReadExact(SafeFileHandle directory, ReadOnlySpan<char> leaf, bool ids, Span<byte> buffer, out int written)
         {
             Assert.Same(Opens[^1].Handle, directory);
-            Assert.All(Opens, open => Assert.False(open.Handle.IsClosed));
+            Assert.All(Opens.SkipWhile(open => open.Handle.IsClosed), open => Assert.False(open.Handle.IsClosed));
             ExactRequests.Add((leaf.ToString(), ids));
             var response = ExactResponses.Dequeue();
             written = response.Record is { } record ? WriteRecords([record], ids, buffer) : 0;

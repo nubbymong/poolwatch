@@ -43,8 +43,10 @@ internal sealed class HarnessDetector(IPreparationMetadataSource metadata)
                     {
                         if (!CanRead()) break;
                         if (ApprovedNativeTarget(rule) is not { } target) continue;
-                        Probe(target.Base, target.Suffix, PreparationEntryKind.File, out verified);
+                        var install = Probe(target.Base, target.Suffix, PreparationEntryKind.File, out verified);
                         if (verified) break;
+                        if (install.State != DirectoryReadState.Complete && !Enumerator.MissingPath(install))
+                            gap = true;
                     }
                 }
                 else if (present && active.Contains(variant) && matchingVerifiedVariants.Contains(variant))

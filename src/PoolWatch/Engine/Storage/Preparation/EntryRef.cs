@@ -19,11 +19,11 @@ internal readonly ref struct EntryRef
     public bool HasInvalidSize { get; }
 
     public EntryRef(ReadOnlySpan<char> name, FileAttributes attributes, long length, long allocationSize,
-        long lastWriteFileTime, ulong fileId, uint reparseTag = 0)
+        long lastWriteFileTime, ulong fileId, uint reparseTag = 0, bool hasInvalidSize = false)
     {
         Name = name;
         Attributes = attributes;
-        HasInvalidSize = !IsOffline && (length < 0 || allocationSize < 0);
+        HasInvalidSize = !IsOffline && (hasInvalidSize || length < 0 || allocationSize < 0);
         Length = IsOffline ? 0 : Math.Max(length, 0);
         AllocationSize = IsOffline ? 0 : Math.Max(allocationSize, 0);
         LastWriteFileTime = lastWriteFileTime is > 0 and <= MaxFileTime ? lastWriteFileTime : 0;

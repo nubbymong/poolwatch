@@ -5,7 +5,7 @@ namespace PoolWatch.Engine.Storage.Preparation;
 internal enum PreparationEntryKind { File, Directory, Either }
 
 internal readonly record struct PreparationEntryMetadata(FileAttributes Attributes, long Length, long AllocationSize,
-    long LastWriteFileTime, ulong FileId, uint ReparseTag = 0)
+    long LastWriteFileTime, ulong FileId, uint ReparseTag = 0, bool HasInvalidSize = false)
 {
     public bool IsDirectory => (Attributes & FileAttributes.Directory) != 0;
     public bool IsReparsePoint => (Attributes & FileAttributes.ReparsePoint) != 0;
