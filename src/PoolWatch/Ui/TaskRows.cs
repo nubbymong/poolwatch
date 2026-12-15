@@ -54,12 +54,13 @@ internal sealed record TaskRow(TaskEntry Entry, TaskCost Cost, bool Heavy = fals
 /// with <see cref="ShowNotRunning"/> and Microsoft's own only with <see cref="ShowMicrosoft"/>. Both are off at first. A
 /// row whose program cannot be measured shows (it may be running).
 /// </summary>
-internal sealed record TaskFilter(TaskSegment Segment = TaskSegment.All, string Search = "", bool ShowNotRunning = false, bool ShowMicrosoft = false)
+internal sealed record TaskFilter(TaskSegment Segment = TaskSegment.All, string Search = "", bool ShowNotRunning = false, bool ShowMicrosoft = false, bool? Processes = null)
 {
     public static readonly TaskFilter Default = new();
 
     public bool Shows(TaskRow r)
     {
+        if (Processes is { } processes && (r.Entry.Kind == TaskKind.Busy) != processes) return false;
         bool inSegment = Segment switch
         {
             TaskSegment.StartupApps => r.Entry.Kind == TaskKind.StartupApp,
@@ -68,7 +69,7 @@ internal sealed record TaskFilter(TaskSegment Segment = TaskSegment.All, string 
             _ => true,
         };
         if (!inSegment) return false;
-        if (r.Entry.Microsoft && !ShowMicrosoft) return false;
+        if (r.Entry.Microsoft && Processes != true && !ShowMicrosoft) return false;
         if (!ShowNotRunning && !r.Cost.Running && r.Cost.Measurable) return false;
         string s = Search.Trim();
         if (s.Length == 0) return true;
@@ -165,6 +166,15 @@ internal static class TaskRows
         return rows;
     }
 
+    /// <summary>Busy apps keep their own process rows. A full-path match for a Microsoft startup entry still protects its process.</summary>
+    public static IEnumerable<TaskRow> ProcessRows(IEnumerable<TaskRow> entries, IEnumerable<TaskRow> busy)
+    {
+        var protectedKeys = entries.Where(r => r.Entry.Microsoft).SelectMany(r => r.Cost.EndKeys).ToHashSet();
+        return busy.Select(r => r.Cost.EndKeys.Any(protectedKeys.Contains)
+            ? r with { Entry = r.Entry with { Microsoft = true } }
+            : r);
+    }
+
     /// <summary>
     /// "End it now" is offered: not Microsoft's own, running, and every process of it known for sure (matched by its own
     /// full path, or a busy app's own process). The detail panel's button and the action itself follow this one rule.
@@ -175,9 +185,16 @@ internal static class TaskRows
     /// What the list and the panel under it say while the list shows no row (null while it shows one): the list is still
     /// being read, the read failed, nothing matches the search, or nothing listed is running (the default view).
     /// </summary>
-    public static (string Title, string Line)? Empty(TaskFilter filter, int shown, bool loaded, string? readError)
+    public static (string Title, string Line)? Empty(TaskFilter filter, int shown, bool loaded, string? readError, bool processReady = false)
     {
         if (shown > 0) return null;
+        if (filter.Processes == true)
+        {
+            if (!processReady) return (Collecting, "Process Watch needs 30 minutes of uninterrupted readings.");
+            return filter.Search.Trim() is { Length: > 0 } searchText
+                ? ($"No busy app matches {searchText}.", "")
+                : (Quiet, "Process Watch looks at activity over the last 30 minutes.");
+        }
         string again = readError is null ? "" : $"{readError.Trim().TrimEnd('.')}. Refresh tries again.";
         if (!loaded) return readError is not null ? ("Could not read the startup apps and scheduled tasks.", again) : ("Reading the startup apps and scheduled tasks…", "");
         string search = filter.Search.Trim();
@@ -186,6 +203,10 @@ internal static class TaskRows
         // A read that failed with the rows from before still listed: what the search or the filter left is said, and the failure.
         return readError is null ? why : (why.Title, string.Join(" ", new[] { why.Line, "The list could not be read again: " + again }.Where(s => s.Length > 0)));
     }
+
+    public const int ProcessLimit = 10;
+    public const string Collecting = "Building 30 minutes of activity history";
+    public const string Quiet = "No sustained background CPU use detected";
 
     /// <summary>The detail panel for a row.</summary>
     public static TaskDetail Detail(TaskRow r)
@@ -208,7 +229,9 @@ internal static class TaskRows
         };
         string end = canEnd ? " \"End it now\" closes it until it next starts, and can't be undone."
             : r.Cost.Running && !e.Microsoft ? " The app can't tell for sure which running program is this one, so it does not offer to end it." : "";
-        string explain = e.Microsoft ? "The app leaves Microsoft's own startup apps alone: Task Manager's Startup apps can switch them."
+        string explain = e.Microsoft ? e.Kind == TaskKind.Busy
+            ? "This process matches a Microsoft startup app. Process Guard leaves it alone."
+            : "The app leaves Microsoft's own startup apps alone: Task Manager's Startup apps can switch them."
             : e.Kind == TaskKind.Busy ? (canEnd ? "\"End it now\" closes it until it next starts, and can't be undone. Unsaved work in it is lost." : "")
             : e.Kind == TaskKind.StartupApp
                 ? (e.Enabled == false

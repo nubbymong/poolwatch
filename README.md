@@ -12,8 +12,14 @@ grow and can clear the standby cache. You choose which fixes to apply and can re
 published builds. The preview upgrades PoolWatch in place.
 
 **In 1.2.0-beta.2** · **Memory Watch** keeps the existing PoolWatch tools and settings.
-[Storage Watch](docs/USER-GUIDE.md#storage-watch) adds a one-time review of installed coding tools. You can
+Storage Watch adds a one-time review of installed coding tools. You can
 pause at any step. Memory Watch keeps working while you decide whether to finish.
+
+**In development** · The new Overview brings Memory, Processes, Services and Storage together.
+Each **Watch** shows what the app observes. **Guard** shows the actions you control. Storage
+Guard is inactive. [Local Preparation](docs/USER-GUIDE.md#storage-watch) checks your environment
+only when you start it. Installing or reinstalling this beta resets Storage Watch progress and results.
+Memory Watch settings and reports carry over. The [user guide](docs/USER-GUIDE.md#overview) describes the new layout.
 
 <p align="center">
   <a href="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img alt="Tests on main: status" src="https://github.com/nubbymong/poolwatch/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push"></a>
@@ -127,7 +133,7 @@ step where you chose it. [Setup in the user guide](docs/USER-GUIDE.md#at-first-s
 
 ### 2. It watches, and says what grew
 
-The window opens in the view you chose in setup (the **Simple view** unless you picked Advanced). The Simple view
+From **Overview**, choose **Memory**. The app remembers whether you prefer Simple or Advanced. The Simple view
 shows the kernel pool now, which way it went in the last 10 minutes, when the next cache clear runs and what the last
 one freed; four tiles (over the last 6 hours, how fast the pool grew per hour with the clears added back, what the
 clears freed and the net change, and the memory in use now); the graph, with a mark at each cache clear; and **Get
@@ -166,15 +172,15 @@ with the [known-issue form](https://github.com/nubbymong/poolwatch/issues/new?te
 
 ### 4. It trims background work, if you want
 
-In the Advanced view, the **Services** tab lists the background services you may not need, with what each one costs
+Choose **Services** to see the background services you may not need, with what each one costs
 now and what you lose by turning it off. Windows' own services come first, each with the source the app follows
 (Microsoft's virtual-desktop optimisation tool, the CIS security checklist for company PCs, or no official source);
 those sources were written for virtual desktops and company PCs, so check what you lose first. For the services of
 other apps there is no official source, so **Decide with your AI agent** saves a prompt for Claude Code, Codex or any
 other agent: it asks how you use this PC and writes an answer, and **Import answer** shows every change before
-anything is turned off. The **Tasks and startup apps** tab ranks startup apps, scheduled tasks and apps busy in the
-background by what each costs now, and switches one off with the same switch as Task Manager's Startup apps or Task
-Scheduler's Disable: nothing is deleted. Protected services (security, Windows Update, input and audio, Hyper-V and
+anything is turned off. Under **Services**, choose **Startup apps and scheduled tasks** to see their current costs.
+The switches work like Task Manager and Task Scheduler and leave the files in place. Choose **Processes** to see
+apps that have been busy in the background for 30 minutes. Protected services (security, Windows Update, input and audio, Hyper-V and
 WSL, core) are never changed ([services, tasks and the AI agent in the user guide](docs/USER-GUIDE.md#services)).
 
 ### 5. It writes reports for whoever makes the program or driver
@@ -218,11 +224,12 @@ signed build provenance, a record of the commit and the workflow run that built 
 
 ## Privacy
 
-You can finish Storage Watch setup offline. **Check for knowledge updates** asks GitHub for
-[reviewed detection rules](docs/knowledge-packs.md#storage-watch) when you click it. GitHub sees your IP
-address. The app sends no inventory, paths, usage answers or account details. A knowledge update never
-starts a search. If you choose an agent review, you send the installation summary to your own agent.
-[Check what the summary contains](docs/USER-GUIDE.md#storage-watch) before you share it.
+Storage Watch works offline. In the development build, **Keep Storage Watch rules up to date**
+is a separate choice in Settings. If enabled, it asks GitHub for
+[reviewed detection rules](docs/knowledge-packs.md#storage-watch). GitHub sees your IP address.
+The app sends no inventory, paths or account details. A knowledge update never starts a search.
+If you choose to use your own agent, you decide whether to send the previewed figures to its provider.
+[Read about Local Preparation](docs/USER-GUIDE.md#storage-watch) before sharing results.
 
 The separate check for **app updates** is on by default. Once a day the app asks GitHub whether a newer
 stable release is out.
@@ -235,8 +242,8 @@ stable release is out.
 - The first check waits until you have finished setup; its last step has the switch.
 - When a newer stable version is out, the window and tray menu link to its release page. The check only provides
   information. It does not offer beta releases to stable users.
-- Turn it off with **Tell me when a new version is out** on setup's last step, or under **Update notices** in Settings. Use the Settings button in Simple or on the Pool causes tab in Advanced,
-  or open **Settings...** from the tray in either view.
+- Turn it off with **Tell me when a new version is out** on setup's last step, or under **Update notices** in Settings.
+  Open **Settings** from the sidebar or tray in either view.
 
 Your browser opens a web page only when **you** click one: Report an issue (its address holds only the title,
 the app's version and Windows), the links in About and in setup's explanations, or an update notice. The app has no
@@ -337,7 +344,7 @@ with links; [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the licence tex
 - [Sysinternals RAMMap](https://learn.microsoft.com/sysinternals/downloads/rammap): PoolWatch recognises a clear task
   of yours that runs it. It never ships, starts or changes RAMMap.
 
-The Services tab also says, row by row, where the advice to turn off a Windows service comes from:
+The Services page also gives the source of each recommendation.
 [Microsoft's Windows Desktop Optimization Tool](https://github.com/The-Virtual-Desktop-Team/Windows-Desktop-Optimization-Tool)
 and the CIS Microsoft Windows 11 Enterprise Benchmark. PoolWatch's list of services cites each by item and copies no
 text from either. Neither says a service is safe to turn off on your own PC.

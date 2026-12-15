@@ -354,13 +354,14 @@ public class TasksTabTests
     {
         private readonly ToolTip _tips = new();
 
-        public Rig(Func<List<TaskEntry>> read)
+        public Rig(Func<List<TaskEntry>> read, Func<List<TaskEntry>, List<TaskRow>>? workOut = null)
+            : this(() => (read(), true), workOut) { }
+
+        public Rig(Func<(List<TaskEntry> Entries, bool StartupComplete)> read, Func<List<TaskEntry>, List<TaskRow>>? workOut = null)
         {
             _ = Owner.Handle;
-            Tab = new TasksTab(Owner, _tips, read, entries => { WorkedOut++; return entries.Select(e => new TaskRow(e, Running(0.2, 0, DeckKey))).ToList(); });
-            var tabs = new TabControl { Size = new Size(1000, 640) };
-            tabs.TabPages.Add(Tab.Page);
-            Owner.Controls.Add(tabs);
+            Tab = new TasksTab(Owner, _tips, read, entries => { WorkedOut++; return workOut?.Invoke(entries) ?? entries.Select(e => new TaskRow(e, Running(0.2, 0, DeckKey))).ToList(); });
+            Owner.Controls.Add(Tab.Page);
             Owner.ClientSize = new Size(1000, 640);
             Owner.CreateControl();
             _ = Tab.View.List.Handle;
@@ -375,6 +376,151 @@ public class TasksTabTests
             Owner.Dispose();
             _tips.Dispose();
         }
+    }
+
+    [Fact]
+    public void ChangingScopeClearsTheOldActionAndDoesNotReadOrRecost()
+    {
+        int reads = 0;
+        using var rig = new Rig(() => { Interlocked.Increment(ref reads); return ThreeApps(); }, _ => SomeRows());
+        var tab = rig.Tab;
+        tab.ShowProcesses(true);
+        Assert.Equal((0, 0), (Volatile.Read(ref reads), rig.WorkedOut));
+        Assert.DoesNotContain("Reading", tab.View.List.EmptyText);
+        tab.Refresh();
+        PumpUntil(() => tab.Loaded);
+        Assert.Equal(1, Volatile.Read(ref reads));
+        Assert.Equal("Build Server", Assert.Single(tab.View.List.Items.Cast<ListViewItem>()).Text);
+        tab.SelectFirst();
+        Assert.Equal("Build Server", tab.View.Detail.Shown?.Title);
+        Assert.False(tab.View.Detail.ToggleShown);
+        Assert.True(tab.View.Detail.End.Enabled);
+
+        int workedOut = rig.WorkedOut;
+        tab.ShowProcesses(false);
+        Assert.Equal((1, workedOut), (Volatile.Read(ref reads), rig.WorkedOut));
+        Assert.Null(tab.View.Detail.Shown);
+        Assert.False(tab.View.Detail.End.Enabled);
+        tab.Refresh();
+        PumpUntil(() => tab.Loaded);
+        Assert.Equal(1, Volatile.Read(ref reads));
+        Assert.Equal(["Example Deck", "Quiet Helper", "Script Task"], tab.View.List.Items.Cast<ListViewItem>().Select(i => i.Text));
+        tab.SelectFirst();
+        Assert.True(tab.View.Detail.ToggleShown && tab.View.Detail.End.Enabled);
+        tab.ShowProcesses(true);
+        Assert.Null(tab.View.Detail.Shown);
+        Assert.False(tab.View.Detail.End.Enabled);
+    }
+
+    [Fact]
+    public void ProcessWatchRemainsVisibleWhileProcessGuardWaitsForTheInventory()
+    {
+        using var gate = new ManualResetEventSlim();
+        using var rig = new Rig(() => { gate.Wait(TimeSpan.FromSeconds(30)); return ThreeApps(); }, _ => SomeRows());
+        var tab = rig.Tab;
+        tab.ShowProcesses(false);
+        tab.Refresh();
+        Assert.False(tab.View.Refresh.Enabled);
+
+        tab.ShowProcesses(true);
+        tab.Refresh();
+        tab.SelectFirst();
+        Assert.False(tab.View.Refresh.Enabled);
+        Assert.False(tab.View.Detail.End.Enabled);
+        Assert.Equal("Build Server", tab.View.Detail.Shown?.Title);
+        gate.Set();
+        PumpUntil(() => tab.Loaded);
+        Assert.Equal("Build Server", tab.View.Detail.Shown?.Title);
+        Assert.True(tab.View.Detail.End.Enabled);
+    }
+
+    [Fact]
+    public void ProcessWatchKeepsBusyStartupMatchesButProcessGuardProtectsMicrosoft()
+    {
+        var source = SomeRows()[^1];
+        var ordinary = source with { Entry = source.Entry with { Key = "busy:9:1", Name = "Example Tray" },
+            Cost = Running(0.8, 0, DeckKey) with { Average = true } };
+        var matchingOrdinary = StreamDeck();
+        var matchingProtected = new TaskRow(Entry("Protected Tray", microsoft: true), source.Cost);
+        var rows = TaskRows.ProcessRows([matchingOrdinary, matchingProtected], [ordinary, source]);
+        Assert.Equal(["Example Tray", "Build Server"], Names(rows));
+        Assert.Collection(rows, r => Assert.True(TaskRows.CanEnd(r)), r => Assert.False(TaskRows.CanEnd(r)));
+    }
+
+    [Fact]
+    public void ProcessGuardExplainsAnInventoryFailureAndLetsTheUserRetry()
+    {
+        int attempts = 0;
+        using var rig = new Rig(() => Interlocked.Increment(ref attempts) == 2
+            ? throw new InvalidOperationException("Example inventory failure") : ThreeApps(), _ => SomeRows());
+        var tab = rig.Tab;
+        tab.ShowProcesses(true);
+        tab.Refresh();
+        PumpUntil(() => tab.Loaded);
+        tab.SelectFirst();
+        Assert.True(tab.View.Detail.End.Enabled);
+
+        tab.ReadAgain();
+        tab.Refresh();
+        PumpUntil(() => Volatile.Read(ref attempts) == 2 &&
+            !tab.View.Detail.Explain.Text.Contains("Checking", StringComparison.Ordinal));
+        Assert.Equal("Build Server", tab.View.Detail.Shown?.Title);
+        Assert.Contains("Use Refresh to retry", tab.View.Detail.Explain.Text);
+        Assert.True(tab.View.Refresh.Enabled);
+        Assert.False(tab.View.Detail.End.Enabled);
+
+        typeof(Button).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(tab.View.Refresh, [EventArgs.Empty]);
+        PumpUntil(() => tab.View.Detail.End.Enabled);
+        Assert.Equal(3, Volatile.Read(ref attempts));
+    }
+
+    [Theory]
+    [InlineData(true, "Build Server")]
+    [InlineData(false, "Example Deck")]
+    public void PartialStartupInventoryLeavesProcessGuardUnavailableUntilACompleteRetry(bool processes, string firstRow)
+    {
+        int attempts = 0;
+        using var rig = new Rig(() => (ThreeApps(), Interlocked.Increment(ref attempts) > 1), _ => SomeRows());
+        var tab = rig.Tab;
+        tab.ShowProcesses(processes);
+        tab.Refresh();
+        PumpUntil(() => tab.View.Refresh.Enabled);
+        tab.SelectFirst();
+        Assert.Equal(firstRow, tab.View.Detail.Shown?.Title);
+        if (!processes) Assert.True(tab.View.Detail.ToggleShown && tab.View.Detail.Toggle.Enabled);
+        Assert.False(tab.Loaded);
+        Assert.False(tab.View.Detail.End.Enabled);
+        Assert.Contains("Use Refresh to retry", tab.View.Detail.Explain.Text);
+
+        typeof(Button).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(tab.View.Refresh, [EventArgs.Empty]);
+        PumpUntil(() => tab.View.Detail.End.Enabled);
+        Assert.True(tab.Loaded);
+        Assert.Equal(2, Volatile.Read(ref attempts));
+    }
+
+    [Theory]
+    [InlineData(false, 540)]
+    [InlineData(true, 540)]
+    [InlineData(false, 750)]
+    [InlineData(true, 750)]
+    public void ScopedWatchAndGuardControlsFitWithoutClipping(bool processes, int height)
+    {
+        using var rig = new Rig(ThreeApps, _ => SomeRows());
+        var tab = rig.Tab;
+        rig.Owner.ClientSize = new Size(570, height - 94);
+        tab.Page.PerformLayout();
+        tab.ShowProcesses(processes);
+        tab.Refresh();
+        PumpUntil(() => tab.Loaded);
+        tab.SelectFirst();
+        Assert.Equal(processes ? "Process Watch" : "Service Watch", tab.View.WatchHeading.Text);
+        Assert.Equal(processes ? "" : "Service Guard", tab.View.Detail.ServiceGuard.Text);
+        Assert.Equal("Process Guard", tab.View.Detail.ProcessGuard.Text);
+        var problems = new List<string>();
+        MainForm.ClippedControls(tab.Page, problems, WindowFitTests.OwnVisible);
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 
     private static List<TaskEntry> ThreeApps() => [Entry("Example Deck"), Entry("Quiet Helper"), Entry("Night Sync")];

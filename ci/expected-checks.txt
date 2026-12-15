@@ -74,6 +74,13 @@ installer-e2e.ps1 stable-upgrade-keep
 installer-e2e.ps1 stable-upgrade-restore
 installer-e2e.ps1 stable-upgrade-from-1-1-1
 installer-e2e.ps1 stable-upgrade-from-1-1-2
+installer-e2e.ps1 beta-silent-reset-refusal
+installer-e2e.ps1 beta2-to-beta3-generation
+installer-e2e.ps1 beta-generation-publication-blocked
+installer-e2e.ps1 beta-generation-publication-fails
+installer-e2e.ps1 beta-same-version-generation
+installer-e2e.ps1 beta-generation-queued
+installer-e2e.ps1 beta-generation-after-restart
 m4-ui.ps1 ui-screenshots-taken
 m4-ui.ps1 ui-three-tabs
 m4-ui.ps1 ui-hidden-window-holds-nothing

@@ -205,7 +205,11 @@ public sealed class OlderSettingsFileTests : IDisposable
         // what PoolWatch keeps on disk, which the beta did not have either: Reports only, the default; and the urgent clear,
         // new after 1.0.0: off after an upgrade, and still to be chosen.
         Assert.Contains("    \"claude\",\n    \"Claude\",\n", without);
-        Assert.Equal(WithRecords(WithNotices(WithUrgent(without))).Replace("    \"Claude\",\n", "", StringComparison.Ordinal), Lf(saved));
+        string expected = WithRecords(WithNotices(WithUrgent(without)))
+            .Replace(NoticesLine, "  \"checkForStorageKnowledgeUpdates\": false,\n" + NoticesLine, StringComparison.Ordinal)
+            .Replace("    \"Claude\",\n", "", StringComparison.Ordinal);
+        Assert.False(s.CheckForStorageKnowledgeUpdates);
+        Assert.Equal(expected, Lf(saved));
         Assert.Equal(PoolNoticeLevel.EveryGrowth, s.PoolNotices);
         Assert.Equal(RecordMode.ReportsOnly, s.RecordMode);
         Assert.Equal((false, true), (s.AutoClearUrgent, s.AutoClearUrgentAsk));
@@ -307,9 +311,11 @@ public sealed class OlderSettingsFileTests : IDisposable
         keys.Insert(keys.IndexOf("autoClearMode") + 1, "autoClearUrgent");
         keys.Insert(keys.IndexOf("autoClearUrgent") + 1, "autoClearUrgentAsk");
         keys.Insert(keys.IndexOf("checkForUpdates") + 1, "poolNotices");
+        keys.Insert(keys.IndexOf("checkForUpdates") + 1, "checkForStorageKnowledgeUpdates");
+        Assert.Equal("false", saved["checkForStorageKnowledgeUpdates"]!.ToJsonString());
         keys.Insert(keys.IndexOf("retentionDays"), "recordMode");
         Assert.Equal(keys, saved.Select(p => p.Key));
-        Assert.All(saved.Where(p => p.Key is not ("poolNotices" or "recordMode" or "autoClearUrgent" or "autoClearUrgentAsk")), p => Assert.True(changed[p.Key]!.ToJsonString() == p.Value!.ToJsonString(),
+        Assert.All(saved.Where(p => p.Key is not ("checkForStorageKnowledgeUpdates" or "poolNotices" or "recordMode" or "autoClearUrgent" or "autoClearUrgentAsk")), p => Assert.True(changed[p.Key]!.ToJsonString() == p.Value!.ToJsonString(),
             $"{p.Key}: wrote {changed[p.Key]!.ToJsonString()}, read back {p.Value!.ToJsonString()}"));
         // The same settings as the same file without startAtLogon.
         changed.Remove("startAtLogon");

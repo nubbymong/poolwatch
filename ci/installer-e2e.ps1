@@ -124,7 +124,7 @@ function Show-Waits([string]$name) {
 
 # Every setup and uninstall writes its own log (/LOG) to the output folder, which CI uploads (installer-e2e).
 function Install([string]$name) {
-    $p = Start-Process $Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
+    $p = Start-Process $Setup -ArgumentList ($silent + '/ACKSTORAGERESET' + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
     Show-Waits $name
     Assert-True ($p.ExitCode -eq 0) "${name}: setup exit code 0 (got $($p.ExitCode))"
     if ($p.ExitCode -ne 0) { Show-InstallFolder $name }
@@ -227,8 +227,11 @@ Add-Type -IgnoreWarnings -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 public static class HeldExe
 {
@@ -284,6 +287,30 @@ public static class HeldExe
             return process;
         }
         finally { CloseHandle(information.process); }
+    }
+}
+
+public static class BetaReceiptFileIdentity
+{
+    private const int FileIdInfo = 18;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, [Out] byte[] info, uint size);
+
+    public static string Read(string path)
+    {
+        // FILE_ID_INFO contains the 8-byte volume serial followed by the 16-byte file identifier.
+        var bytes = new byte[24];
+        using (var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            if (!GetFileInformationByHandleEx(stream.SafeFileHandle, FileIdInfo, bytes, (uint)bytes.Length))
+                throw new Win32Exception();
+        }
+        var identity = new StringBuilder(48);
+        for (int offset = 0; offset < bytes.Length; offset += 4)
+            identity.Append(BitConverter.ToUInt32(bytes, offset).ToString("x8", CultureInfo.InvariantCulture));
+        return identity.ToString();
     }
 }
 '@
@@ -366,7 +393,7 @@ function Complete-RestartWork {
 # names the files it registers with it), and the holder still runs. Then the holder is ended and this test does the
 # restart's work: afterwards the install folder holds the new exe and no folder of the setup's own is left.
 function Assert-FinishesAtRestart([string]$name, [System.Diagnostics.Process]$process) {
-    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
+    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES') + '/ACKSTORAGERESET' + '/SP-' + "/LOG=`"$Out\$name.log`"") -Wait -PassThru
     $id = $process.Id
     Show-Waits $name
     $setupLog = Get-UninstallLog $name
@@ -562,7 +589,8 @@ function Get-Watched([string]$name) { "$(Get-Content -LiteralPath "$Out\$name-he
 # Runs the setup silently with $switches (never /NORESTART here, so that a restart asked for by mistake would restart the
 # runner and lose the job), its log in the output folder, and returns its exit code; a setup still running after 5
 # minutes is ended and counted as failed.
-function Invoke-Setup([string]$name, [string[]]$switches = @('/VERYSILENT', '/SUPPRESSMSGBOXES')) {
+function Invoke-Setup([string]$name, [string[]]$switches = @('/VERYSILENT', '/SUPPRESSMSGBOXES'), [bool]$acknowledgeReset = $true) {
+    if ($acknowledgeReset) { $switches += '/ACKSTORAGERESET' }
     $p = Start-Process $Setup -ArgumentList ($switches + '/SP-' + "/LOG=`"$Out\$name.log`"") -PassThru
     if (-not $p.WaitForExit(300000)) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -1450,5 +1478,114 @@ foreach ($fixture in $stableInstallers) {
         Write-Host 'CHECK-RAN: stable-upgrade-from-1-1-2'
     }
 }
+
+# Upgrade the pinned beta 2 release, then reinstall this beta without changing its version.
+$beta2File = 'PoolWatch-v1.2.0-beta.2-setup-win-x64.exe'
+$beta2Setup = Join-Path $Out $beta2File
+Invoke-WebRequest -Uri "https://github.com/nubbymong/poolwatch/releases/download/v1.2.0-beta.2/$beta2File" -OutFile $beta2Setup
+if ((Get-FileHash -LiteralPath $beta2Setup -Algorithm SHA256).Hash -ne '15abd8d9aec2c2f2ecae17a0940f0980a693f980617331f21ec7432edfa21b0e') {
+    throw "$beta2File does not match the pinned SHA-256"
+}
+$p = Start-Process $beta2Setup -ArgumentList ($silent + '/SP-' + "/LOG=`"$Out\install-beta2.log`"") -Wait -PassThru
+Assert-True ($p.ExitCode -eq 0 -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2') 'beta 2 is installed from the pinned release'
+$generationFile = Join-Path $app 'storage-beta-install.txt'
+function Read-BetaReceipt([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $length = (Get-Item -LiteralPath $path).Length
+    if ($length -lt 1 -or $length -gt 256) { return }
+    $data = [IO.File]::ReadAllBytes($path)
+    if ($data.Length -ne $length -or @($data | Where-Object { $_ -gt 127 }).Count -ne 0) { return }
+    $text = [Text.Encoding]::ASCII.GetString($data)
+    $lines = $text.Split([char]10)
+    if ($lines.Count -ne 4) { return }
+    $generation = [guid]::Empty
+    if (-not [guid]::TryParseExact($lines[0], 'N', [ref]$generation) -or $generation -eq [guid]::Empty) { return }
+    return [pscustomobject]@{ Text = $text; Generation = $generation; Version = $lines[1]; Identity = $lines[2]; Replacement = $lines[3] }
+}
+
+function Test-BetaReceipt($receipt, [string]$program, [string]$version, [string]$replacement) {
+    if ($null -eq $receipt -or $receipt.Version -cne $version -or $receipt.Replacement -cne $replacement -or
+        $receipt.Identity -notmatch '^[0-9a-fA-F]{48}\z' -or -not (Test-Path -LiteralPath $program -PathType Leaf)) { return $false }
+    try {
+        $actualVersion = ([Diagnostics.FileVersionInfo]::GetVersionInfo($program).ProductVersion -split '\+', 2)[0]
+        return ($actualVersion -ceq $receipt.Version -and [BetaReceiptFileIdentity]::Read($program) -ieq $receipt.Identity)
+    }
+    catch {
+        Write-Host "Could not check the executable's file identity: $($_.Exception.Message)"
+        return $false
+    }
+}
+$beforeBetaUpgrade = Get-ProgramFiles
+$code = Invoke-Setup 'beta3-silent-refusal' -acknowledgeReset:$false
+$afterBetaRefusal = Get-ProgramFiles
+$unchanged = $afterBetaRefusal.Count -eq $beforeBetaUpgrade.Count -and
+    @($beforeBetaUpgrade.Keys | Where-Object { $beforeBetaUpgrade[$_] -ne $afterBetaRefusal[$_] }).Count -eq 0
+Assert-True ($code -ne 0 -and $unchanged -and (Get-Entry).DisplayVersion -eq '1.2.0-beta.2' -and
+    (Get-UninstallLog 'beta3-silent-refusal') -match '/ACKSTORAGERESET') 'silent beta setup requires acknowledgement before changing the installed beta'
+Write-Host 'CHECK-RAN: beta-silent-reset-refusal'
+
+Install 'upgrade-beta2-to-beta3'
+$firstReceipt = Read-BetaReceipt $generationFile
+$currentVersion = (Get-Entry).DisplayVersion
+Assert-True ($currentVersion -eq '1.2.0-beta.3' -and (Test-BetaReceipt $firstReceipt $exe $currentVersion '-')) 'beta 2 upgrades to beta 3 and binds the first receipt to the installed executable'
+Write-Host 'CHECK-RAN: beta2-to-beta3-generation'
+$beforePublicationFailure = Get-ProgramFiles
+$entryBeforePublicationFailure = Get-Entry
+$shortcutBeforePublicationFailure = if (Test-Path -LiteralPath $startMenu) { (Get-FileHash -LiteralPath $startMenu).Hash } else { '' }
+# Wait for the old launcher to be set aside, so the generation record is locked after the setup's file-use check.
+$holder = Start-Watcher 'beta3-publication-fails' 'PoolWatch.exe.*.old' $generationFile 'Read'
+try {
+    $code = Invoke-Setup 'beta3-publication-fails'
+    $failedLog = Get-UninstallLog 'beta3-publication-fails'
+    Assert-True ((Get-Watched 'beta3-publication-fails') -ieq $generationFile -and $code -eq 1603 -and
+        $failedLog -match 'Could not publish the Storage Watch activation record') 'a locked generation fails at publication'
+    Write-Host 'CHECK-RAN: beta-generation-publication-blocked'
+}
+finally { Stop-Held $holder }
+$filesAfterPublicationFailure = Get-ProgramFiles
+$entryAfterPublicationFailure = Get-Entry
+Assert-True ($firstReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $firstReceipt.Text -and @(Get-RestartWork).Count -eq 0 -and
+    $filesAfterPublicationFailure.Count -eq $beforePublicationFailure.Count -and
+    @($beforePublicationFailure.Keys | Where-Object { $beforePublicationFailure[$_] -ne $filesAfterPublicationFailure[$_] }).Count -eq 0 -and
+    $entryAfterPublicationFailure.Count -eq $entryBeforePublicationFailure.Count -and
+    @($entryBeforePublicationFailure.Keys | Where-Object { $entryBeforePublicationFailure[$_] -ne $entryAfterPublicationFailure[$_] }).Count -eq 0 -and
+    $shortcutBeforePublicationFailure -ne '' -and (Test-Path -LiteralPath $startMenu) -and
+    (Get-FileHash -LiteralPath $startMenu).Hash -eq $shortcutBeforePublicationFailure) 'publication failure restores the previous installation and generation'
+Write-Host 'CHECK-RAN: beta-generation-publication-fails'
+$code = Invoke-SetupThatFails 'beta3-generation-rollback'
+Assert-True ($code -ne 0 -and $firstReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $firstReceipt.Text) 'a failed setup keeps the last successful generation'
+Install 'reinstall-beta3-generation'
+$secondReceipt = Read-BetaReceipt $generationFile
+Assert-True ($secondReceipt.Generation -ne $firstReceipt.Generation -and (Get-Entry).DisplayVersion -eq $currentVersion -and
+    (Test-BetaReceipt $secondReceipt $exe $currentVersion '-')) 'reinstalling the same beta binds a different generation to the new executable'
+Write-Host 'CHECK-RAN: beta-same-version-generation'
+
+$deferredMarker = Join-Path $app 'storage-beta-pending.txt'
+$holder = Start-Holder $dll
+try {
+    $code = Invoke-Setup 'beta3-reset-after-restart'
+    $moves = @(Get-RestartWork)
+    $markerMove = $moves | Where-Object { $_.To -ieq $deferredMarker } | Select-Object -Last 1
+    $programMove = $moves | Where-Object { $_.To -ieq $exe } | Select-Object -Last 1
+    $stagedProgram = $programMove.From
+    $stamp = if ($stagedProgram) { Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $stagedProgram)) } else { '' }
+    $queuedReceipt = if ($markerMove) { Read-BetaReceipt $markerMove.From } else { $null }
+    Assert-True ($code -eq 3010 -and $secondReceipt -and (Read-BetaReceipt $generationFile).Text -ceq $secondReceipt.Text -and
+        $stamp -match '^[0-9]{17}\z' -and $stagedProgram -ieq (Join-Path $app "at-restart\$stamp\app\PoolWatch.exe") -and
+        $queuedReceipt.Generation -ne $secondReceipt.Generation -and (Test-BetaReceipt $queuedReceipt $stagedProgram $currentVersion $stamp) -and
+        -not (Test-Path -LiteralPath $deferredMarker)) 'a held reinstall binds a different receipt to the staged executable and keeps the active receipt'
+    Write-Host 'CHECK-RAN: beta-generation-queued'
+}
+finally { Stop-Held $holder }
+$notDone = @(Complete-RestartWork)
+$publishedReceipt = Read-BetaReceipt $deferredMarker
+Assert-True ($notDone.Count -eq 0 -and @(Get-RestartWork).Count -eq 0) 'the beta reinstall leaves no unfinished file replacements'
+Assert-True ($queuedReceipt -and $publishedReceipt.Text -ceq $queuedReceipt.Text -and
+    (Test-BetaReceipt $publishedReceipt $exe $currentVersion $stamp) -and
+    -not (Test-Path -LiteralPath (Join-Path $app 'at-restart'))) 'the deferred receipt still identifies the installed executable after the restart work'
+Write-Host 'CHECK-RAN: beta-generation-after-restart'
+
+Uninstall 'uninstall-beta3-generation' @('/DELETEDATA')
+Assert-True (-not (Test-Path -LiteralPath $generationFile) -and -not (Test-Path -LiteralPath $deferredMarker)) 'uninstall removes both installation generation records'
 
 Complete-Assertions 'Installer e2e'

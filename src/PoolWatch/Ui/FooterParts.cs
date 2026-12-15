@@ -91,8 +91,12 @@ internal sealed class ChangeCountSchedule
         return true;
     }
 
-    /// <summary>The read finished, or could not start.</summary>
-    public void Done() => _reading = false;
+    /// <summary>A change since the read started means its answer is already stale.</summary>
+    public bool Done()
+    {
+        _reading = false;
+        return _readMs is not null;
+    }
 }
 
 /// <summary>

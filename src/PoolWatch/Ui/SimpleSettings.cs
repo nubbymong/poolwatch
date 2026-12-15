@@ -25,6 +25,8 @@ namespace PoolWatch.Ui;
 internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decimal PoolGb, bool DeeperCapture, bool TokenGuard, bool CheckForUpdates,
     PoolNoticeLevel PoolNotices, RecordMode Records, int RetentionDays, bool Urgent)
 {
+    public bool CheckForStorageKnowledgeUpdates { get; init; }
+
     /// <summary>The ranges <see cref="Settings.Normalize"/> keeps them in (a week; a terabyte).</summary>
     public const decimal MaxHours = 168, MaxPoolGb = 1024;
     /// <summary>A schedule shorter than this would only be held back: automatic clears are never closer than 30 minutes.</summary>
@@ -34,7 +36,10 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
 
     public static SimpleSettings From(Settings s) =>
         new(s.AutoClearEnabled, Field(s.AutoClearEveryHours, MaxHours), Field(s.AutoClearPoolGb, MaxPoolGb), s.DeeperCapture, s.TokenGuardEnabled, s.CheckForUpdates,
-            s.PoolNotices, s.RecordMode, s.RetentionDays, s.AutoClearUrgent);
+            s.PoolNotices, s.RecordMode, s.RetentionDays, s.AutoClearUrgent)
+        {
+            CheckForStorageKnowledgeUpdates = s.CheckForStorageKnowledgeUpdates
+        };
 
     /// <summary>A setting as the form shows it: one decimal, within the form's range.</summary>
     private static decimal Field(double v, decimal max) => double.IsFinite(v) ? Math.Clamp(Math.Round((decimal)v, 1), 0, max) : 0;
@@ -67,6 +72,7 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
         s.DeeperCapture = DeeperCapture;
         s.TokenGuardEnabled = TokenGuard;
         s.CheckForUpdates = CheckForUpdates;
+        s.CheckForStorageKnowledgeUpdates = CheckForStorageKnowledgeUpdates;
         s.PoolNotices = PoolNotices;
         s.RecordMode = Records;
         s.RetentionDays = RetentionDays;
@@ -116,6 +122,9 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
     /// <summary>The update notices' box and the line under it, as the setup guide says them.</summary>
     public const string UpdatesLabel = "Tell me when a new version is out.";
     public const string UpdatesHint = "Checks GitHub once a day; information only, nothing is downloaded or installed.";
+    public const string StorageKnowledgeUpdatesLabel = "Keep Storage Watch rules up to date";
+    public const string StorageKnowledgeUpdatesHint =
+        "Downloads approved rules from GitHub daily. No PC details are sent.";
 
     /// <summary>The kernel pool notices' heading, its three choices and the line under them (<see cref="Settings.PoolNotices"/>).</summary>
     public const string NoticesHeading = "Notifications";
@@ -130,17 +139,18 @@ internal sealed record SimpleSettings(bool AutoClear, decimal EveryHours, decima
 
     /// <summary>What Save says: which settings apply at once, and that the rest wait for the next start.</summary>
     public const string Saved =
-        "Saved. Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now; any other change applies the next time AI Dev Companion starts.";
+        "Saved. Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. " +
+        "Storage Watch updates also apply now. Any other change applies the next time AI Dev Companion starts.";
 
     /// <summary>What Save says when PoolWatch was started with --config, whose file it never writes (nor its own settings then).</summary>
     public const string NotSavedWithConfig =
-        "Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. Nothing is saved for the next time AI Dev Companion starts: " +
-        "it was started with --config, so it keeps no settings.";
+        "Automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup apply now. " +
+        "Storage Watch updates also apply now. Nothing is saved for the next time AI Dev Companion starts because it was started with --config.";
 
     /// <summary>The line at the bottom of the form.</summary>
     public const string WhenChangesApply =
-        "Start at logon changes as soon as you tick it. Save puts automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup into effect at once; " +
-        "deeper capture and the other settings under Advanced apply the next time AI Dev Companion starts.";
+        "Start at logon changes as soon as you tick it. Save puts automatic clearing, the token-leak guard, notifications, update notices, records and their cleanup into effect at once. " +
+        "Storage Watch updates also apply now. Deeper capture and the other settings under Advanced apply the next time AI Dev Companion starts.";
 
     /// <summary>The one-line explanation under Deeper capture, honest about whether it does anything with the current settings.</summary>
     public static string DeeperCaptureHint(Settings s) =>

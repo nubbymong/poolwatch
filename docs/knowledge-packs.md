@@ -4,8 +4,16 @@
 
 The [installation catalogue](../knowledge/storage/installation-catalogue.json) is the source of truth for
 what the app can recognise. Storage Watch reads it as data. Its contents can change without releasing the
-app. The catalogue shipped with the installer works offline. **Check for knowledge updates** is a separate
-choice from release notices. It never starts a local check or changes a saved finding.
+app. The catalogue shipped with the installer works offline. **Keep Storage Watch rules up to date**
+in Settings enables a separate automatic check. It never starts Local Preparation or changes saved findings.
+
+The [preparation section](../knowledge/storage/preparation-section.schema.json) supplies the approved
+marker names, locations, exclusions and depth limits. The reader rejects a revision that exceeds the
+app's permissions or loses an existing installation variant. A run pins its revision and locations.
+If either changes before a restart, the user must authorise a new check. No pack can run code.
+
+The earlier setup wizard used the installation records described below to ask about current use and
+review dates. Local Preparation reports local evidence separately and makes no first-install claim.
 
 ### Research and evidence
 

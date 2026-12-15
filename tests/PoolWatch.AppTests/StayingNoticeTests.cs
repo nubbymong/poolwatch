@@ -20,7 +20,7 @@ public class StayingNoticeTests
         int opened = 0;
         var staying = new StayingNotice(() => opened++, log.Add);
         using var window = staying.Make(NonPaged);
-        Assert.Equal("AI Dev Companion: Non-paged pool over the limit", window.Text);
+        Assert.Equal("AI Dev Companion: Memory Watch: Non-paged pool over the limit", window.Text);
         Assert.Equal(NonPaged.Text, window.Words);
         Assert.Equal([NoticeWindow.OpenLabel, NoticeWindow.CloseLabel], window.Buttons);
         Assert.Equal(["Open app", "Close"], new[] { NoticeWindow.OpenLabel, NoticeWindow.CloseLabel });
@@ -34,7 +34,7 @@ public class StayingNoticeTests
         Assert.Equal(FormBorderStyle.FixedSingle, window.FormBorderStyle);
         // A newer notice puts its words in it.
         window.Say(NonPaged with { Title = "Non-paged pool still rising", Text = "Kernel pool: Open files (File) is growing." });
-        Assert.Equal("AI Dev Companion: Non-paged pool still rising", window.Text);
+        Assert.Equal("AI Dev Companion: Memory Watch: Non-paged pool still rising", window.Text);
         Assert.Equal("Kernel pool: Open files (File) is growing.", window.Words);
         Assert.False(window.TakesFocusAsItShows);
         Assert.False(window.Visible);

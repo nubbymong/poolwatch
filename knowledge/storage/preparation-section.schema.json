@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nubbymong/poolwatch/blob/main/knowledge/storage/preparation-section.schema.json",
+  "title": "Storage Watch preparation section",
+  "description": "Use for metadata.preparation in installation-catalogue.json. Structure and editor limits only. The loader enforces the allowed templates, roles, revision, installation variant bindings and byte limits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "revision",
+    "harnesses",
+    "tempRoots",
+    "caches",
+    "projectMarkers",
+    "skipNames",
+    "repositoryRoots"
+  ],
+  "properties": {
+    "format": {
+      "const": 1,
+      "description": "The pack format: 1."
+    },
+    "revision": {
+      "type": "string",
+      "description": "The date this revision was made, with a build number: 2026-12-15.1.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\.[1-9][0-9]{0,9}$"
+    },
+    "harnesses": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/harness"
+      }
+    },
+    "tempRoots": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/tempRoot"
+      }
+    },
+    "caches": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/cache"
+      }
+    },
+    "projectMarkers": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^(\\*\\.[A-Za-z0-9]+|[^\\u0000-\\u001F<>:\"/\\\\|?*]+)$"
+      }
+    },
+    "skipNames": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[^\\u0000-\\u001F<>:\"/\\\\|?*]+$"
+      }
+    },
+    "repositoryRoots": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/path"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 260,
+      "description": "An approved Windows template for its record and purpose. Selected cache defaults can point to a bounded child of their compiled cache directory. No parent traversal or embedded variables. A wildcard matches one whole segment.",
+      "pattern": "^[^\\u0000-\\u001F\"|]+$"
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayName",
+        "markers",
+        "dataRoots",
+        "cacheRoots",
+        "worktreeRoots",
+        "projectMarkers",
+        "notes",
+        "confidence",
+        "variantIds",
+        "diskFiles"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "markers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "dataRoots": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "cacheRoots": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "worktreeRoots": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "projectMarkers": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "confidence": {
+          "description": "confirmed: checked on a real install. verify: the path still needs checking.",
+          "enum": [
+            "confirmed",
+            "verify"
+          ]
+        },
+        "variantIds": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^v(0[1-9]|[1-9][0-9]{1,2})$"
+          }
+        },
+        "diskFiles": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "temporaryBehaviour": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        }
+      }
+    },
+    "tempRoot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "regenerates",
+        "needsAdmin"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "regenerates": {
+          "type": "boolean"
+        },
+        "needsAdmin": {
+          "type": "boolean"
+        },
+        "harnessId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayName",
+        "kind",
+        "envVar",
+        "defaultPath",
+        "sharedStore"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "kind": {
+          "description": "What the folder holds. build: compiler output; package: downloaded packages; model: weights; browser: browser builds; editor: editor caches.",
+          "enum": [
+            "package",
+            "build",
+            "model",
+            "browser",
+            "editor"
+          ]
+        },
+        "envVar": {
+          "description": "The variable a tool reads to place this folder. Null when the tool has no such setting.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "defaultPath": {
+          "$ref": "#/$defs/path"
+        },
+        "sharedStore": {
+          "description": "True when projects link to files here, so deleting it frees little while they exist.",
+          "type": "boolean"
+        },
+        "overrideSuffix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        }
+      }
+    }
+  }
+}

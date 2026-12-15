@@ -158,7 +158,7 @@ internal abstract class StepPage : Panel
     }
 }
 
-/// <summary>Step 1: the mission, the four pillars, and Simple or Advanced: the view the app opens in (setup is the same either way).</summary>
+/// <summary>Step 1 introduces the four Watches and the level of detail in Memory Watch.</summary>
 internal sealed class WelcomePage : StepPage
 {
     private readonly AppMark _mark;

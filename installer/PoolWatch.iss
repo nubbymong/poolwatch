@@ -110,7 +110,7 @@ DisableReadyMemo=yes
 SetupIconFile=..\src\PoolWatch\Assets\poolwatch.ico
 WizardImageFile=poolwatch-sidebar-202x386.png,poolwatch-sidebar-269x515.png,poolwatch-sidebar-328x628.png,poolwatch-sidebar-404x772.png,poolwatch-sidebar-431x823.png,poolwatch-sidebar-539x1029.png
 WizardSmallImageFile=poolwatch-small-58x58.png,poolwatch-small-77x77.png,poolwatch-small-97x97.png,poolwatch-small-124x124.png
-OutputBaseFilename=PoolWatch-v{#AppVersion}-setup-win-x64
+OutputBaseFilename=AI-Dev-Companion-v{#AppVersion}-setup-win-x64
 Compression=lzma2/max
 SolidCompression=yes
 ; The setup closes no program. Inno Setup's own close of the programs that have a file of the setup open (through
@@ -143,7 +143,7 @@ SignedUninstaller=yes
 
 [Messages]
 WelcomeLabel1=Welcome to AI Dev Companion
-WelcomeLabel2=Keep an eye on Windows memory, spot unusual growth and clear standby memory when you need to.
+WelcomeLabel2=Keep Windows responsive during long coding sessions. Watch shows what’s happening. Guard applies the actions you choose.
 ClickNext=Click Next to continue.
 WizardReady=Ready to install
 ReadyLabel1=AI Dev Companion is ready to install on this PC.
@@ -161,22 +161,27 @@ UninstalledMost=AI Dev Companion was removed from your computer.%n%nWhat was sti
 ; The Welcome page's second paragraph, and the Ready page's steps and panel (%1: the folder Setup installs into).
 WelcomeSetup=Setup installs AI Dev Companion {#AppVersion}. A short guide helps you choose what to monitor on this PC.
 UpgradeHeading=Update AI Dev Companion
-UpgradeMission=AI Dev Companion is the new name for PoolWatch. Setup updates your existing installation in place.
-UpgradeSetup=Your settings and reports stay on this PC. When you open AI Dev Companion, you can finish any setup choices you skipped.
+UpgradeMission=PoolWatch is now part of AI Dev Companion. Your memory, process and service tools are still here.
+UpgradeSetup=Your existing Watch settings, Guard choices and reports carry over.
 UpgradeReadyHeading=Ready to update
 UpgradeReadySummary=Setup is ready to update AI Dev Companion on this PC.
-UpgradeStep=Keep your settings
+UpgradeStep=Keep your choices
 UpgradeDetails=Review your choices in Settings at any time.
 UpgradeFinished=AI Dev Companion is updated
-UpgradeSummary=Your settings and reports are still in the same place. Open AI Dev Companion next to the clock to continue.
+UpgradeSummary=Open AI Dev Companion next to the clock to review your settings and reports.
 ReadyInstallTitle=Install
 ReadyInstallText=Into %1.
 ReadyTrayTitle=Start in the tray
 ReadyTrayText=Next to the clock, as administrator, so it can read the kernel pool.
-ReadySetupTitle=Set up in about 3 minutes
-ReadySetupText=Choose what to monitor on this PC.
+ReadySetupTitle=Storage Watch
+ReadySetupText=Local Preparation runs only when you select Start in the app.
 ReadySafeTitle=You stay in control
 ReadySafeText=You choose which fixes to apply. Uninstalling restores recorded changes or explains what could not be restored.
+BetaBuildVersion={#AppVersion}
+BetaResetTitle=This beta resets Storage Watch
+BetaResetWarning=Installing or reinstalling this beta clears Storage Watch setup, results, reviews, investigation progress and diagnostic logs. The reset runs for each Windows account when AI Dev Companion starts, even in the background, or when Storage Watch next opens. Memory Watch settings and reports stay as they are.
+BetaResetFinished=For each Windows account, Storage Watch resets when AI Dev Companion starts, even in the background, or when Storage Watch next opens. Memory Watch settings and reports stay as they are.
+BetaResetFailed=Setup could not record the Storage Watch reset. Run this setup again before opening AI Dev Companion.
 
 [Files]
 ; The Ready page's icons, unpacked for the wizard and never installed. First in this section: with solid compression,
@@ -228,6 +233,8 @@ Filename: "{app}\PoolWatch.exe"; Description: "Start AI Dev Companion now"; Flag
 
 [Code]
 const
+  BetaMarker = 'storage-beta-install.txt';
+  BetaPendingMarker = 'storage-beta-pending.txt';
   { The exit codes --uninstall-cleanup can end with, through the launcher, which passes PoolWatch's on and gives its own
     when PoolWatch did not run: each has the name and the value it has in PoolWatch's one table of exit codes
     (ExitCodes, which docs/TECHNICAL.md lists), and the uninstaller handles each (CleanupDone, NotRemovedText). 1, an
@@ -381,6 +388,7 @@ const
   CaveatIfGuardWasOn = 'If the token-leak guard was on and found its Windows setting already changed, that setting stays until you sign out.';
 
 var
+  BetaMarkerFailed: Boolean;
   { Every change PoolWatch recorded was put back: only then is deleting the data folder offered (it holds the records a
     later PoolWatch needs to put them back). }
   ChangesPutBack: Boolean;
@@ -435,9 +443,9 @@ var
   Shipped: TArrayOfString;
   { The Apps and Features entry as it was before the files (SaveEntryBefore): each value's name, and its text or its
     number (EntryIsNumber); EntrySaved when the entry was there, and EntryCount, how many values it had then (one that
-    is neither text nor a number among them); EntryNew when there was no entry then. And the uninstaller's program and
-    messages in the install folder that Inno Setup replaces (UninstallerBefore: their names, copied into Setup's
-    temporary folder). For DeinitializeSetup, which puts them back when the setup does not finish. }
+    is neither text nor a number among them); EntryNew when there was no entry then. Also the uninstaller's files
+    Inno Setup replaces (UninstallerBefore: their names, copied into Setup's temporary folder). For DeinitializeSetup,
+    which puts them back when the setup does not finish. }
   EntryNames, EntryText: TArrayOfString;
   EntryNumber: array of Cardinal;
   EntryIsNumber: array of Boolean;
@@ -464,6 +472,7 @@ var
     the install folder (the app constant) may not be known before it (Inno Setup sets it once its wizard has passed the
     folder page, which it does even with that page hidden). InstallDone: the setup got to its end (ssPostInstall). }
   LinkBefore: String;
+  LinkWasThere: Boolean;
   InstallBegun, InstallDone: Boolean;
   { OldAtRestart: an old file of the version that was there goes back only at the next restart, or stays set aside
     (PutAllBack); what starts PoolWatch until then is read from the install folder (UntilRestart). Refused: how many old
@@ -497,6 +506,25 @@ begin
       Result := True;
 end;
 
+function IsBetaBuild: Boolean;
+var
+  Version, Number: String;
+  Dash, I: Integer;
+begin
+  Version := CustomMessage('BetaBuildVersion');
+  Dash := Pos('-', Version);
+  Result := False;
+  if (Dash = 0) or (Copy(Version, Dash, 6) <> '-beta.') then
+    Exit;
+  Number := Copy(Version, Dash + 6, Length(Version));
+  if Number = '' then
+    Exit;
+  for I := 1 to Length(Number) do
+    if (Number[I] < '0') or (Number[I] > '9') then
+      Exit;
+  Result := True;
+end;
+
 { S cut to at most Max characters, ending in '...' when it was cut. }
 function Shorten(const S: String; const Max: Integer): String;
 begin
@@ -525,6 +553,12 @@ end;
 
 function InitializeSetup: Boolean;
 begin
+  if IsBetaBuild and WizardSilent and not HasSwitch('ACKSTORAGERESET') then
+  begin
+    Log('Silent beta setup requires /ACKSTORAGERESET. No installation changes were made.');
+    Result := False;
+    Exit;
+  end;
   { Shown only to someone at the setup: a silent install must never wait for a click. }
   if IsArm64 and not WizardSilent then
     MsgBox('Windows on Arm runs AI Dev Companion through x64 emulation. This setup installs the x64 build.',
@@ -1525,6 +1559,8 @@ end;
 function StartsNow: Boolean;
 begin
   Result := not FinishAtRestart;
+  if BetaMarkerFailed then
+    Result := False;
 end;
 
 { Whether Path is one of the install folder's files that start PoolWatch: its PoolWatch.exe and its
@@ -1538,9 +1574,10 @@ begin
 end;
 
 { Puts the old file Aside back in its place Target, when that is empty. One that cannot be renamed back (another program
-  opened it under its new name, without letting it be renamed) is copied back instead, or, when it cannot be read
-  either, given its name back as a second name of the same file (CreateHardLinkW, which another program's sharing does
-  not stop); either way Windows is given the name it was set aside under to delete at the next restart. Only when that
+  opened it under its new name, without letting it be renamed) is copied back when it can be read, except for the inner
+  executable, whose file identity the Storage Watch installation record needs. A file that cannot be copied gets a
+  second name (CreateHardLinkW, which another program's sharing does not stop). In either case Windows is given
+  the name it was set aside under to delete at the next restart. Only when that
   fails too is Windows given it to move back at that restart; when Windows will not take that either, it stays set aside
   and is counted (Refused). Each step is logged. False when the file is not back in its place now, so that the caller
   leaves the files that start PoolWatch for that restart too (PutAllBack). }
@@ -1556,12 +1593,13 @@ begin
     Log('Put back ' + Target + '.');
     Exit;
   end;
-  if FileCopy(Aside, Target, True) then
-    How := ' as a copy: '
-  else if CreateHardLinkW(Target, Aside, 0) then
-    How := ' under a second name of the same file: '
-  else
-    How := '';
+  How := '';
+  if CompareText(Target, ExpandConstant('{app}') + '\app\' + PoolWatchName) <> 0 then
+    if FileCopy(Aside, Target, True) then
+      How := ' as a copy: ';
+  if How = '' then
+    if CreateHardLinkW(Target, Aside, 0) then
+      How := ' under a second name of the same file: ';
   if How <> '' then
   begin
     Log('Put back ' + Target + How + Aside + ' is in use' + HoldersOf(Aside) + '.');
@@ -1683,6 +1721,7 @@ begin
       if (Name <> '.') and (Name <> '..') and
          ((Rel <> '') or ((CompareText(Name, StageFolder) <> 0) and (CompareText(Name, UninstallFolder) <> 0) and
           (CompareText(Copy(Name, 1, 5), 'unins') <> 0))) and
+         ((Rel <> '') or ((CompareText(Name, BetaMarker) <> 0) and (CompareText(Name, BetaPendingMarker) <> 0))) and
          (((Find.Attributes and AttrFolder) = 0) or ((Find.Attributes and AttrLink) = 0)) then
       begin
         N := GetArrayLength(Found);
@@ -1780,7 +1819,8 @@ var
 begin
   Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
   LinkBefore := '';
-  if FileExists(Link) then
+  LinkWasThere := FileExists(Link);
+  if LinkWasThere then
     if FileCopy(Link, ExpandConstant('{tmp}\PoolWatch.lnk'), False) then
       LinkBefore := ExpandConstant('{tmp}\PoolWatch.lnk')
     else
@@ -1944,11 +1984,9 @@ begin
   PutNoticeValueBack('IconUri', NoticeIconState, NoticeIconBefore, ExpandConstant('{app}\poolwatch.png'));
 end;
 
-{ At ssInstall, when this run writes its uninstaller in the install folder App itself (UninstallDir): Inno Setup
-  replaces the uninstaller's program there (unins???.exe), and its messages (unins???.msg), before it writes the Apps
-  and Features entry, a step that can still fail, and its rollback leaves what it replaced. So each of those files there
-  is copied into Setup's temporary folder first (UninstallerBefore), and a setup that does not finish puts it back
-  (PutUninstallerBack). }
+{ At ssInstall, when this run writes its uninstaller in the install folder App itself (UninstallDir): preserve the
+  program and messages that Inno Setup can leave replaced on error. A beta also needs the .dat file, as generation
+  publication happens after Inno Setup has saved its uninstall log. }
 procedure SaveUninstallerBefore(const App: String);
 var
   Find: TFindRec;
@@ -1962,7 +2000,8 @@ begin
   try
     repeat
       Ext := ExtractFileExt(Find.Name);
-      if ((Find.Attributes and AttrFolder) = 0) and ((CompareText(Ext, '.exe') = 0) or (CompareText(Ext, '.msg') = 0)) then
+      if ((Find.Attributes and AttrFolder) = 0) and ((CompareText(Ext, '.exe') = 0) or
+        (CompareText(Ext, '.msg') = 0) or (IsBetaBuild and (CompareText(Ext, '.dat') = 0))) then
       begin
         Saved := ExpandConstant('{tmp}\uninstaller-before\') + Find.Name;
         if ForceDirectories(ExtractFileDir(Saved)) and FileCopy(App + '\' + Find.Name, Saved, False) then
@@ -1972,7 +2011,11 @@ begin
           UninstallerBefore[N] := Find.Name;
         end
         else
+        begin
           Log('Could not copy ' + App + '\' + Find.Name + ', so a setup that does not finish cannot put it back.');
+          if IsBetaBuild then
+            RaiseException('Could not save the previous uninstaller before replacing it.');
+        end;
       end;
     until not FindNext(Find);
   finally
@@ -2286,8 +2329,39 @@ begin
   end;
 end;
 
+{ Inno Setup already saved its uninstall log. Remove only files of the uninstaller this run created. Any file
+  that existed before is in UninstallerBefore and is put back separately. }
+procedure TakeBackBetaUninstaller(const App: String);
+var
+  Path, Base: String;
+  I, J: Integer;
+  Saved: Boolean;
+begin
+  Base := ChangeFileExt(ExpandConstant('{uninstallexe}'), '');
+  for I := 0 to 2 do
+  begin
+    if I = 0 then Path := Base + '.exe'
+    else if I = 1 then Path := Base + '.dat'
+    else Path := Base + '.msg';
+    Saved := False;
+    if CompareText(UninstallerDir, App) = 0 then
+      for J := 0 to GetArrayLength(UninstallerBefore) - 1 do
+        if CompareText(UninstallerBefore[J], ExtractFileName(Path)) = 0 then
+          Saved := True;
+    if not Saved then
+      if FileExists(Path) then
+        DeleteNowOrAtRestart(Path);
+  end;
+  if CompareText(UninstallerDir, App) <> 0 then
+  begin
+    RemoveDir(UninstallerDir);
+    RemoveDir(App + '\' + UninstallFolder);
+  end;
+end;
+
 { When Setup ends without getting to its end (cancelled, or failed): Inno Setup's rollback has deleted the new files it
-  wrote. When the setup replaced the files now, each file this version has (Shipped) that is still there is a new one
+  wrote. A failed beta publication calls this rollback directly, while the old files are still set aside. When the
+  setup replaced the files now, each file this version has (Shipped) that is still there is a new one
   the rollback could not delete, whether or not an old file was in its place, and is taken back first (TakeBack). Then
   each old file set aside goes back in its place (PutAllBack); when a new file could not be taken back now, every old
   file goes back only at the next restart instead, the launcher's names last, so that until then the install folder
@@ -2316,6 +2390,7 @@ var
 begin
   if InstallDone or not InstallBegun then
     Exit;
+  InstallBegun := False;
   App := ExpandConstant('{app}');
   Later := False;
   if not FinishAtRestart then
@@ -2325,12 +2400,17 @@ begin
   PutAllBack(Later);
   if not FinishAtRestart then
     DropNewFolders(App, Later);
+  if BetaMarkerFailed then
+    TakeBackBetaUninstaller(App);
   PutUninstallerBack;
   PutEntryBack;
   PutNoticeBack;
   Link := ExpandConstant('{autoprograms}\PoolWatch.lnk');
-  if (LinkBefore <> '') and not FileExists(Link) then
-    if FileCopy(LinkBefore, Link, True) then
+  if BetaMarkerFailed and (LinkBefore = '') and FileExists(Link) then
+    if not DeleteFile(Link) then
+      Log('Could not remove the new Start menu entry, ' + Link + '.');
+  if (LinkBefore <> '') and (BetaMarkerFailed or not FileExists(Link)) then
+    if FileCopy(LinkBefore, Link, not BetaMarkerFailed) then
       Log('Put back the Start menu entry, ' + Link + '.')
     else
       Log('Could not put back the Start menu entry, ' + Link + '.');
@@ -2694,6 +2774,8 @@ begin
   try
     RestartReplace(Dir, '');
   except
+    if IsBetaBuild then
+      NotScheduled := NotScheduled + 1;
     Log('Windows could not be given the folder ' + Dir + ' to delete at the next restart: ' + GetExceptionMessage);
   end;
 end;
@@ -2939,6 +3021,121 @@ end;
   file that starts PoolWatch is left at the launcher's names after the restart (KeepLauncherOut); the Finished page and
   the exit code (ExitNotFinished) then say so, name each such file, and say that running the setup again after the
   restart puts the whole version in place. }
+type
+  TBetaGuid = record
+    A, B, C, D: DWORD;
+  end;
+  TBetaFileId = record
+    VolumeLow, VolumeHigh, IdLow0, IdLow1, IdHigh0, IdHigh1: DWORD;
+  end;
+
+function CoCreateGuid(var Guid: TBetaGuid): Longint;
+  external 'CoCreateGuid@ole32.dll stdcall';
+function BetaFileAttributes(Path: String): DWORD;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+function BetaOpenFile(Path: String; Access, Share: DWORD; Security: THandle;
+  How, Flags: DWORD; Template: THandle): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
+function BetaFileId(Handle: THandle; InfoClass: Integer; var Info: TBetaFileId; Size: DWORD): BOOL;
+  external 'GetFileInformationByHandleEx@kernel32.dll stdcall';
+function BetaMoveFile(Existing, Target: String; Flags: DWORD): BOOL;
+  external 'MoveFileExW@kernel32.dll stdcall';
+
+procedure CheckBetaPath(const Path: String; Directory, MayBeMissing: Boolean);
+var
+  Attributes, Error: DWORD;
+begin
+  Attributes := BetaFileAttributes(Path);
+  if Attributes = $FFFFFFFF then
+  begin
+    Error := DLLGetLastError;
+    if MayBeMissing and (Error = 2) then
+      Exit;
+    RaiseException('Could not read the Storage Watch activation path.');
+  end;
+  if ((Attributes and AttrLink) <> 0) or (((Attributes and AttrFolder) <> 0) <> Directory) then
+    RaiseException('The Storage Watch activation path is unsafe.');
+end;
+
+function BetaProgramIdentity(const ProgramFile: String): String;
+var
+  Handle: THandle;
+  Id: TBetaFileId;
+begin
+  CheckBetaPath(ProgramFile, False, False);
+  { FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING,
+    FILE_FLAG_OPEN_REPARSE_POINT. FileIdInfo is class 18. Moving within this volume preserves the identity. }
+  Handle := BetaOpenFile(ProgramFile, $80, 7, 0, 3, $200000, 0);
+  if Handle = THandle(-1) then
+    RaiseException('Could not open the installed AI Dev Companion file.');
+  try
+    if not BetaFileId(Handle, 18, Id, 24) then
+      RaiseException('Could not identify the installed AI Dev Companion file.');
+    Result := Format('%.8x%.8x%.8x%.8x%.8x%.8x', [
+      Id.VolumeLow, Id.VolumeHigh, Id.IdLow0, Id.IdLow1, Id.IdHigh0, Id.IdHigh1]);
+  finally
+    CloseHandle(Handle);
+  end;
+end;
+
+{ For a deferred replacement the marker is outside StageDir and is queued after the moves and removal of
+  that directory. The app also verifies the new executable's file identity and that StageDir is gone. }
+function PublishBetaGeneration(const App: String; Deferred: Boolean): Boolean;
+var
+  Guid: TBetaGuid;
+  Generation, Source, Target, Root, Replacement, Identity, Temporary: String;
+  I: Integer;
+  Written: Boolean;
+begin
+  Result := False;
+  Written := False;
+  try
+    CheckBetaPath(ExpandConstant('{autopf}'), True, False);
+    CheckBetaPath(App, True, False);
+    Root := App;
+    Target := App + '\' + BetaMarker;
+    Replacement := '-';
+    Source := App;
+    if Deferred then
+    begin
+      Root := App + '\' + StageFolder;
+      Source := StageDir;
+      Target := App + '\' + BetaPendingMarker;
+      Replacement := RunStamp;
+      CheckBetaPath(Root, True, False);
+      CheckBetaPath(Source, True, False);
+    end;
+    CheckBetaPath(Source + '\app', True, False);
+    CheckBetaPath(Target, False, True);
+    for I := 0 to GetArrayLength(Shipped) - 1 do
+      if not FileExists(Shipped[I]) then
+        RaiseException('A file of this setup was not installed.');
+    Identity := BetaProgramIdentity(Source + '\app\PoolWatch.exe');
+    if CoCreateGuid(Guid) <> 0 then
+      RaiseException('Windows could not make a new installation identifier.');
+    Generation := Format('%.8x%.8x%.8x%.8x', [Guid.A, Guid.B, Guid.C, Guid.D]);
+    Temporary := Root + '\storage-beta-' + Generation + '.tmp';
+    CheckBetaPath(Temporary, False, True);
+    if FileExists(Temporary) then
+      RaiseException('Could not write the Storage Watch activation record.');
+    Written := True;
+    if not SaveStringToFile(Temporary,
+      Generation + #10 + CustomMessage('BetaBuildVersion') + #10 + Identity + #10 + Replacement, False) then
+      RaiseException('Could not write the Storage Watch activation record.');
+    CheckBetaPath(Target, False, True);
+    if Deferred then
+      RestartReplace(Temporary, Target)
+    else if not BetaMoveFile(Temporary, Target, $9) then { MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH }
+      RaiseException('Could not publish the Storage Watch activation record.');
+    Result := True;
+    Log('Storage Watch installation generation prepared: ' + Generation + '.');
+  except
+    Log('Storage Watch installation generation was not published: ' + GetExceptionMessage);
+    if Written then
+      DeleteFile(Temporary);
+  end;
+end;
+
 procedure SwapAtRestart;
 var
   App: String;
@@ -2954,6 +3151,9 @@ begin
     except
       Log('Windows could not be given ' + Keeps[I] + ' to delete at the next restart: ' + GetExceptionMessage);
     end;
+  if (NotScheduled = 0) and IsBetaBuild then
+    if not PublishBetaGeneration(App, True) then
+      NotScheduled := NotScheduled + 1;
   try
     RestartReplace(App + '\' + StageFolder, '');
   except
@@ -3033,8 +3233,12 @@ begin
       FinishReason;
   end
   else
+  begin
     Result := 'Windows puts this version of AI Dev Companion in place the next time it restarts; ' + Meanwhile + '. Setup does ' +
       'not restart Windows: restart it when it suits you.' + #13#10#13#10 + FinishReason;
+    if IsBetaBuild then
+      Result := Result + #13#10#13#10 + CustomMessage('BetaResetFinished');
+  end;
 end;
 
 { The I-th file (from 0) that an earlier layout of the install folder had and this one has elsewhere or not at all, by
@@ -3185,7 +3389,9 @@ end;
   Features entry and notification values (SaveLinkBefore, SaveEntryBefore, SaveNoticeBefore). If Setup replaces the
   files immediately, it sets each old file aside (SetAllAside). Once Setup chooses where to write the uninstaller,
   it copies the one it replaces in the install folder (SaveUninstallerBefore).
-  At ssPostInstall, once the files are in place, a setup that finishes at the next restart first gives Windows its
+  At ssPostInstall a beta that replaced the files now publishes its generation before discarding backups. A failure
+  runs the rollback directly, as Inno Setup has already saved its uninstall log. A setup that finishes at the next
+  restart first gives Windows its
   files to move then (SwapAtRestart), and the earlier layout's files to delete
   after that (RemoveOldLayout, which also deletes one set aside to go back then), unless Windows could not be given
   them all (the restart then puts in place only a file another program keeps from being taken back whose move could not
@@ -3207,10 +3413,24 @@ begin
     SaveEntryBefore;
     SaveNoticeBefore;
     SetAllAside(App);
+    if not FinishAtRestart and IsBetaBuild then
+      if (LinkWasThere and (LinkBefore = '')) or
+        (not EntryNew and (not EntrySaved or (GetArrayLength(EntryNames) <> EntryCount))) or
+        (NoticeNameState = NoticeUnreadable) or (NoticeIconState = NoticeUnreadable) then
+        RaiseException('Could not save the previous installation information before replacing it.');
     SaveUninstallerBefore(App);
   end
   else if CurStep = ssPostInstall then
   begin
+    if not FinishAtRestart and IsBetaBuild then
+    begin
+      BetaMarkerFailed := not PublishBetaGeneration(App, False);
+      if BetaMarkerFailed then
+      begin
+        DeinitializeSetup;
+        Exit;
+      end;
+    end;
     InstallDone := True;
     if FinishAtRestart then
     begin
@@ -3239,6 +3459,8 @@ end;
 function GetCustomSetupExitCode: Integer;
 begin
   Result := 0;
+  if BetaMarkerFailed then
+    Result := ExitNotFinished;
   if FinishAtRestart then
   begin
     if NotScheduled > 0 then
@@ -3376,12 +3598,22 @@ begin
   else
     Mission.Caption := SetupMessage(msgWelcomeLabel2);
   Mission.AdjustHeight;
-  SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
-    CustomMessage('WelcomeSetup'), False, clNone);
-  if ExistingInstall then
+  if IsBetaBuild then
   begin
-    SetupText.Caption := CustomMessage('UpgradeSetup');
-    SetupText.AdjustHeight;
+    SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
+      CustomMessage('BetaResetTitle'), True, clNone);
+    SetupText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(3), Mission.Width,
+      CustomMessage('BetaResetWarning'), False, clNone);
+  end
+  else
+  begin
+    SetupText := NewLabel(Mission.Parent, Mission.Left, Mission.Top + Mission.Height + ScaleY(12), Mission.Width,
+      CustomMessage('WelcomeSetup'), False, clNone);
+    if ExistingInstall then
+    begin
+      SetupText.Caption := CustomMessage('UpgradeSetup');
+      SetupText.AdjustHeight;
+    end;
   end;
   ClickNextText := NewLabel(Mission.Parent, Mission.Left, SetupText.Top + SetupText.Height + ScaleY(12), Mission.Width,
     SetupMessage(msgClickNext), False, MutedColor);
@@ -3415,11 +3647,10 @@ begin
   NewStep(0, StepWidth, 'install', CustomMessage('ReadyInstallTitle'), '');
   NewStep(1, StepWidth, 'tray', CustomMessage('ReadyTrayTitle'), CustomMessage('ReadyTrayText'));
   if ExistingInstall then
-  begin
     StepTitles[0].Caption := 'Update';
+  if ExistingInstall and not IsBetaBuild then
     NewStep(2, StepWidth, 'setup', CustomMessage('UpgradeStep'), CustomMessage('UpgradeDetails'));
-  end
-  else
+  if not ExistingInstall or IsBetaBuild then
     NewStep(2, StepWidth, 'setup', CustomMessage('ReadySetupTitle'), CustomMessage('ReadySetupText'));
 
   SafePanel := TPanel.Create(WizardForm);
@@ -3444,6 +3675,12 @@ begin
   SafeTitle := NewLabel(SafePanel, TextLeft, ScaleY(12), PageWidth - TextLeft - ScaleX(14),
     CustomMessage('ReadySafeTitle'), True, SafeColor);
   SafeText := NewLabel(SafePanel, TextLeft, 0, SafeTitle.Width, CustomMessage('ReadySafeText'), False, InkColor);
+  if IsBetaBuild then
+  begin
+    SafeTitle.Caption := CustomMessage('BetaResetTitle');
+    SafeTitle.AdjustHeight;
+    SafeText.Caption := CustomMessage('BetaResetWarning');
+  end;
   SafeTitle.Color := SafeBackColor;
   SafeText.Color := SafeBackColor;
   WizardForm.ReadyLabel.Font.Color := MutedColor;
@@ -3518,6 +3755,13 @@ begin
   end
   else
     WizardForm.FinishedLabel.Caption := SetupMessage(msgFinishedLabel) + #13#10;
+  if BetaMarkerFailed then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := 'Setup could not finish';
+    WizardForm.FinishedLabel.Caption := CustomMessage('BetaResetFailed') + #13#10;
+  end
+  else if IsBetaBuild and not FinishAtRestart then
+    WizardForm.FinishedLabel.Caption := CustomMessage('BetaResetFinished') + #13#10;
   WizardForm.FinishedLabel.AdjustHeight;
   Delta := WizardForm.FinishedLabel.Height - Delta;
   WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;

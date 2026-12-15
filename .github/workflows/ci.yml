@@ -360,7 +360,7 @@ jobs:
       - name: Install, change, uninstall
         shell: pwsh
         run: |
-          $setup = Get-ChildItem "$env:RUNNER_TEMP\setup" -Filter 'PoolWatch-v*-setup-win-x64.exe' | Select-Object -First 1
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\setup" -Filter 'AI-Dev-Companion-v*-setup-win-x64.exe' | Select-Object -First 1
           ./ci/installer-e2e.ps1 -Setup $setup.FullName -Out "$env:RUNNER_TEMP\installer-e2e" 6>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/installer-e2e.ps1.out"
       - name: Check that installer-e2e.ps1 ran each check that ci/expected-checks.txt lists for it
         shell: pwsh
@@ -840,7 +840,7 @@ jobs:
             Write-Host "OK (signed): $($f.FullName)  timestamp: $($s.TimeStamperCertificate.Subject)"
           }
           foreach ($exe in 'publish/fd/PoolWatch.exe', 'publish/fd/app/PoolWatch.exe', 'publish/sc/PoolWatch.exe', 'publish/sc/app/PoolWatch.exe',
-                           'setup/stage/PoolWatch.exe', 'setup/stage/app/PoolWatch.exe', "setup/PoolWatch-$env:GITHUB_REF_NAME-setup-win-x64.exe") {
+                           'setup/stage/PoolWatch.exe', 'setup/stage/app/PoolWatch.exe', "setup/AI-Dev-Companion-$env:GITHUB_REF_NAME-setup-win-x64.exe") {
             if (-not (Test-Path -LiteralPath $exe) -or (Get-AuthenticodeSignature -LiteralPath $exe).SignerCertificate.Thumbprint -ne $env:EXPECTED_THUMBPRINT) { $bad += "${exe}: missing or not signed with the expected certificate" }
           }
           # The ChatGPT launcher script the setup installs (no RFC 3161 check: the signature itself is what PowerShell reads).
@@ -866,11 +866,11 @@ jobs:
             Copy-Item "$d/PoolWatch.exe" "$d/PoolWatch-selfcontained.exe"
             if ((Get-FileHash "$d/PoolWatch.exe").Hash -ne (Get-FileHash "$d/PoolWatch-selfcontained.exe").Hash) { throw "$d/PoolWatch-selfcontained.exe is not the launcher" }
           }
-          foreach ($pair in @(@('fd', "PoolWatch-$tag-win-x64.zip"), @('sc', "PoolWatch-$tag-win-x64-selfcontained.zip"))) {
+          foreach ($pair in @(@('fd', "AI-Dev-Companion-$tag-win-x64.zip"), @('sc', "AI-Dev-Companion-$tag-win-x64-selfcontained.zip"))) {
             Copy-Item LICENSE, THIRD-PARTY-NOTICES.md "publish/$($pair[0])/"
             Compress-Archive -Path "publish/$($pair[0])/*" -DestinationPath "release/$($pair[1])" -CompressionLevel Optimal
           }
-          Copy-Item -LiteralPath "setup/PoolWatch-$tag-setup-win-x64.exe" release/
+          Copy-Item -LiteralPath "setup/AI-Dev-Companion-$tag-setup-win-x64.exe" release/
           $lines = Get-ChildItem release -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
           [IO.File]::WriteAllText("$PWD/release/SHA256SUMS.txt", ($lines -join "`n") + "`n")
           Get-Content release/SHA256SUMS.txt
@@ -885,7 +885,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:GITHUB_REF_NAME
           # The publish job's files, in its order.
-          $names = "PoolWatch-$tag-setup-win-x64.exe", "PoolWatch-$tag-win-x64.zip", "PoolWatch-$tag-win-x64-selfcontained.zip", 'SHA256SUMS.txt'
+          $names = "AI-Dev-Companion-$tag-setup-win-x64.exe", "AI-Dev-Companion-$tag-win-x64.zip", "AI-Dev-Companion-$tag-win-x64-selfcontained.zip", 'SHA256SUMS.txt'
           $lines = foreach ($name in $names) { "$((Get-FileHash -LiteralPath "release/$name" -Algorithm SHA256).Hash.ToLowerInvariant())  $name" }
           $text = ($lines -join "`n") + "`n"
           Write-Host $text
@@ -930,11 +930,15 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum -c SHA256SUMS.txt
-          files="PoolWatch-$GITHUB_REF_NAME-setup-win-x64.exe PoolWatch-$GITHUB_REF_NAME-win-x64.zip PoolWatch-$GITHUB_REF_NAME-win-x64-selfcontained.zip SHA256SUMS.txt"
+          files="AI-Dev-Companion-$GITHUB_REF_NAME-setup-win-x64.exe AI-Dev-Companion-$GITHUB_REF_NAME-win-x64.zip AI-Dev-Companion-$GITHUB_REF_NAME-win-x64-selfcontained.zip SHA256SUMS.txt"
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac   # v1.2.0-rc.1 and the like
+          notes=()
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            notes=(--notes '**Installing or reinstalling this beta resets Storage Watch** for each Windows account when AI Dev Companion next starts. This clears saved setup, progress, inventory and previous reviews. Memory Watch settings, recorded changes and reports stay in place.')
+          fi
           # A re-run for a tag that already has a release replaces its files.
-          gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "PoolWatch $GITHUB_REF_NAME" --generate-notes --verify-tag $prerelease \
+          gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "AI Dev Companion $GITHUB_REF_NAME" --generate-notes "${notes[@]}" --verify-tag $prerelease \
             || gh release upload "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --clobber
 
   # Release, part 3: provenance (a v* tag only), once the release is published. First, the job removes the provenance an
@@ -943,7 +947,7 @@ jobs:
   # the sign job took where it made them, with a short-lived Sigstore certificate issued for this workflow run (no key is
   # kept; the signature is logged in Sigstore's public transparency log). GitHub keeps the attestation, where gh
   # attestation verify finds it. This job checks each file on the release against it, and only then attaches it to the
-  # release as PoolWatch-<tag>.intoto.jsonl, the file OpenSSF Scorecard looks for: one Sigstore bundle on one line, the
+  # release as AI-Dev-Companion-<tag>.intoto.jsonl, the file OpenSSF Scorecard looks for: one Sigstore bundle on one line, the
   # layout the SLSA project's own generator writes under that name. Last, it checks that the release's copy is that
   # bundle, byte for byte. This job holds no signing secret, and runs nothing the build made.
   provenance:
@@ -961,7 +965,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          name="PoolWatch-$GITHUB_REF_NAME.intoto.jsonl"
+          name="AI-Dev-Companion-$GITHUB_REF_NAME.intoto.jsonl"
           # A re-run of every job for the tag signs the files anew, which changes their hashes, and publish has put the
           # new files on the release in place of the old: a bundle an earlier run attached names the old hashes. This
           # step comes first and removes it, so a run that fails after this step and before its upload leaves the
@@ -981,7 +985,7 @@ jobs:
           cat "$RUNNER_TEMP/subjects.sha256"
           # Exactly the publish job's four files, in its order, each with a SHA-256: an empty output fails here.
           names="$(awk '{ print $2 }' "$RUNNER_TEMP/subjects.sha256" | paste -sd ' ')"
-          expected="PoolWatch-$GITHUB_REF_NAME-setup-win-x64.exe PoolWatch-$GITHUB_REF_NAME-win-x64.zip PoolWatch-$GITHUB_REF_NAME-win-x64-selfcontained.zip SHA256SUMS.txt"
+          expected="AI-Dev-Companion-$GITHUB_REF_NAME-setup-win-x64.exe AI-Dev-Companion-$GITHUB_REF_NAME-win-x64.zip AI-Dev-Companion-$GITHUB_REF_NAME-win-x64-selfcontained.zip SHA256SUMS.txt"
           if [ "$names" != "$expected" ] || grep -Evxq '[0-9a-f]{64}  [A-Za-z0-9._-]+' "$RUNNER_TEMP/subjects.sha256"; then
             echo "::error::the sign job's hashes are not one '<sha256>  <name>' line for each of: $expected"
             exit 1
@@ -999,7 +1003,7 @@ jobs:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           set -euo pipefail
-          name="PoolWatch-$GITHUB_REF_NAME.intoto.jsonl"
+          name="AI-Dev-Companion-$GITHUB_REF_NAME.intoto.jsonl"
           # The action writes its bundle as one line of JSON: one attestation, one line.
           if [ "$(wc -l < "$BUNDLE")" -ne 1 ]; then echo "::error::the attestation bundle is not one line"; exit 1; fi
           cp "$BUNDLE" "$RUNNER_TEMP/$name"
@@ -1009,7 +1013,7 @@ jobs:
           # attaches a bundle that a release file fails against.
           mkdir "$RUNNER_TEMP/released" "$RUNNER_TEMP/attached"
           cd "$RUNNER_TEMP/released"
-          for f in "PoolWatch-$GITHUB_REF_NAME-setup-win-x64.exe" "PoolWatch-$GITHUB_REF_NAME-win-x64.zip" "PoolWatch-$GITHUB_REF_NAME-win-x64-selfcontained.zip" SHA256SUMS.txt; do
+          for f in "AI-Dev-Companion-$GITHUB_REF_NAME-setup-win-x64.exe" "AI-Dev-Companion-$GITHUB_REF_NAME-win-x64.zip" "AI-Dev-Companion-$GITHUB_REF_NAME-win-x64-selfcontained.zip" SHA256SUMS.txt; do
             gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$f"
             gh attestation verify "$f" --bundle "$RUNNER_TEMP/$name" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners

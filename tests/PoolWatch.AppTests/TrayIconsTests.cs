@@ -22,7 +22,7 @@ public class TrayIconsTests
     public void GuardKeepsTheOriginalTextAndHasANativeCloseAction()
     {
         using var notice = GuardNotices.NewNotice("Windows needs a click.", ("OK", _ => Task.CompletedTask), ("Cancel", _ => Task.CompletedTask));
-        Assert.Equal("AI Dev Companion: token-leak guard", notice.Text);
+        Assert.Equal("AI Dev Companion: Memory Guard: Windows token leak", notice.Text);
         Assert.Equal(FormBorderStyle.FixedSingle, notice.FormBorderStyle);
         Assert.Same(NoticeWindow.NoticeFont, notice.Font);
         Assert.Equal("Windows needs a click.", Assert.Single(notice.Controls.OfType<TextBox>()).Text);

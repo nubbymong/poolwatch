@@ -84,7 +84,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         public readonly List<string> Calls = [];
 
         public FirstRunGate Gate(bool smoke = false) => new(completed: () => Completed, smoke: smoke, openSetup: () => Calls.Add("setup"),
-            showMain: () => Calls.Add("main"), switchToAdvanced: tab => Calls.Add($"advanced {tab}"), switchToSimple: () => Calls.Add("simple"),
+            showMain: () => Calls.Add("main"), switchToAdvanced: tab => Calls.Add($"advanced {tab}"), switchView: advanced => Calls.Add(advanced ? "advanced" : "simple"),
             rememberView: advanced => Calls.Add(advanced ? "remember advanced" : "remember simple"), startUpdates: () => Calls.Add("updates"));
     }
 
@@ -107,7 +107,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         // "Open PoolWatch" marked setup completed: the choice is kept, the update check starts, the main window opens in it.
         f.Completed = true;
         gate.SetupClosed(finished: true, advanced: true, advancedBefore: false);
-        Assert.Equal(["remember advanced", "updates", "main", "advanced 0"], f.Calls);
+        Assert.Equal(["remember advanced", "updates", "advanced", "main"], f.Calls);
         Assert.True(FirstRunGate.SetupFirst(setupCompleted: false, smoke: false));
         Assert.False(FirstRunGate.SetupFirst(setupCompleted: true, smoke: false));
     }
@@ -125,12 +125,12 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         f.Calls.Clear();
         gate.ShowWindow();
         gate.ShowAdvanced(1);
-        Assert.Equal(["main", "main", "advanced 1"], f.Calls);
+        Assert.Equal(["main", "advanced 1", "main"], f.Calls);
         f.Calls.Clear();
         gate.SetupClosed(finished: false, advanced: true, advancedBefore: false); // cancelled: nothing changes
         Assert.Empty(f.Calls);
         gate.SetupClosed(finished: true, advanced: false, advancedBefore: true);  // Simple chosen: the open window switches to it
-        Assert.Equal(["remember simple", "updates", "main", "simple"], f.Calls);
+        Assert.Equal(["remember simple", "updates", "simple", "main"], f.Calls);
         f.Calls.Clear();
         gate.SetupClosed(finished: true, advanced: true, advancedBefore: true);   // Advanced already: not switched again
         Assert.Equal(["remember advanced", "updates", "main"], f.Calls);
@@ -146,7 +146,7 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         var gate = f.Gate(smoke: true);
         gate.Start(showWindow: true);
         gate.ShowAdvanced(0);
-        Assert.Equal(["main", "main", "advanced 0"], f.Calls);
+        Assert.Equal(["main", "advanced 0", "main"], f.Calls);
         Assert.False(FirstRunGate.SetupFirst(setupCompleted: false, smoke: true));
         Assert.Equal("Run setup again...", FirstRunGate.MenuItem);
     }
@@ -2423,8 +2423,20 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
         Assert.Equal((true, true), LinkText.Cues(hover: true, focused: true, showFocusCues: true));
     }
 
+    [Fact]
+    public void WelcomeDescribesTheSuiteAndLeavesLocalPreparationToTheUser()
+    {
+        Assert.Contains("Watch", SetupText.Mission);
+        Assert.Contains("Guard", SetupText.Mission);
+        Assert.Equal(["Memory Watch", "Process Watch", "Service Watch", "Storage Watch"],
+            SetupText.Pillars.Select(pillar => pillar.Title));
+        Assert.Contains("start", SetupText.Pillars[^1].Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("after setup", SetupText.Pillars[^1].Text);
+        Assert.Contains("Overview", SetupText.LevelLater);
+    }
+
     /// <summary>
-    /// The Welcome step's choice picks only the view the app opens in, as its words now say: setup's eight steps, with every
+    /// The Welcome step's choice picks only the level of detail in Memory Watch. Setup's eight steps, with every
     /// text, row and choice, are the same with Simple and with Advanced, and the words claim nothing for setup but that.
     /// They said Simple's setup "picks safe settings for you" and Advanced's "shows every choice", while both ran the same
     /// steps with the same choices.
@@ -2434,9 +2446,10 @@ public sealed partial class SetupWizardTests : IDisposable // the Records step's
     {
         foreach (var words in new[] { SetupText.SimpleText, SetupText.AdvancedText })
         {
-            Assert.StartsWith("The app opens ", words, StringComparison.Ordinal);
+            Assert.DoesNotContain("opens", words, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("setup", words, StringComparison.OrdinalIgnoreCase);
         }
+        Assert.Contains("Memory Watch", SetupText.LevelQuestion);
         Assert.DoesNotContain("setup", SetupText.LevelQuestion, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("Setup is the same either way.", SetupText.LevelLater, StringComparison.Ordinal);
 

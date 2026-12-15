@@ -176,16 +176,19 @@ internal sealed record AutoClearSettings(bool Enabled, double EveryHours, double
 /// turned off, they are closed at once) and when reports and records are cleaned up (read at each retention check).
 /// Every other setting applies at the next start.
 /// </summary>
-internal sealed record AtOnceSettings(AutoClearSettings AutoClear, bool TokenGuard, bool CheckForUpdates, PoolNoticeLevel PoolNotices,
+internal sealed record AtOnceSettings(AutoClearSettings AutoClear, bool TokenGuard, bool CheckForUpdates, bool CheckForStorageKnowledgeUpdates,
+    PoolNoticeLevel PoolNotices,
     RecordMode Records, int RetentionDays)
 {
-    public static AtOnceSettings Of(Settings s) => new(AutoClearSettings.Of(s), s.TokenGuardEnabled, s.CheckForUpdates, s.PoolNotices, s.RecordMode, s.RetentionDays);
+    public static AtOnceSettings Of(Settings s) => new(AutoClearSettings.Of(s), s.TokenGuardEnabled, s.CheckForUpdates,
+        s.CheckForStorageKnowledgeUpdates, s.PoolNotices, s.RecordMode, s.RetentionDays);
 
     public void ApplyTo(Settings s)
     {
         AutoClear.ApplyTo(s);
         s.TokenGuardEnabled = TokenGuard;
         s.CheckForUpdates = CheckForUpdates;
+        s.CheckForStorageKnowledgeUpdates = CheckForStorageKnowledgeUpdates;
         s.PoolNotices = PoolNotices;
         s.RecordMode = Records;
         s.RetentionDays = RetentionDays;
@@ -216,6 +219,8 @@ internal sealed record AtOnceSettings(AutoClearSettings AutoClear, bool TokenGua
         edited.AutoClear != shown.AutoClear ? edited.AutoClear : running.AutoClear,
         edited.TokenGuard != shown.TokenGuard ? edited.TokenGuard : running.TokenGuard,
         edited.CheckForUpdates != shown.CheckForUpdates ? edited.CheckForUpdates : running.CheckForUpdates,
+        edited.CheckForStorageKnowledgeUpdates != shown.CheckForStorageKnowledgeUpdates
+            ? edited.CheckForStorageKnowledgeUpdates : running.CheckForStorageKnowledgeUpdates,
         edited.PoolNotices != shown.PoolNotices ? edited.PoolNotices : running.PoolNotices,
         edited.Records != shown.Records ? edited.Records : running.Records,
         edited.RetentionDays != shown.RetentionDays ? edited.RetentionDays : running.RetentionDays);

@@ -259,7 +259,13 @@ internal sealed class SettingsDialog : Form
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        const string knowledgePrivacy = "GitHub sees your IP address.";
+        _fields.StorageKnowledgeUpdates.AccessibleDescription = SimpleSettings.StorageKnowledgeUpdatesHint + " " + knowledgePrivacy;
+        _tips.SetToolTip(_fields.StorageKnowledgeUpdates, knowledgePrivacy);
+        var knowledge = Line(_fields.StorageKnowledgeUpdates, Hint(SimpleSettings.StorageKnowledgeUpdatesHint));
+        knowledge.Margin = new Padding(S(14), 0, 0, 0);
         buttons.Controls.Add(_advancedButton, 0, 0);
+        buttons.Controls.Add(knowledge, 1, 0);
         buttons.Controls.Add(_saveButton, 2, 0);
         buttons.Controls.Add(close, 3, 0);
         form.Controls.Add(buttons);
@@ -500,6 +506,7 @@ internal sealed class SimpleSettingsFields
     public CheckBox Deeper { get; } = new WrapCheckBox { Text = "Deeper automatic captures", AutoSize = true };
     public CheckBox TokenGuard { get; } = new WrapCheckBox { Text = SimpleSettings.TokenGuardLabel, AutoSize = true };
     public CheckBox Updates { get; } = new WrapCheckBox { Text = SimpleSettings.UpdatesLabel, AutoSize = true };
+    public CheckBox StorageKnowledgeUpdates { get; } = new WrapCheckBox { Text = SimpleSettings.StorageKnowledgeUpdatesLabel, AutoSize = true };
     /// <summary>The kernel pool notices' three choices, under Notifications (one is always picked).</summary>
     public RadioButton EveryGrowth { get; } = new() { Text = SimpleSettings.EveryGrowthChoice, AutoSize = true, Checked = true };
     public RadioButton NeedsAttention { get; } = new() { Text = SimpleSettings.NeedsAttentionChoice, AutoSize = true };
@@ -578,6 +585,7 @@ internal sealed class SimpleSettingsFields
         Deeper.Checked = v.DeeperCapture;
         TokenGuard.Checked = v.TokenGuard;
         Updates.Checked = v.CheckForUpdates;
+        StorageKnowledgeUpdates.Checked = v.CheckForStorageKnowledgeUpdates;
         EveryGrowth.Checked = v.PoolNotices == PoolNoticeLevel.EveryGrowth;
         NeedsAttention.Checked = v.PoolNotices == PoolNoticeLevel.NeedsAttention;
         NoticesOff.Checked = v.PoolNotices == PoolNoticeLevel.Off;
@@ -592,7 +600,10 @@ internal sealed class SimpleSettingsFields
     public SimpleSettings Values()
     {
         var (hours, gb) = SimpleSettings.ForRule(Rule, Hours.Value, PoolGb.Value);
-        return new(AutoClear.Checked, hours, gb, Deeper.Checked, TokenGuard.Checked, Updates.Checked, Notices, Records, Days, Urgent.Checked);
+        return new(AutoClear.Checked, hours, gb, Deeper.Checked, TokenGuard.Checked, Updates.Checked, Notices, Records, Days, Urgent.Checked)
+        {
+            CheckForStorageKnowledgeUpdates = StorageKnowledgeUpdates.Checked
+        };
     }
 }
 

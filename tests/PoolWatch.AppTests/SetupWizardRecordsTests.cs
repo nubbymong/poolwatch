@@ -501,7 +501,7 @@ public sealed partial class SetupWizardTests
         var calls = new List<string>();
         bool completed = true, chosen = false;
         var gate = new FirstRunGate(completed: () => completed, smoke: false, openSetup: () => calls.Add("setup"), showMain: () => calls.Add("main"),
-            switchToAdvanced: _ => calls.Add("advanced"), switchToSimple: () => calls.Add("simple"), rememberView: _ => calls.Add("remember"),
+            switchToAdvanced: _ => calls.Add("advanced"), switchView: advanced => calls.Add(advanced ? "advanced" : "simple"), rememberView: _ => calls.Add("remember"),
             startUpdates: () => calls.Add("updates"), recordsChosen: () => chosen, openRecords: () => calls.Add("records"));
         gate.Start(showWindow: true);   // the installer's "Start PoolWatch now": the step, then the window once it closes
         Assert.Equal(["records", "updates"], calls);
@@ -530,7 +530,7 @@ public sealed partial class SetupWizardTests
         Assert.False(FirstRunGate.RecordsFirst(setupCompleted: true, recordsChosen: false, smoke: true));
         // The CI UI test opens the main window at once, whatever setup.json says.
         var smoke = new FirstRunGate(completed: () => true, smoke: true, openSetup: () => calls.Add("setup"), showMain: () => calls.Add("main"),
-            switchToAdvanced: _ => { }, switchToSimple: () => { }, rememberView: _ => { }, startUpdates: () => { }, recordsChosen: () => false,
+            switchToAdvanced: _ => { }, switchView: _ => { }, rememberView: _ => { }, startUpdates: () => { }, recordsChosen: () => false,
             openRecords: () => calls.Add("records"));
         calls.Clear();
         smoke.Start(showWindow: true);
@@ -544,7 +544,7 @@ public sealed partial class SetupWizardTests
         bool recordsOpen = false;
         var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
             showMain: () => calls.Add("main"),
-            switchToAdvanced: _ => calls.Add("advanced"), switchToSimple: () => calls.Add("simple"),
+            switchToAdvanced: _ => calls.Add("advanced"), switchView: advanced => calls.Add(advanced ? "advanced" : "simple"),
             rememberView: _ => calls.Add("remember"), startUpdates: () => calls.Add("updates"),
             recordsChosen: () => false, openRecords: () => { recordsOpen = true; calls.Add("records"); },
             recordsOpen: () => recordsOpen);
@@ -569,7 +569,7 @@ public sealed partial class SetupWizardTests
         bool open = recordsOpen;
         var gate = new FirstRunGate(completed: () => true, smoke: false, openSetup: () => calls.Add("setup"),
             showMain: () => calls.Add("main"), switchToAdvanced: _ => calls.Add("advanced"),
-            switchToSimple: () => calls.Add("simple"), rememberView: _ => calls.Add("remember"), startUpdates: () => { },
+            switchView: advanced => calls.Add(advanced ? "advanced" : "simple"), rememberView: _ => calls.Add("remember"), startUpdates: () => { },
             recordsChosen: () => !open, openRecords: () => calls.Add("records"), recordsOpen: () => open);
 
         gate.ShowTokenGuard(() => calls.Add("offer"));
@@ -586,6 +586,36 @@ public sealed partial class SetupWizardTests
         {
             Assert.Equal(["main", "offer"], calls);
         }
+    }
+
+    [Fact]
+    public void MemoryNoticeHonorsSetupAndWaitsForRecordsWithoutReplacingTheTokenGuardOffer()
+    {
+        var calls = new List<string>();
+        bool completed = false, recordsOpen = false;
+        var gate = new FirstRunGate(completed: () => completed, smoke: false, openSetup: () => calls.Add("setup"),
+            showMain: () => calls.Add("main"), switchToAdvanced: _ => calls.Add("advanced"),
+            switchView: advanced => calls.Add(advanced ? "advanced" : "simple"), rememberView: _ => { }, startUpdates: () => { },
+            openRecords: () => calls.Add("records"), recordsOpen: () => recordsOpen, selectMemory: () => calls.Add("memory"));
+
+        gate.ShowMemory();
+        Assert.Equal(["setup"], calls);
+
+        calls.Clear();
+        completed = true;
+        gate.ShowMemory();
+        Assert.Equal(["memory", "main"], calls);
+
+        calls.Clear();
+        recordsOpen = true;
+        gate.ShowMemory();
+        gate.ShowTokenGuard(() => calls.Add("offer"));
+        gate.ShowMemory();
+        Assert.Equal(["records", "records", "records"], calls);
+        recordsOpen = false;
+        gate.RecordsClosed();
+        gate.RecordsClosed();
+        Assert.Equal(["records", "records", "records", "memory", "main", "offer"], calls);
     }
 
 
@@ -609,7 +639,7 @@ public sealed partial class SetupWizardTests
         Assert.Equal(1, host.RecordsChosen);
         string tray = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "TrayApp.cs"));
         Assert.Contains("recordsChosen: () => Setup.Store.RecordsChosen, openRecords: OpenRecords,", tray);
-        Assert.Contains("recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true });", tray);
+        Assert.Contains("recordsOpen: () => _guide is { IsDisposed: false, RecordsOnly: true }, selectMemory: SelectMemoryArea);", tray);
         Assert.Contains("new SetupWizardForm(Setup, firstRun: false, advanced: _view?.Advanced == true, recordsOnly: true);", tray);
         Assert.Contains("_gate.RecordsClosed();", tray);
         string host2 = File.ReadAllText(Path.Combine(TrayIconsTests.RepoRoot(), "src", "PoolWatch", "Ui", "Setup", "SetupSession.cs"));

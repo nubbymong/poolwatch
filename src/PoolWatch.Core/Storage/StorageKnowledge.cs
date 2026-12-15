@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 
 namespace PoolWatch.Core.Storage;
 
@@ -69,6 +70,21 @@ public sealed class StorageKnowledge
             "TargetCreated" => guide.Source == "fileMetadata" && events.All(e => e is "creation" or "copy" or "update"),
             _ => false
         };
+    }
+
+    public static bool TryCatalogueVersion(string? revision, out (int DateNumber, int Sequence) version)
+    {
+        version = default;
+        if (revision is not { Length: >= 12 and <= 21 } || revision[10] != '.' || revision[11] == '0' ||
+            !DateOnly.TryParseExact(revision.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return false;
+
+        var sequence = revision.AsSpan(11);
+        foreach (char digit in sequence)
+            if (!char.IsAsciiDigit(digit)) return false;
+        if (!int.TryParse(sequence, NumberStyles.None, CultureInfo.InvariantCulture, out int number)) return false;
+        version = (date.DayNumber, number);
+        return true;
     }
 
     public bool SupportsPreviousObservations(StorageKnowledge previous) =>

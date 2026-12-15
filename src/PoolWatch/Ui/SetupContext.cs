@@ -9,6 +9,7 @@ using PoolWatch.Engine;
 using PoolWatch.Engine.Changes;
 using PoolWatch.Engine.Setup;
 using PoolWatch.Native;
+using PoolWatch.Ui.StorageWatch;
 
 namespace PoolWatch.Ui;
 
@@ -19,9 +20,12 @@ internal interface IShell
     void ShowAdvanced(int tab);
     void ShowMemoryWatch() { }
     void ShowStorageWatch() { }
+    Task<StorageOverviewText> ReadStorageOverview() => Task.FromResult(StorageOverviewText.Unavailable);
+    bool TokenProtectionLost => false;
     /// <summary>Opens the AppData links window (the tray app's; a shell without it, as the tests' are, does nothing).</summary>
     void ShowAppDataLinks() { }
     void ShowActiveChanges();
+    void ChangesMade() { }
     /// <summary>Opens Report an issue, with that incident's summary offered when a folder is given.</summary>
     void ShowReport(string? incidentDir);
     /// <summary>
