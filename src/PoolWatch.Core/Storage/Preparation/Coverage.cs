@@ -9,11 +9,17 @@ public enum RootReason
 }
 public enum PreparationPause { None, User, Pressure, Sleep, Exiting, SaveFailed, Changed }
 
+/// <summary>One of the largest first-level children seen. Directory names stay in memory only.</summary>
+public readonly record struct PreparationChildSize(long Bytes, long Entries);
+
 /// <summary>Each contribution and its coverage cross the checkpoint boundary together.</summary>
 public sealed record RootResult(string Id, char? Drive, RootStatus Status, RootReason Reason,
     PreparationLimit Limit, long Entries, long? Bytes, int? Markers, bool UsedFallback,
     int SkippedLinks, int OfflineEntries, int NativeError, long ActiveMs)
 {
+    public PreparationChildSize[] LargestSeen { get; init; } = [];
+    public bool CrossCategoryOverlap { get; init; }
+
     public static RootResult Skip(string id, RootReason reason, char? drive = null) =>
         new(id, drive, RootStatus.Skipped, reason, PreparationLimit.None, 0, null, null, false, 0, 0, 0, 0);
 }

@@ -16,12 +16,14 @@ internal readonly ref struct EntryRef
     public bool IsDirectory => (Attributes & FileAttributes.Directory) != 0;
     public bool IsReparsePoint => (Attributes & FileAttributes.ReparsePoint) != 0;
     public bool IsOffline => (Attributes & OfflineOrRecall) != 0;
+    public bool HasInvalidSize { get; }
 
     public EntryRef(ReadOnlySpan<char> name, FileAttributes attributes, long length, long allocationSize,
         long lastWriteFileTime, ulong fileId, uint reparseTag = 0)
     {
         Name = name;
         Attributes = attributes;
+        HasInvalidSize = !IsOffline && (length < 0 || allocationSize < 0);
         Length = IsOffline ? 0 : Math.Max(length, 0);
         AllocationSize = IsOffline ? 0 : Math.Max(allocationSize, 0);
         LastWriteFileTime = lastWriteFileTime is > 0 and <= MaxFileTime ? lastWriteFileTime : 0;

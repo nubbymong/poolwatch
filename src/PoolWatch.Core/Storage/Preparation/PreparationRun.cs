@@ -86,13 +86,27 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
                 root.Drive is { } drive && !char.IsAsciiLetterUpper(drive) ||
                 root.ActiveMs is < 0 or > 60_000 || root.Entries is < 0 or > 2_000_000 ||
                 root.Status == RootStatus.Skipped && (root.Bytes is not null || root.Markers is not null) ||
-                root.Bytes < 0 || root.Markers is < 0 or > 2_000_000 || root.SkippedLinks < 0 || root.OfflineEntries < 0)
+                root.Bytes < 0 || root.Markers is < 0 or > 2_000_000 || root.SkippedLinks < 0 || root.OfflineEntries < 0 ||
+                !ValidLargestSeen(root))
                 return false;
             accounted += root.Entries;
         }
         var tools = new HashSet<string>(StringComparer.Ordinal);
         return accounted <= Entries && (!Finished || remaining.Count == 0) && InFlight.All(remaining.Remove) &&
             Harnesses.All(h => h is not null && Identifier(h.Id) && Enum.IsDefined(h.Evidence) && tools.Add(h.Id));
+    }
+
+    private static bool ValidLargestSeen(RootResult root)
+    {
+        if (root.LargestSeen is not { Length: <= 5 } || (root.Bytes is null && root.LargestSeen.Length != 0)) return false;
+        long bytes = root.Bytes ?? 0, entries = root.Entries;
+        foreach (var child in root.LargestSeen)
+        {
+            if (child.Bytes < 0 || child.Bytes > bytes || child.Entries < 0 || child.Entries > entries) return false;
+            bytes -= child.Bytes;
+            entries -= child.Entries;
+        }
+        return true;
     }
 
     private static bool Identifier(string? id) => id is { Length: > 0 and <= 100 } &&

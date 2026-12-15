@@ -53,6 +53,18 @@ internal sealed class Budget
         }
     }
 
+    // Live time, memory and cancellation checks are performed at the surrounding batch boundaries.
+    public bool TryTakeEntry()
+    {
+        while (!Stopped)
+        {
+            long before = Entries;
+            if (before >= MaxEntries) return Stop(PreparationLimit.Entries);
+            if (Interlocked.CompareExchange(ref _entries, before + 1, before) == before) return !Stopped;
+        }
+        return false;
+    }
+
     private bool Stop(PreparationLimit reason)
     {
         Interlocked.CompareExchange(ref _stop, (int)reason, 0);
