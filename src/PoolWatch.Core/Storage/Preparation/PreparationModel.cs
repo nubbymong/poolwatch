@@ -45,9 +45,13 @@ public static class PreparationModel
             observations.Where(item => item.Result?.Drive == volume.DriveLetter))).ToArray();
 
         var (space, details) = Space(observations, volumeByLetter);
-        string driveSummary = run.Machine?.VolumeListUnavailable != false ? "Drive list unavailable." : volumes.Length == 0
-            ? "No drives listed."
-            : $"Capacity recorded for {Number(volumes.Count(volume => volume.Capacity is not null))} of {Number(volumes.Length)} drives.";
+        int withCapacity = volumes.Count(volume => volume.Capacity is not null);
+        string driveSummary = run.Machine?.VolumeListUnavailable != false ? "Drive list unavailable." : volumes.Length switch
+        {
+            0 => "No drives listed.",
+            1 => withCapacity == 1 ? "Capacity recorded for 1 drive." : "Drive capacity unavailable.",
+            _ => $"Capacity recorded for {Number(withCapacity)} of {Number(volumes.Length)} drives."
+        };
         var driveBlock = new PreparationBlock<PreparationDriveRow>("Drives", driveSummary, drives);
         return new(run.Completed ?? run.Started, SafeIdentifier(run.Revision) ? run.Revision : "Unknown", driveBlock,
             Harnesses(run.Harnesses), space, Repositories(observations), details);
@@ -103,7 +107,7 @@ public static class PreparationModel
                 harness.Evidence == HarnessEvidence.Unknown ? "Unknown" : "Checked locations", "Known tool markers and installation evidence."))
             .ToArray();
         string summary = items.Length == 0 || items.All(h => h.Evidence == HarnessEvidence.Unknown)
-            ? Missing : $"{Number(verified)} verified, {Number(traces)} possible traces.";
+            ? Missing : $"{Number(verified)} verified, {Number(traces)} possible {(traces == 1 ? "trace" : "traces")}.";
         return new("Coding tools", summary, rows)
         {
             VisibleRows = verified + traces,

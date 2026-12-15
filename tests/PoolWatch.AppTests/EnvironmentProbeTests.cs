@@ -50,11 +50,13 @@ public sealed class EnvironmentProbeTests : IDisposable
         public string? FailOnly;
         public ManualResetEventSlim? Gate;
         public int Scans;
+        public int VersionReads;
 
         private T Maybe<T>(T value) => Throw ? throw new InvalidOperationException("this read failed") : value;
         private T Maybe<T>(string read, T value) => read == FailOnly ? throw new InvalidOperationException("this read failed") : Maybe(value);
         public string? CurrentVersion(string name)
         {
+            Interlocked.Increment(ref VersionReads);
             if (name == "ProductName") { Interlocked.Increment(ref Scans); Gate?.Wait(TimeSpan.FromSeconds(30)); }
             return Maybe(Registry.GetValueOrDefault(name));
         }
@@ -261,6 +263,25 @@ public sealed class EnvironmentProbeTests : IDisposable
         ServiceEntry[] running = [new("svcB", "Beta Service", 4), new("svcA", "Alpha Service", 8), new("svcX", "Example Device Service", 12), new("svcA2", "alpha service", 16)];
         Assert.Equal(["Alpha Service", "Beta Service"], WindowsEnvironmentReads.OptionalOf(running, name => name != "svcX"));
         Assert.Empty(WindowsEnvironmentReads.OptionalOf(running, _ => false)); // services run, none PoolWatch knows: read, and none
+    }
+
+    [Fact]
+    public async Task PreparationUsesCachedFactsWithoutReopeningWindowsVersionKeys()
+    {
+        var clocks = new TwoClocks();
+        clocks.SetSystemClock(DateTime.UtcNow.AddMinutes(1) - clocks.Utc);
+        var reads = new FakeReads();
+        var original = await Probe(reads, clocks.Now).ScanAsync();
+        int before = reads.VersionReads;
+        var later = Probe(reads, clocks.Now);
+        Assert.Equal(original.Build, later.CachedForPreparation(26220)?.Build);
+        Assert.Null(later.CachedForPreparation(2622));
+        clocks.Pass(TimeSpan.FromHours(25));
+        Assert.Null(later.CachedForPreparation(26220));
+        var future = Probe(reads, () => new PoolWatch.Core.Model.Moment(original.ScannedUtc.AddMinutes(-5), 1000));
+        Assert.Null(future.CachedForPreparation(26220));
+        Assert.Equal(before, reads.VersionReads);
+        Assert.Equal(1, reads.Scans);
     }
 
     [Fact]

@@ -149,6 +149,19 @@ internal sealed class EnvironmentProbe
         return scanned is not { } ms || _now().Ms - ms > (long)StaleAfter.TotalMilliseconds || f.Build != Build();
     }
 
+    /// <summary>Reuse recent setup observations without querying the registry or starting a setup scan.</summary>
+    internal EnvironmentFacts? CachedForPreparation(int windowsBuild)
+    {
+        lock (_lock)
+        {
+            if (windowsBuild <= 0 || Last is not { } facts || _lastMs is not long scanned) return null;
+            long age = _now().Ms - scanned;
+            if (age < 0 || age > (long)StaleAfter.TotalMilliseconds) return null;
+            string build = windowsBuild.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return facts.Build == build || facts.Build.StartsWith(build + ".", StringComparison.Ordinal) ? facts : null;
+        }
+    }
+
     private string Build()
     {
         string build = Read(() => _reads.CurrentVersion("CurrentBuild"), null) ?? "";

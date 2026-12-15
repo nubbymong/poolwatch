@@ -14,6 +14,9 @@ public sealed class PreparationModelTests
         var drive = Assert.Single(model.Drives.Rows);
         Assert.Equal("D:", drive.Label);
         Assert.Contains("100,000 bytes total", drive.Value);
+        Assert.Equal("Capacity recorded for 1 drive.", model.Drives.Summary);
+        Assert.Equal("1 verified, 1 possible trace.", PreparationModel.Build(Fixture() with
+            { Harnesses = [new("cli", HarnessEvidence.Verified, false, false), new("app", HarnessEvidence.Trace, false, true)] }).Harnesses.Summary);
         Assert.Contains("30,000 bytes used", drive.Value);
         Assert.Equal("Not measured", PreparationModel.Build(Fixture() with { Harnesses = [] }).Harnesses.Summary);
         Assert.Contains("counted at each name", drive.Caveat);
