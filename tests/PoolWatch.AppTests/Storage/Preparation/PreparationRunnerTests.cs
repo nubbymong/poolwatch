@@ -62,6 +62,11 @@ public sealed class PreparationRunnerTests
         Assert.True(memory.Run.Conservative);
         Assert.Single(memory.Run.Results);
         Assert.Equal(PreparationStatus.Measured, runner.Snapshot.Run!.Status);
+        Assert.True(runner.Acknowledge(memory.Run.RunId, false));
+        Assert.False(runner.Acknowledge(memory.Run.RunId, false));
+        Assert.True(runner.RecordCheck());
+        Assert.Equal(PreparationStatus.Checked, memory.Run.Status);
+        Assert.False(runner.Acknowledge(memory.Run.RunId, false));
     }
 
     [Fact]
@@ -75,6 +80,8 @@ public sealed class PreparationRunnerTests
             work.OnMeasure = runner.Pause;
             await runner.Start();
             Assert.Equal(PreparationPause.User, memory.Run!.Pause);
+            Assert.False(runner.Acknowledge(memory.Run.RunId, true));
+            Assert.False(runner.Acknowledge(memory.Run.RunId, false));
         }
         using var next = Create(memory, work);
         await next.Initialise();

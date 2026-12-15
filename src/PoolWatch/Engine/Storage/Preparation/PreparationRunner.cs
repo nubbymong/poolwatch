@@ -25,6 +25,7 @@ internal interface IPreparationSession
     void Pause();
     void Cancel();
     void Defer();
+    bool RecordCheck() => false;
 }
 
 /// <summary>The tray owns one session. Opening a view never starts or restarts measurements.</summary>
@@ -49,6 +50,33 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
     public void Pause() => Interrupt(PreparationPause.User);
     public void Sleep() => Interrupt(PreparationPause.Sleep);
     public void Cancel() => Interrupt(PreparationPause.None);
+
+    public bool RecordCheck()
+    {
+        lock (_gate)
+        {
+            return !_disposed && _current.IsCompleted && _snapshot.Run is { Finished: true } run &&
+                (run.Status == PreparationStatus.Checked ||
+                 Commit(run with { Status = PreparationStatus.Checked, Phase = PreparationPhase.Consistency }, working: false));
+        }
+    }
+
+    public bool Acknowledge(Guid id, bool reportOpen)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_current.IsCompleted || _snapshot.Problem != PreparationProblem.None ||
+                _snapshot.Run is not { } run || run.RunId != id) return false;
+            var next = run switch
+            {
+                { Status: PreparationStatus.Paused, Pause: PreparationPause.User or PreparationPause.Pressure,
+                    NotifiedPause: false } => run with { NotifiedPause = true },
+                { Finished: true, NotifiedComplete: false } => run with { NotifiedComplete = true },
+                _ => null
+            };
+            return next is not null && Commit(next, working: false) && !reportOpen;
+        }
+    }
 
     public void Defer()
     {
