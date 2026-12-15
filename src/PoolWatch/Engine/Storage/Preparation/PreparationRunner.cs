@@ -147,16 +147,21 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                 }
                 finally
                 {
-                    if (held) ProcessSlot.Release();
-                    lock (_gate)
+                    // A timeout can complete the caller's task before the last read returns.
+                    // Finish publishing that run's state before admitting another session.
+                    try
                     {
-                        if (_snapshot.Run is { Status: PreparationStatus.Running } run && token.IsCancellationRequested &&
-                            _snapshot.Problem != PreparationProblem.Save) EndInterrupted(run.Recover());
-                        drained.TrySetResult();
-                        if (_snapshot.Working || _snapshot.Draining)
-                            Publish(_snapshot with { Working = false, Draining = false });
-                        completion.TrySetResult();
+                        lock (_gate)
+                        {
+                            if (_snapshot.Run is { Status: PreparationStatus.Running } run && token.IsCancellationRequested &&
+                                _snapshot.Problem != PreparationProblem.Save) EndInterrupted(run.Recover());
+                            drained.TrySetResult();
+                            if (_snapshot.Working || _snapshot.Draining)
+                                Publish(_snapshot with { Working = false, Draining = false });
+                            completion.TrySetResult();
+                        }
                     }
+                    finally { if (held) ProcessSlot.Release(); }
                 }
             }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Local Preparation" }.Start();
             return _operation;

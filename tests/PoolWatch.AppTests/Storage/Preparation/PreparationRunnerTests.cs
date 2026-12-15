@@ -165,6 +165,41 @@ public sealed class PreparationRunnerTests
         Assert.Equal(0, work.Reads);
     }
 
+    [Fact]
+    public async Task AnotherSessionWaitsUntilThePreviousDrainIsPublished()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var leave = new ManualResetEventSlim();
+        using var nextEntered = new ManualResetEventSlim();
+        using var first = Create(new Memory(), new Work
+        {
+            OnMeasure = () => { entered.Set(); leave.Wait(TimeSpan.FromSeconds(5)); }
+        });
+        bool? stillDraining = null;
+        using var next = Create(new Memory(), new Work
+        {
+            OnDrives = () => { stillDraining = first.Snapshot.Draining; nextEntered.Set(); }
+        });
+        await first.Initialise();
+        await next.Initialise();
+        first.Changed += () =>
+        {
+            if (first.Snapshot is not { Draining: true, Run.Pause: PreparationPause.User }) return;
+            // Hold the pause notification open while the blocked read returns. The runner
+            // cannot clear Draining until this callback leaves its state lock.
+            leave.Set();
+            nextEntered.Wait(TimeSpan.FromMilliseconds(200));
+        };
+        var running = first.Start();
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+        var waiting = next.Start();
+        first.Pause();
+        await Task.WhenAll(running, waiting).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(nextEntered.IsSet);
+        Assert.False(stillDraining);
+        Assert.False(first.Snapshot.Draining);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
