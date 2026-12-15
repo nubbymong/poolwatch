@@ -60,6 +60,9 @@ public static class PreparationModel
         var capacity = volume.Capacity;
         bool knownSizing = volume.Sizing != PreparationVolumeSizing.NotMeasured;
         string value = knownSizing && capacity is not null ? $"{Bytes(capacity.FreeBytes)} free" : Missing;
+        if (knownSizing && capacity is { TotalBytes: > 0 } && capacity.AvailableBytes == capacity.FreeBytes &&
+            capacity.FreeBytes <= capacity.TotalBytes)
+            value = $"{Bytes(capacity.TotalBytes)} total   ·   {Bytes(capacity.TotalBytes - capacity.FreeBytes)} used   ·   {value}";
         string coverage = knownSizing && rows.Length > 0 ? SpaceCoverage(rows, ByteSum(rows).HasValue) : Missing;
         if (rows.Length == 0 && knownSizing && capacity is not null) coverage = "Capacity only";
         string source = capacity is null ? "Volume capacity unavailable from Windows." : "Windows volume capacity and free space.";
@@ -97,7 +100,9 @@ public static class PreparationModel
         var rows = items.Select(harness => new PreparationHarnessRow(harness.Id, HarnessValue(harness.Evidence),
             harness.Evidence == HarnessEvidence.Unknown ? "Unknown" : "Checked locations", "Known tool markers and installation evidence."))
             .ToArray();
-        return new("Coding tools", $"{Number(verified)} verified, {Number(traces)} possible traces.", rows)
+        string summary = items.Length == 0 || items.All(h => h.Evidence == HarnessEvidence.Unknown)
+            ? Missing : $"{Number(verified)} verified, {Number(traces)} possible traces.";
+        return new("Coding tools", summary, rows)
         {
             VisibleRows = verified + traces,
         };

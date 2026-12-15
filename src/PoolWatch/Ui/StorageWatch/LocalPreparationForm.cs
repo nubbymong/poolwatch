@@ -9,6 +9,7 @@ internal sealed partial class LocalPreparationForm : WizardWindow
 {
     private readonly IPreparationSession _session;
     private readonly Func<string, string> _name;
+    private readonly Func<string, string?>? _behaviour;
     private readonly Func<FeedbackBundle, string?>? _save;
     private readonly PreparationAnnouncements _announcements = new();
     private readonly System.Windows.Forms.Timer _refresh = new() { Interval = 250 };
@@ -30,10 +31,12 @@ internal sealed partial class LocalPreparationForm : WizardWindow
     private Guid? _displayedRun;
 
     public LocalPreparationForm(IPreparationSession session, Func<string, string>? name = null,
-        Func<FeedbackBundle, string?>? save = null, PreparationWindowSize? size = null, float text = 1f) : base(text)
+        Func<FeedbackBundle, string?>? save = null, PreparationWindowSize? size = null, float text = 1f,
+        Func<string, string?>? behaviour = null) : base(text)
     {
         _session = session;
         _name = name ?? (id => id);
+        _behaviour = behaviour;
         _save = save;
         _size = size ?? new();
         Text = "Storage Watch  ·  AI Dev Companion";
@@ -85,7 +88,7 @@ internal sealed partial class LocalPreparationForm : WizardWindow
     private void ResizeInsideScreen(Size target)
     {
         if (WindowState != FormWindowState.Normal) return;
-        Rectangle area = Screen.FromRectangle(Bounds).WorkingArea;
+        Rectangle area = Visible || FittedArea.IsEmpty ? Screen.FromRectangle(Bounds).WorkingArea : FittedArea;
         Size frame = SizeFromClientSize(Size.Empty);
         var size = SetupWindowFit.Client(target, frame, area);
         ClientSize = size;

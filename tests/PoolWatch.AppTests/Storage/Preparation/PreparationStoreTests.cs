@@ -64,6 +64,23 @@ public sealed class PreparationStoreTests : IDisposable
     }
 
     [Fact]
+    public void AFailedStopWriteCannotRestoreAnEarlierRunningPermission()
+    {
+        var store = Open();
+        store.Load();
+        var paused = Paused();
+        var running = paused with { Status = PreparationStatus.Running, Pause = PreparationPause.None };
+        Assert.True(store.Save(running));
+        using (File.Open(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(store.Save(paused));
+        var restarted = Open();
+        Assert.Equal(PreparationLoad.Corrupt, restarted.Load().State);
+        Assert.False(restarted.Save(running));
+        Assert.True(restarted.Save(running with { RunId = Guid.NewGuid() }, replaceCorrupt: true));
+        Assert.Equal(PreparationLoad.Saved, Open().Load().State);
+    }
+
+    [Fact]
     public void RefusesUnknownMissingDuplicateAndOversizeDataWithoutRestoringConsent()
     {
         var store = Open();
@@ -71,7 +88,8 @@ public sealed class PreparationStoreTests : IDisposable
         Assert.True(store.Save(Paused()));
         string valid = File.ReadAllText(store.FilePath);
         foreach (string malformed in new[] { "{}", "{\"version\":1," + valid[1..], "{\"extra\":0," + valid[1..],
-            valid.Replace("\"entries\":300", "\"entries\":-1"), new string('x', 262145) })
+            valid.Replace("\"entries\":300", "\"entries\":-1"), valid.Replace("\"reservedMs\":0,", ""),
+            valid.Replace("\"inFlight\":[],", ""), new string('x', 262145) })
         {
             File.WriteAllText(store.FilePath, malformed);
             var load = Open().Load();

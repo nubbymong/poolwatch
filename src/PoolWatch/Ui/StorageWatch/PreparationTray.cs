@@ -48,11 +48,12 @@ internal sealed class PreparationTray : IDisposable
     public LocalPreparationForm Viewer()
     {
         HoldUpdates();
-        return new(_runner, Name, preview => PreparationFeedback.Save(_paths, preview), _size);
+        return new(_runner, id => Tool(id)?.DisplayName ?? "Coding tool",
+            preview => PreparationFeedback.Save(_paths, preview), _size, behaviour: id => Tool(id)?.TemporaryBehaviour);
     }
 
-    private string Name(string id) => _runner.Snapshot.Run is { } run
-        ? _work.HarnessDisplay(run).FirstOrDefault(h => h.Id == id)?.DisplayName ?? "Coding tool" : "Coding tool";
+    private PreparationHarnessDisplay? Tool(string id) => _runner.Snapshot.Run is { } run
+        ? _work.HarnessDisplay(run).FirstOrDefault(h => h.Id == id) : null;
 
     // Use the existing sampler and its saturation detector. Never run a second system probe.
     internal static LivePicture Load(long? tick, long now, double seconds, bool saturated) =>

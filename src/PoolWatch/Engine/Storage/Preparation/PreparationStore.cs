@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Win32.SafeHandles;
 using PoolWatch.Core.Storage.Preparation;
 using PoolWatch.Native;
@@ -24,7 +25,20 @@ internal sealed class PreparationStore : IPreparationStore
     private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Strict)
     {
         MaxDepth = 12, PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        RespectRequiredConstructorParameters = true
+        RespectRequiredConstructorParameters = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers =
+            {
+                info =>
+                {
+                    // A truncated checkpoint must never acquire default values that permit more work.
+                    if (info.Kind != JsonTypeInfoKind.Object) return;
+                    foreach (var property in info.Properties)
+                        if (property.Set is not null) property.IsRequired = true;
+                }
+            }
+        }
     };
     private sealed record Envelope(int Version, string Account, Guid Installation, PreparationRun Run);
 
@@ -37,6 +51,7 @@ internal sealed class PreparationStore : IPreparationStore
     private PreparationLoad _state = PreparationLoad.Unavailable;
     internal string Baseline { get; private set; } = "";
     internal string FilePath { get; private set; } = "";
+    private string Withdrawn => FilePath + ".withdrawn";
 
     public PreparationStore(AppPaths paths) : this(paths,
         () => WindowsStorageDiscoveryReads.IsInteractiveAccount() ? Interop.CurrentUser()?.Value : null,
@@ -70,6 +85,8 @@ internal sealed class PreparationStore : IPreparationStore
                 byte[]? data = Read(FilePath, MaxBytes);
                 _stamp = Stamp(data);
                 if (!Current()) return new(_state);
+                if (Read(Withdrawn, 1) is not null || Read(Withdrawn + ".tmp", 1) is not null)
+                    return new(_state = PreparationLoad.Corrupt);
                 if (data is null) return new(_state = PreparationLoad.Pending);
                 _state = PreparationLoad.Corrupt;
                 if (data.Length is 0 or > MaxBytes) return new(_state);
@@ -88,12 +105,24 @@ internal sealed class PreparationStore : IPreparationStore
             try
             {
                 if (_state == PreparationLoad.Unavailable || (_state == PreparationLoad.Corrupt && !replaceCorrupt) ||
-                    !Current() || !run.Valid() || _stamp != Stamp(Read(FilePath, MaxBytes))) return false;
+                    !Current() || !run.Valid()) return false;
+                bool withdrawing = run.Status == PreparationStatus.Cancelled || run.Pause == PreparationPause.User;
+                // An outstanding read can lock the old file. Persist the stop decision separately
+                // before attempting replacement. Only a fresh Start can clear a failed withdrawal.
+                if (withdrawing) Replace(Withdrawn, "1");
+                else if (!replaceCorrupt && (Read(Withdrawn, 1) is not null || Read(Withdrawn + ".tmp", 1) is not null))
+                    return false;
+                if (_stamp != Stamp(Read(FilePath, MaxBytes))) return false;
                 var record = new Envelope(1, _key!, _generation!.Value, run);
                 byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(record, Json);
                 if (bytes.Length > MaxBytes) return false;
                 Replace(FilePath, Encoding.UTF8.GetString(bytes));
                 _stamp = Stamp(bytes);
+                if (withdrawing || replaceCorrupt)
+                {
+                    Remove(Withdrawn + ".tmp");
+                    Remove(Withdrawn);
+                }
                 _state = PreparationLoad.Saved;
                 return Current();
             }
@@ -116,7 +145,7 @@ internal sealed class PreparationStore : IPreparationStore
 
         // A retry is idempotent. Never acknowledge an incomplete reset. Only these exact records
         // belong to this account. User exports, reports and guard recovery are deliberately separate.
-        foreach (string path in new[] { Baseline, Baseline + ".previous", FilePath, FilePath + ".previous" })
+        foreach (string path in new[] { Baseline, Baseline + ".previous", FilePath, FilePath + ".previous", Withdrawn })
         {
             if (!Current()) return false;
             Remove(path + ".tmp");

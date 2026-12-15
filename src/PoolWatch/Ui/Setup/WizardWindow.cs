@@ -35,6 +35,9 @@ internal abstract class WizardWindow : Form
 
     internal void FitTo(Rectangle area, Rectangle? over = null)
     {
+        // Drop the previous display's lower bound before measuring a resizable window again.
+        if (FormBorderStyle == FormBorderStyle.Sizable) MinimumSize = Size.Empty;
+        FittedArea = area;
         // WinForms can retain the requested client size after clamping the outer window.
         var frame = SizeFromClientSize(Size.Empty);
         ClientSize = SetupWindowFit.Client(PreferredClient, frame, area);
@@ -44,6 +47,7 @@ internal abstract class WizardWindow : Form
         OnFitted();
     }
 
+    protected Rectangle FittedArea { get; private set; }
     protected virtual void OnFitted() { }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)

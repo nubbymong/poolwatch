@@ -30,6 +30,41 @@ public sealed class LocalPreparationFormTests
     [Theory]
     [InlineData(1f)]
     [InlineData(2f)]
+    public void ReportFitsAgainOnASmallerDisplayAndBackRestoresTheOverview(float scale)
+    {
+        var session = new Session();
+        using var form = new LocalPreparationForm(session, text: scale);
+        form.FitTo(new Rectangle(0, 0, 1500, 980));
+        var run = PreparationRun.Begin(Guid.NewGuid(), DateTimeOffset.UnixEpoch, "2026-01-01.1", new string('a', 64),
+            [new("marker", PreparationPhase.Markers, 3, "Repository")]);
+        session.Set(run with
+        {
+            Status = PreparationStatus.Measured, Completed = DateTimeOffset.UnixEpoch,
+            Machine = new([], false), Phase = PreparationPhase.Compose, Entries = 3,
+            Results = [new("marker", 'D', RootStatus.Partial, RootReason.Denied,
+                PreparationLimit.Depth, 3, null, 1, true, 1, 0, 0, 1)]
+        });
+        form.FitTo(new Rectangle(0, 0, 762, 512));
+        Assert.True(form.Width <= 762 && form.Height <= 512);
+        Size before = form.ClientSize;
+        void Click(string text)
+        {
+            var control = Assert.Single(All(form).OfType<Button>(), b => b.Text == text);
+            typeof(Control).GetMethod("OnClick", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!.Invoke(control, [EventArgs.Empty]);
+        }
+        Click("Marker details");
+        Assert.Contains(All(form), c => c.Text.Contains("D:") && c.Text.Contains("marker"));
+        Assert.Contains(All(form), c => c.Text.Contains("administrator"));
+        Click("Back");
+        Assert.Equal(before, form.ClientSize);
+        Assert.Contains(All(form), c => c.Text == "Environment overview");
+        Assert.Equal(0, session.Calls);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2f)]
     public void ExplanationIsPassiveAndTheFooterRemainsReachable(float scale)
     {
         var session = new Session();

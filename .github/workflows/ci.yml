@@ -935,7 +935,7 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac   # v1.2.0-rc.1 and the like
           notes=()
           if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
-            notes=(--notes '**Installing or reinstalling this beta resets Storage Watch** for each Windows account when it next opens Storage Watch. This clears saved setup, inventory, usage answers and agent reviews. Memory Watch settings, recorded changes and reports stay in place.')
+            notes=(--notes '**Installing or reinstalling this beta resets Storage Watch** for each Windows account when AI Dev Companion next starts. This clears saved setup, progress, inventory and previous reviews. Memory Watch settings, recorded changes and reports stay in place.')
           fi
           # A re-run for a tag that already has a release replaces its files.
           gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "AI Dev Companion $GITHUB_REF_NAME" --generate-notes "${notes[@]}" --verify-tag $prerelease \
