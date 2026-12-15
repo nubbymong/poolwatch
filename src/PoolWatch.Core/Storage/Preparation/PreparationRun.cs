@@ -47,11 +47,13 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
             0, 0, PreparationLimit.None, [], []);
 
     // An interrupted root has no committed contribution. Charge its reserved allowance before retrying.
-    public PreparationRun Recover() => !ObservingFacts && InFlight.Length == 0 ? this : this with
+    public PreparationRun Recover(PreparationLimit limit = PreparationLimit.Interrupted) => !ObservingFacts && InFlight.Length == 0 ? this : this with
     {
         Entries = Entries + ReservedEntries, ActiveMs = ActiveMs + ReservedMs,
         UnobservedEntries = UnobservedEntries + ReservedEntries, UnobservedMs = UnobservedMs + ReservedMs,
         ObservingFacts = false,
+        Results = [.. Results, .. InFlight.Select(id => RootResult.Skip(id, RootReason.Interrupted) with
+            { Status = RootStatus.Interrupted, Limit = limit })],
         InFlight = [], ReservedEntries = 0, ReservedMs = 0
     };
 
@@ -70,7 +72,9 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
             UnobservedEntries < 0 || UnobservedEntries > Entries || UnobservedMs < 0 || UnobservedMs > ActiveMs ||
             (ObservingFacts && (InFlight.Length != 0 || Phase is not (PreparationPhase.Drives or PreparationPhase.Harnesses))) ||
             (!ObservingFacts && InFlight.Length == 0 && (ReservedMs != 0 || ReservedEntries != 0)) ||
-            ((ObservingFacts || InFlight.Length > 0) && Status != PreparationStatus.Running))
+            (Status == PreparationStatus.Running && Phase == PreparationPhase.Consistency) ||
+            ((ObservingFacts || InFlight.Length > 0) && (Status != PreparationStatus.Running ||
+                Entries < 2_000_000 && ReservedEntries == 0 || ActiveMs < 60_000 && ReservedMs == 0)))
             return false;
 
         var remaining = new HashSet<string>(StringComparer.Ordinal);
@@ -92,10 +96,11 @@ public sealed record PreparationRun(Guid RunId, DateTimeOffset Started, string R
         foreach (var root in Results)
         {
             if (root is null || !remaining.Remove(root.Id) || !Enum.IsDefined(root.Status) || !Enum.IsDefined(root.Reason) ||
-                !Enum.IsDefined(root.Limit) || root.Status is RootStatus.Pending or RootStatus.Interrupted ||
+                !Enum.IsDefined(root.Limit) || root.Status == RootStatus.Pending ||
                 root.Drive is { } drive && !char.IsAsciiLetterUpper(drive) ||
                 root.ActiveMs is < 0 or > 60_000 || root.Entries is < 0 or > 2_000_000 ||
-                root.Status == RootStatus.Skipped && (root.Bytes is not null || root.Markers is not null) ||
+                (root.Status is RootStatus.Skipped or RootStatus.Interrupted) && (root.Bytes is not null || root.Markers is not null) ||
+                root.Status == RootStatus.Interrupted && (root.Reason != RootReason.Interrupted || root.Limit == PreparationLimit.None || root.Entries != 0) ||
                 root.Bytes < 0 || root.Markers is < 0 or > 2_000_000 || root.SkippedLinks < 0 || root.OfflineEntries < 0 ||
                 !ValidLargestSeen(root))
                 return false;

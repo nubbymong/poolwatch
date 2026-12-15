@@ -153,9 +153,27 @@ public sealed class PreparationStoreTests : IDisposable
         Assert.Equal(1050, recovered.ActiveMs);
         Assert.Equal(300, recovered.Coverage.Entries);
         Assert.Equal(300, recovered.Coverage.ActiveMs);
-        Assert.Equal(42, Assert.Single(recovered.Results).Bytes);
+        Assert.Equal(42, Assert.Single(recovered.Results, root => root.Id == "example").Bytes);
+        Assert.Equal(RootStatus.Interrupted, Assert.Single(recovered.Results, root => root.Id == "next").Status);
+        Assert.Equal(1, recovered.Coverage.Interrupted);
+        Assert.True(recovered.Valid());
         Assert.Equal(recovered, recovered.Recover());
     }
 
+    [Fact]
+    public void Running_checkpoint_requires_live_reservations_and_a_measurement_phase()
+    {
+        var dispatched = Paused() with
+        {
+            Status = PreparationStatus.Running, Pause = PreparationPause.None, Phase = PreparationPhase.Caches,
+            InFlight = ["example"], ReservedEntries = 10, ReservedMs = 100
+        };
+        Assert.True(dispatched.Valid());
+        Assert.False((dispatched with { ReservedEntries = 0 }).Valid());
+        Assert.False((dispatched with { ReservedMs = 0 }).Valid());
+        Assert.False((dispatched with { Phase = PreparationPhase.Consistency }).Valid());
+        Assert.True((dispatched with { Entries = Budget.MaxEntries, ReservedEntries = 0 }).Valid());
+        Assert.True((dispatched with { ActiveMs = Budget.MaxActiveMs, ReservedMs = 0 }).Valid());
+    }
     public void Dispose() => Directory.Delete(_root, true);
 }

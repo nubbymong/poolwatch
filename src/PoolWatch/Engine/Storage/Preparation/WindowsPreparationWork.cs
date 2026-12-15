@@ -48,7 +48,7 @@ internal sealed partial class WindowsPreparationWork(
             if (path is not null) Device(Drive(path));
         var locations = policy.Build(section.Roots, Device);
         var selected = locations.Values.Where(location => location.Rule.Purpose != PreparationPurpose.Marker &&
-            (location.Rule.Base != PreparationBase.ApprovedCacheOverride || location.Path is not null))
+            (location.Rule.Base != PreparationBase.ApprovedCacheOverride || location.OverrideConfigured))
             .Select(location => new Binding(Plan(location.Rule), location))
             .OrderBy(binding => binding.Plan.Phase).ThenBy(binding => binding.Plan.Id, StringComparer.Ordinal).ToArray();
         var plan = selected.Select(binding => binding.Plan).ToArray();

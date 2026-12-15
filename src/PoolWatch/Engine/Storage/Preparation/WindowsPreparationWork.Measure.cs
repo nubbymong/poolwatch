@@ -25,11 +25,13 @@ internal sealed partial class WindowsPreparationWork
         var volume = facts.Volumes.FirstOrDefault(item => item.DriveLetter == drive);
         if (volume is null) return RootResult.Skip(root.Id, RootReason.Unavailable, drive);
         if (volume.DriveKind != PreparationDriveKind.Fixed) return RootResult.Skip(root.Id, RootReason.Unsafe, drive);
+        if (location.Rule.Purpose == PreparationPurpose.DiskImage)
+            return volume.FileSystem == PreparationFileSystem.Unknown
+                ? RootResult.Skip(root.Id, RootReason.Unsupported, drive)
+                : MeasureImages(state.Metadata, root.Id, drive, location, budget, stop);
+
         if (location.Rule.Purpose != PreparationPurpose.Repository && volume.Sizing == PreparationVolumeSizing.NotMeasured)
             return RootResult.Skip(root.Id, RootReason.Unsupported, drive);
-
-        if (location.Rule.Purpose == PreparationPurpose.DiskImage)
-            return MeasureImages(state.Metadata, root.Id, volume, location, budget, stop);
         if (path.Contains('*'))
             return MeasureWildcard(state, root, volume, location, budget, stop);
         if (location.WildcardExclusion && location.Nested.Contains(path, StringComparer.OrdinalIgnoreCase))
@@ -41,17 +43,17 @@ internal sealed partial class WindowsPreparationWork
             : measured;
     }
 
-    private static RootResult MeasureImages(IPreparationMetadataSource source, string id, PreparationVolumeFact volume,
+    private static RootResult MeasureImages(IPreparationMetadataSource source, string id, char drive,
         PreparedLocation location, Budget budget, CancellationToken stop)
     {
         string path = location.Path!;
-        var total = new Measurement(id, volume.DriveLetter, budget);
+        var total = new Measurement(id, drive, budget);
         var ids = new HashSet<ulong>();
         DirectoryReadResult read;
         if (path.Contains('*'))
         {
             read = source.ReadPattern(location.ApprovedBase!, path, PreparationEntryKind.File,
-                (_, entry) => Add(entry.Attributes, entry.Length, entry.AllocationSize, entry.FileId, entry.HasInvalidSize),
+                (_, entry) => Add(entry.Attributes, entry.Length, entry.FileId, entry.HasInvalidSize),
                 total.Checkpoint, stop);
         }
         else
@@ -59,25 +61,25 @@ internal sealed partial class WindowsPreparationWork
             var found = source.ReadExact(location.ApprovedBase!, path, PreparationEntryKind.File, total.Checkpoint, stop);
             read = found.Read;
             if (found.Entry is { } entry)
-                Add(entry.Attributes, entry.Length, entry.AllocationSize, entry.FileId, entry.HasInvalidSize);
+                Add(entry.Attributes, entry.Length, entry.FileId, entry.HasInvalidSize);
         }
 
         stop.ThrowIfCancellationRequested();
         total.Record(read);
         return total.Result();
 
-        void Add(FileAttributes attributes, long length, long allocation, ulong fileId, bool invalid)
+        void Add(FileAttributes attributes, long length, ulong fileId, bool invalid)
         {
             if ((attributes & FileAttributes.ReparsePoint) != 0) { total.Links++; return; }
             if ((attributes & EntryRef.OfflineOrRecall) != 0) { total.Offline++; return; }
             if ((attributes & FileAttributes.Directory) != 0) { total.Note(RootReason.Unsafe); return; }
             if (fileId != 0 && !ids.Add(fileId)) return;
-            if (invalid || FileSystemSizes.Observed(volume, length, allocation) is not { } size)
+            if (invalid || length < 0)
             {
                 total.Note(RootReason.InvalidLength);
                 return;
             }
-            total.AddBytes(size);
+            total.AddBytes(length);
         }
     }
 

@@ -1,10 +1,11 @@
+using System.Runtime.ExceptionServices;
 using PoolWatch.Core.Storage.Preparation;
 
 namespace PoolWatch.Engine.Storage.Preparation;
 
 internal enum LivePicture { Conservative, Ready, Busy }
 internal enum PreparationProblem { None, Loading, Unavailable, Corrupt, Knowledge, Changed, Save, Read }
-internal sealed record PreparationSnapshot(PreparationRun? Run, PreparationProblem Problem, bool Working);
+internal sealed record PreparationSnapshot(PreparationRun? Run, PreparationProblem Problem, bool Working, bool Draining = false);
 internal sealed record PreparationScope(string Revision, string Digest, string ScopeDigest, RootPlan[] Plan);
 
 /// <summary>Per-run capabilities. A future host can drive the same commands without owning a window.</summary>
@@ -36,6 +37,7 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
     private readonly Lock _gate = new();
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private Task _current = Task.CompletedTask;
+    private Task _operation = Task.CompletedTask;
     private volatile PreparationSnapshot _snapshot = new(null, PreparationProblem.Loading, false);
     private CancellationTokenSource? _stop;
     private volatile PreparationPause _pause;
@@ -55,17 +57,21 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
     {
         lock (_gate)
         {
-            return !_disposed && _current.IsCompleted && _snapshot.Run is { Finished: true } run &&
-                (run.Status == PreparationStatus.Checked ||
-                 Commit(run with { Status = PreparationStatus.Checked, Phase = PreparationPhase.Consistency }, working: false));
+            return !_disposed && ReportAvailable && _snapshot.Problem == PreparationProblem.None &&
+                _snapshot.Run is { Finished: true } run && (run.Status == PreparationStatus.Checked ||
+                    Commit(run with { Status = PreparationStatus.Checked, Phase = PreparationPhase.Consistency }, working: false,
+                        allowStopped: _snapshot.Draining, draining: _snapshot.Draining));
         }
     }
+
+    private bool ReportAvailable => _current.IsCompleted ||
+        _snapshot is { Working: false, Draining: true, Run: { Finished: true } };
 
     public bool Acknowledge(Guid id, bool reportOpen)
     {
         lock (_gate)
         {
-            if (_disposed || !_current.IsCompleted || _snapshot.Problem != PreparationProblem.None ||
+            if (_disposed || !ReportAvailable || _snapshot.Problem != PreparationProblem.None ||
                 _snapshot.Run is not { } run || run.RunId != id) return false;
             var next = run switch
             {
@@ -74,7 +80,8 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                 { Finished: true, NotifiedComplete: false } => run with { NotifiedComplete = true },
                 _ => null
             };
-            return next is not null && Commit(next, working: false) && !reportOpen;
+            return next is not null && Commit(next, working: false,
+                allowStopped: _snapshot.Draining, draining: _snapshot.Draining) && !reportOpen;
         }
     }
 
@@ -108,7 +115,7 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
     {
         lock (_gate)
         {
-            if (_disposed || !_current.IsCompleted) return _current;
+            if (_disposed || !_current.IsCompleted) return _operation;
             var before = _snapshot;
             if (initialise && before.Problem != PreparationProblem.Loading) return _current;
             if (!initialise && before.Problem is PreparationProblem.Loading or PreparationProblem.Unavailable) return _current;
@@ -119,7 +126,9 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
             _stop = new();
             var token = _stop.Token;
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _current = completion.Task;
+            var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _operation = completion.Task;
+            _current = drained.Task;
             Publish(before with { Working = true });
             new Thread(() =>
             {
@@ -128,7 +137,7 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                 {
                     ProcessSlot.Wait(token);
                     held = true;
-                    Execute(before, initialise, start, token);
+                    Execute(before, initialise, start, token, completion);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
                 catch (Exception)
@@ -143,16 +152,19 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                     {
                         if (_snapshot.Run is { Status: PreparationStatus.Running } run && token.IsCancellationRequested &&
                             _snapshot.Problem != PreparationProblem.Save) EndInterrupted(run.Recover());
-                        if (_snapshot.Working) Publish(_snapshot with { Working = false });
+                        drained.TrySetResult();
+                        if (_snapshot.Working || _snapshot.Draining)
+                            Publish(_snapshot with { Working = false, Draining = false });
                         completion.TrySetResult();
                     }
                 }
             }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Local Preparation" }.Start();
-            return _current;
+            return _operation;
         }
     }
 
-    private void Execute(PreparationSnapshot before, bool initialise, bool start, CancellationToken token)
+    private void Execute(PreparationSnapshot before, bool initialise, bool start, CancellationToken token,
+        TaskCompletionSource completion)
     {
         if (initialise)
         {
@@ -204,6 +216,21 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
         bool space = true, saveFailed = false, pressure = false;
         var renew = new Lock();
         Budget? allowance = null;
+        long observedEntries = run.Entries - run.UnobservedEntries;
+        long unobservedTimeBeforeStart = run.UnobservedMs;
+        long observedThrough = run.ActiveMs;
+        long factsStartedAt = 0;
+
+        void Capture(Budget active, bool observeTime = false)
+        {
+            long entries = active.Entries, ms = active.ElapsedMs;
+            if (observeTime) observedThrough = ms;
+            run = run with
+            {
+                Entries = entries, ActiveMs = ms, UnobservedEntries = entries - observedEntries,
+                UnobservedMs = unobservedTimeBeforeStart + ms - observedThrough
+            };
+        }
         bool Room()
         {
             lock (renew)
@@ -226,18 +253,24 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                      run.Entries + run.ReservedEntries == Budget.MaxEntries) &&
                     (ms + Budget.BatchMs < run.ActiveMs + run.ReservedMs ||
                      run.ActiveMs + run.ReservedMs == Budget.MaxActiveMs)) return true;
+                Capture(allowance);
                 run = run with
                 {
-                    Entries = entries, ActiveMs = ms, ReservedEntries = Math.Min(65_536, Budget.MaxEntries - entries),
-                    ReservedMs = Math.Min(2_000, Budget.MaxActiveMs - ms)
+                    ReservedEntries = Math.Min(65_536, Budget.MaxEntries - run.Entries),
+                    ReservedMs = Math.Min(2_000, Budget.MaxActiveMs - run.ActiveMs)
                 };
                 saveFailed = !Commit(run);
                 return !saveFailed;
             }
         }
-        var budget = allowance = new Budget(run.Entries, run.ActiveMs, headroom: Room, token: token);
+        long started = _time.GetTimestamp();
+        var budget = allowance = new Budget(run.Entries, run.ActiveMs,
+            clock: () => (long)_time.GetElapsedTime(started).TotalMilliseconds, headroom: Room, token: token);
+        using var deadline = _time.CreateTimer(_ => Expire(token, budget, completion), null,
+            TimeSpan.FromMilliseconds(Budget.MaxActiveMs - budget.ElapsedMs), Timeout.InfiniteTimeSpan);
         bool BeginFacts()
         {
+            factsStartedAt = budget.Entries;
             run = run with
             {
                 ObservingFacts = true, ReservedEntries = Math.Min(65_536, Budget.MaxEntries - run.Entries),
@@ -247,16 +280,17 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
         }
         void EndFacts()
         {
-            run = run with { Entries = budget.Entries, ActiveMs = budget.ElapsedMs, ObservingFacts = false,
-                ReservedEntries = 0, ReservedMs = 0 };
+            observedEntries += budget.Entries - factsStartedAt;
+            Capture(budget, observeTime: true);
+            run = run with { ObservingFacts = false, ReservedEntries = 0, ReservedMs = 0 };
         }
         if (run.Machine is null && budget.TryTake(0))
         {
             if (!BeginFacts()) return;
             var machine = work.Drives(token);
-            EndFacts();
             if (budget.TryTake(0))
             {
+                EndFacts();
                 run = run with { Machine = machine, Phase = PreparationPhase.Harnesses, ActiveMs = budget.ElapsedMs };
                 if (!Commit(run)) return;
             }
@@ -266,15 +300,15 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
             if (!BeginFacts()) return;
             var tools = work.Harnesses(budget, token);
             if (saveFailed) return;
-            EndFacts();
             if (budget.TryTake(0))
             {
+                EndFacts();
                 run = run with { Harnesses = tools, Entries = budget.Entries, ActiveMs = budget.ElapsedMs,
                     Phase = PreparationPhase.Temporary };
                 if (!Commit(run)) return;
             }
         }
-        var done = run.Results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var done = run.Results.Where(r => r.Status != RootStatus.Interrupted).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var phase in run.Plan.Where(p => !done.Contains(p.Id)).GroupBy(p => p.Phase))
         {
             var pending = new Queue<RootPlan>(phase);
@@ -284,78 +318,153 @@ internal sealed class PreparationRunner(IPreparationStore store, IPreparationWor
                 if (picture == LivePicture.Busy) { WaitForPressure(run); return; }
                 RootPlan[] wave = picture == LivePicture.Ready && pending.Count > 1
                     ? [pending.Dequeue(), pending.Dequeue()] : [pending.Dequeue()];
+                string[] claimed = wave.Select(p => p.Id).ToArray();
                 run = run with
                 {
-                    Phase = phase.Key, InFlight = wave.Select(p => p.Id).ToArray(),
+                    Phase = phase.Key, InFlight = claimed,
+                    Results = run.Results.Where(result => !claimed.Contains(result.Id, StringComparer.Ordinal)).ToArray(),
                     Conservative = run.Conservative || picture != LivePicture.Ready,
                     ReservedEntries = Math.Min(65_536, Budget.MaxEntries - run.Entries),
                     ReservedMs = Math.Min(2_000, Budget.MaxActiveMs - run.ActiveMs)
                 };
                 if (!Commit(run)) return;
-                var results = MeasureWave(wave, run.Machine!, budget, token);
-                if (saveFailed) return;
-                run = run with { Entries = budget.Entries, ActiveMs = budget.ElapsedMs,
-                    InFlight = [], ReservedEntries = 0, ReservedMs = 0 };
+                long waveEntries = budget.Entries, priorObserved = observedEntries;
+                MeasureWave(wave, run.Machine!, budget, token, CommitRoot);
+                if (saveFailed || token.IsCancellationRequested) return;
                 if (!budget.TryTake(0)) break;
-                run = run with { Results = [.. run.Results, .. results] };
-                if (!Commit(run)) return;
+
+                void CommitRoot(RootPlan plan, RootResult result)
+                {
+                    lock (renew)
+                    {
+                        if (saveFailed || token.IsCancellationRequested || budget.Stopped || budget.ElapsedMs >= Budget.MaxActiveMs)
+                            return;
+                        long available = budget.Entries - waveEntries - (observedEntries - priorObserved);
+                        if (result.Id != plan.Id || result.Entries < 0 || result.Entries > available)
+                            result = RootResult.Skip(plan.Id, RootReason.Failed);
+                        observedEntries += result.Entries;
+                        Capture(budget, observeTime: true);
+                        run = run with { InFlight = run.InFlight.Where(id => id != plan.Id).ToArray(),
+                            Results = [.. run.Results, result] };
+                        run = run with
+                        {
+                            ReservedEntries = run.InFlight.Length == 0 ? 0 : Math.Min(65_536, Budget.MaxEntries - run.Entries),
+                            ReservedMs = run.InFlight.Length == 0 ? 0 : Math.Min(2_000, Budget.MaxActiveMs - run.ActiveMs)
+                        };
+                        saveFailed = !Commit(run);
+                    }
+                }
             }
             if (budget.Stopped) break;
         }
         token.ThrowIfCancellationRequested();
         if (saveFailed) return;
-        if (pressure) { WaitForPressure(run); return; }
+        if (budget.ElapsedMs >= Budget.MaxActiveMs) budget.TryTake(0);
+        Capture(budget, observeTime: !budget.Stopped);
         if (budget.Stopped)
         {
-            done = run.Results.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
-            run = run with
-            {
-                Machine = run.Machine ?? new([], true), Limit = budget.StopReason,
-                Results = [.. run.Results, .. run.Plan.Where(p => !done.Contains(p.Id))
-                    .Select(p => RootResult.Skip(p.Id, RootReason.Limit) with { Limit = budget.StopReason })]
-            };
+            // The workers returned, so the remaining reservation can be dropped. Their reported
+            // but uncommitted observations remain charged outside measured coverage.
+            run = (run with { ReservedEntries = 0, ReservedMs = 0 }).Recover(
+                pressure ? PreparationLimit.Interrupted : budget.StopReason);
+            if (pressure) { WaitForPressure(run); return; }
+            run = MarkLimit(run, budget.StopReason);
         }
-        run = run with { Phase = PreparationPhase.Compose, ActiveMs = budget.ElapsedMs, Entries = budget.Entries };
+        run = run with { Phase = PreparationPhase.Compose };
         if (!Commit(run) || token.IsCancellationRequested) return;
-        var completed = _time.GetUtcNow();
-        Commit(run with { Status = PreparationStatus.Measured, Completed = completed < run.Started ? run.Started : completed }, working: false);
+        Commit(Finish(run), working: false);
     }
 
-    private RootResult[] MeasureWave(RootPlan[] wave, PreparationMachineFacts machine, Budget budget, CancellationToken token)
+    private void Expire(CancellationToken token, Budget budget, TaskCompletionSource completion)
     {
-        var results = new RootResult[wave.Length];
-        void Measure(int i)
+        lock (_gate)
         {
-            try { results[i] = work.Measure(wave[i], machine, budget, token); }
-            catch (Exception) { results[i] = RootResult.Skip(wave[i].Id, RootReason.Failed); }
+            if (_disposed || token.IsCancellationRequested || _stop is not { } stop || stop.Token != token ||
+                _snapshot is not { Problem: PreparationProblem.None, Run: { Status: PreparationStatus.Running } run })
+                return;
+
+            // Keep the worker's process slot until it drains. Cancellation rejects later worker commits.
+            var priorLimit = budget.StopReason;
+            _ = stop.CancelAsync();
+            try
+            {
+                var limit = priorLimit == PreparationLimit.None ? PreparationLimit.Time : priorLimit;
+                var partial = run.Recover(limit) with
+                {
+                    ActiveMs = Budget.MaxActiveMs,
+                    UnobservedMs = run.UnobservedMs + Budget.MaxActiveMs - run.ActiveMs
+                };
+                Commit(Finish(MarkLimit(partial, limit)), working: false, allowStopped: true, draining: true);
+            }
+            catch (Exception)
+            {
+                Publish(new(_snapshot.Run, PreparationProblem.Save, false, Draining: true));
+            }
+            finally { completion.TrySetResult(); }
         }
-        if (wave.Length == 1) Measure(0);
+    }
+
+    private static PreparationRun MarkLimit(PreparationRun run, PreparationLimit limit)
+    {
+        var decided = run.Results.Select(root => root.Id).ToHashSet(StringComparer.Ordinal);
+        return run with
+        {
+            Machine = run.Machine ?? new([], true), Limit = limit,
+            Results = [.. run.Results, .. run.Plan.Where(root => !decided.Contains(root.Id))
+                .Select(root => RootResult.Skip(root.Id, RootReason.Limit) with { Limit = limit })]
+        };
+    }
+
+    private PreparationRun Finish(PreparationRun run)
+    {
+        var completed = _time.GetUtcNow();
+        return run with { Status = PreparationStatus.Measured, Phase = PreparationPhase.Compose,
+            Completed = completed < run.Started ? run.Started : completed };
+    }
+
+    private void MeasureWave(RootPlan[] wave, PreparationMachineFacts machine, Budget budget, CancellationToken token,
+        Action<RootPlan, RootResult> commit)
+    {
+        ExceptionDispatchInfo? failure = null;
+        void Measure(RootPlan root)
+        {
+            if (token.IsCancellationRequested || budget.Stopped) return;
+            RootResult result;
+            try { result = work.Measure(root, machine, budget, token); }
+            catch (Exception) { result = RootResult.Skip(root.Id, RootReason.Failed); }
+            try { commit(root, result); }
+            catch (Exception error) { Interlocked.CompareExchange(ref failure, ExceptionDispatchInfo.Capture(error), null); }
+        }
+        if (wave.Length == 1) Measure(wave[0]);
         else
         {
-            var second = new Thread(() => Measure(1)) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
+            var second = new Thread(() => Measure(wave[1])) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
             second.Start();
-            try { Measure(0); }
+            try { Measure(wave[0]); }
             finally { second.Join(); }
         }
-        return results;
+        failure?.Throw();
     }
 
     private void WaitForPressure(PreparationRun run) => Commit(run with
-        { Status = PreparationStatus.Paused, Pause = PreparationPause.Pressure, PausedAt = _time.GetUtcNow() }, working: false);
+        { Status = PreparationStatus.Paused, Pause = PreparationPause.Pressure, PausedAt = _time.GetUtcNow() }, working: false,
+            draining: !_current.IsCompleted);
 
     private void EndInterrupted(PreparationRun run) => Commit(run with
     {
         Status = _cancel ? PreparationStatus.Cancelled : PreparationStatus.Paused,
         Pause = _cancel ? PreparationPause.None : _pause, PausedAt = _cancel ? null : _time.GetUtcNow()
-    }, working: false, interruption: true);
+    }, working: false, allowStopped: true, draining: !_current.IsCompleted);
 
-    private bool Commit(PreparationRun run, bool working = true, bool replace = false, bool interruption = false)
+    private bool Commit(PreparationRun run, bool working = true, bool replace = false, bool allowStopped = false,
+        bool draining = false)
     {
         lock (_gate)
         {
-            if (!interruption && !_current.IsCompleted && _stop?.IsCancellationRequested == true) return false;
+            if (!allowStopped && !_current.IsCompleted && _stop?.IsCancellationRequested == true) return false;
             bool saved = store.Save(run, replace);
-            Publish(saved ? new(run, PreparationProblem.None, working) : new(_snapshot.Run, PreparationProblem.Save, false));
+            Publish(saved ? new(run, PreparationProblem.None, working, draining)
+                : new(_snapshot.Run, PreparationProblem.Save, false, draining || !_current.IsCompleted));
             return saved;
         }
     }

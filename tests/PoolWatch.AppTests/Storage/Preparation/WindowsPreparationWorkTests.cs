@@ -96,7 +96,7 @@ public sealed class WindowsPreparationWorkTests : IDisposable
         string profile = Path.Combine(scratch, "profile");
         var catalogue = Catalogue();
         var volumes = new VolumeFixture(char.ToUpperInvariant(scratch[0]));
-        var source = new InvalidImage();
+        var source = new ImageFixture(0, 0, invalid: true);
         var work = new WindowsPreparationWork(_ => catalogue,
             () => new PreparationLocations(profile, Path.Combine(scratch, "windows"), _ => null),
             () => null, volumes, _ => (source, source));
@@ -109,6 +109,56 @@ public sealed class WindowsPreparationWorkTests : IDisposable
         Assert.Equal(RootReason.InvalidLength, result.Reason);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fat_disk_image_uses_logical_length_without_a_cluster_estimate(bool geometryAvailable)
+    {
+        var catalogue = Catalogue();
+        var volumes = new VolumeFixture(char.ToUpperInvariant(scratch[0]))
+        {
+            FileSystem = "FAT32", Geometry = geometryAvailable ? (8u, 512u) : null
+        };
+        var source = new ImageFixture(11, 4096);
+        var work = new WindowsPreparationWork(_ => catalogue,
+            () => new PreparationLocations(Path.Combine(scratch, "profile"), Path.Combine(scratch, "windows"), _ => null),
+            () => null, volumes, _ => (source, source));
+        var scope = Assert.IsType<PreparationScope>(work.Pin(default));
+        var disk = catalogue.Preparation!.Roots.Single(root => root.Purpose == PreparationPurpose.DiskImage &&
+            root.Suffix.EndsWith("docker_data.vhdx", StringComparison.Ordinal));
+        var root = Assert.Single(scope.Plan, p => p.Id == disk.Id);
+        var result = work.Measure(root, work.Drives(default), new Budget(), default);
+        Assert.Equal(RootStatus.Complete, result.Status);
+        Assert.Equal(11, result.Bytes);
+    }
+
+    [Fact]
+    public void Unsupported_configured_override_remains_a_gap_while_unset_override_is_omitted()
+    {
+        var catalogue = Catalogue();
+        var volumes = new VolumeFixture(char.ToUpperInvariant(scratch[0]));
+        var source = new ImageFixture(0, 0);
+        const string rejected = @"\\example\share\pip";
+        string? configured = null;
+        var work = new WindowsPreparationWork(_ => catalogue,
+            () => new PreparationLocations(Path.Combine(scratch, "profile"), Path.Combine(scratch, "windows"),
+                name => name == "PIP_CACHE_DIR" ? configured : null), () => null, volumes, _ => (source, source));
+        var unset = Assert.IsType<PreparationScope>(work.Pin(default));
+        Assert.DoesNotContain(unset.Plan, root => root.Id == "pip:override");
+        Assert.Contains(unset.Plan, root => root.Id == "pip");
+
+        configured = rejected;
+        var unsupported = Assert.IsType<PreparationScope>(work.Pin(default));
+        Assert.NotEqual(unset.ScopeDigest, unsupported.ScopeDigest);
+        var plan = Assert.Single(unsupported.Plan, root => root.Id == "pip:override");
+        var gap = work.Measure(plan, work.Drives(default), new Budget(), default);
+        Assert.Equal(RootStatus.Skipped, gap.Status);
+        Assert.Equal(RootReason.NotApproved, gap.Reason);
+        Assert.Null(gap.Drive);
+        Assert.Null(gap.Bytes);
+        Assert.DoesNotContain("example", JsonSerializer.Serialize(unsupported) + JsonSerializer.Serialize(gap));
+        Assert.Contains(unsupported.Plan, root => root.Id == "pip");
+    }
     private static StorageInstallationCatalogue Catalogue() =>
         StorageInstallationCatalogue.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,
             StorageInstallationCatalogue.RelativePath)))!;
@@ -133,17 +183,19 @@ public sealed class WindowsPreparationWorkTests : IDisposable
 
     private sealed class VolumeFixture(char drive) : IPreparationVolumeSource
     {
+        public string FileSystem { get; init; } = "NTFS";
+        public (uint Sectors, uint Bytes)? Geometry { get; init; }
         public string Mapping { get; set; } = @"\Device\HarddiskVolume91";
         public int MachineCalls { get; private set; }
         public uint? LogicalDriveMask() { MachineCalls++; return 1u << (drive - 'A'); }
         public string? DriveMapping(char letter) => letter == drive ? Mapping : null;
         public PreparationDriveKind GetDriveType(string root) => PreparationDriveKind.Fixed;
         public PreparationVolumeCapacity? ReadCapacity(string root) => new(100_000, 50_000, 50_000);
-        public (string Name, uint Flags)? ReadFileSystem(string root) => ("NTFS", 0);
-        public (uint Sectors, uint Bytes)? ReadClusterGeometry(string root) => null;
+        public (string Name, uint Flags)? ReadFileSystem(string root) => (FileSystem, 0);
+        public (uint Sectors, uint Bytes)? ReadClusterGeometry(string root) => Geometry;
     }
 
-    private sealed class InvalidImage : IPreparationMetadataSource, IDirectorySource
+    private sealed class ImageFixture(long length, long allocation, bool invalid = false) : IPreparationMetadataSource, IDirectorySource
     {
         public IDirectoryRoot OpenRoot(string approvedRoot) => throw new InvalidOperationException("A disk image must not walk a directory");
         public DirectoryReadResult ReadPattern(string approvedRoot, string path, PreparationEntryKind kind,
@@ -156,7 +208,7 @@ public sealed class WindowsPreparationWorkTests : IDisposable
             Assert.Equal(PreparationEntryKind.File, kind);
             Assert.EndsWith("docker_data.vhdx", absolutePath, StringComparison.Ordinal);
             Assert.True(checkpoint?.Invoke(1));
-            return new(new(DirectoryReadState.Complete), new(FileAttributes.Normal, 0, 0, 0, 0, HasInvalidSize: true));
+            return new(new(DirectoryReadState.Complete), new(FileAttributes.Normal, length, allocation, 0, 0, HasInvalidSize: invalid));
         }
     }
 

@@ -29,17 +29,20 @@ public sealed record Coverage(int Attempted, int Complete, int Partial, int Skip
 {
     public static Coverage Of(IEnumerable<RootResult> roots, long entries, long activeMs, PreparationLimit limit)
     {
-        int complete = 0, partial = 0, skipped = 0, interrupted = 0;
+        int complete = 0, partial = 0, skipped = 0, interrupted = 0, unattempted = 0;
         foreach (var root in roots)
         {
             switch (root.Status)
             {
                 case RootStatus.Complete: complete++; break;
                 case RootStatus.Partial: partial++; break;
-                case RootStatus.Skipped: skipped++; break;
+                case RootStatus.Skipped:
+                    skipped++;
+                    if (root.Reason == RootReason.Limit && root.Limit != PreparationLimit.None && root.Entries == 0) unattempted++;
+                    break;
                 case RootStatus.Interrupted: interrupted++; break;
             }
         }
-        return new(complete + partial + skipped + interrupted, complete, partial, skipped, interrupted, entries, activeMs, limit);
+        return new(complete + partial + skipped + interrupted - unattempted, complete, partial, skipped, interrupted, entries, activeMs, limit);
     }
 }

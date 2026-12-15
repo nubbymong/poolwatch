@@ -3,7 +3,7 @@ using PoolWatch.Core.Storage.Preparation;
 namespace PoolWatch.Engine.Storage.Preparation;
 
 internal sealed record PreparedLocation(PreparationRoot Rule, string? Path, string? DuplicateOf, string[] Nested,
-    string? ApprovedBase = null, bool CrossCategoryOverlap = false, bool WildcardExclusion = false);
+    string? ApprovedBase = null, bool CrossCategoryOverlap = false, bool WildcardExclusion = false, bool OverrideConfigured = false);
 
 /// <summary>Expands only validated templates. These strings live solely during a run, never in a report.</summary>
 internal sealed class PreparationLocations(string profile, string windows, Func<string, string?> variable,
@@ -68,11 +68,16 @@ internal sealed class PreparationLocations(string profile, string windows, Func<
         return leaf.Equals("cache", Ignore) || leaf.EndsWith("-cache", Ignore) || leaf.Equals("caches", Ignore) ? full : null;
     }
 
-    public string? Resolve(PreparationRoot root)
+    public string? Resolve(PreparationRoot root) => Resolve(root, OverrideValue(root));
+
+    private string? OverrideValue(PreparationRoot root) =>
+        root.Base == PreparationBase.ApprovedCacheOverride && root.EnvVar is { } name ? variable(name) : null;
+
+    private string? Resolve(PreparationRoot root, string? overrideValue)
     {
         if (root.Coverage != PreparationCoverage.Planned) return null;
         if (root.Base == PreparationBase.ApprovedCacheOverride)
-            return root.EnvVar is null ? null : Override(variable(root.EnvVar), root.Suffix);
+            return Override(overrideValue, root.Suffix);
         if (root.Base == PreparationBase.SystemRoot && !root.Suffix.Equals("Temp", Ignore)) return null;
         if (Base(root.Base) is not { } folder) return null;
         if (root.Suffix.Length == 0) return root.Base == PreparationBase.UserTemp ? folder : null;
@@ -91,9 +96,10 @@ internal sealed class PreparationLocations(string profile, string windows, Func<
         var map = new Dictionary<string, PreparedLocation>(StringComparer.Ordinal);
         foreach (var rule in rules)
         {
-            string? path = Resolve(rule);
+            string? overrideValue = OverrideValue(rule);
+            string? path = Resolve(rule, overrideValue);
             string? approval = rule.Base == PreparationBase.ApprovedCacheOverride ? path : Base(rule.Base);
-            var location = new PreparedLocation(rule, path, null, [], approval);
+            var location = new PreparedLocation(rule, path, null, [], approval, OverrideConfigured: !string.IsNullOrEmpty(overrideValue));
             if (path is not null)
             {
                 char letter = char.ToUpperInvariant(path[0]);
