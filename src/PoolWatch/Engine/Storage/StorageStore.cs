@@ -196,7 +196,12 @@ internal sealed class StorageStore : IStorageStore
                 if (acknowledged is not null)
                 {
                     if (ReadSnapshot(acknowledged, receipt) is not { } snapshot) return false;
-                    if (snapshot.Bytes.Span.SequenceEqual(Encoding.ASCII.GetBytes(expected))) return true;
+                    if (snapshot.Bytes.Length != 32) return false;
+                    string recorded = Encoding.ASCII.GetString(snapshot.Bytes.Span);
+                    if (!Guid.TryParseExact(recorded, "N", out var acknowledgedGeneration) ||
+                        acknowledgedGeneration == Guid.Empty || recorded != acknowledgedGeneration.ToString("N"))
+                        return false;
+                    if (acknowledgedGeneration == generation) return true;
                 }
             }
 

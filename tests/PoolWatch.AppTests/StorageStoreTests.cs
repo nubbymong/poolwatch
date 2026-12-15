@@ -122,6 +122,33 @@ public sealed class StorageStoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("bad receipt")]
+    [InlineData("00000000000000000000000000000000")]
+    [InlineData("3E27181EC05A40969FE076AEA87AE4F1")]
+    [InlineData("3e27181e-c05a-4096-9fe0-76aea87ae4f1")]
+    [InlineData("3e27181ec05a40969fe076aea87ae4f1\n")]
+    public void ADamagedReceiptKeepsBothCheckpointsIntact(string damaged)
+    {
+        var generation = Guid.NewGuid();
+        var store = new StorageStore(_paths, Account, TestCatalogue, () => generation);
+        store.Load();
+        Assert.True(store.Save(PreviewedSnapshot()));
+        File.Copy(BaselineFile, ArchiveFile);
+        string original = File.ReadAllText(BaselineFile);
+        string receipt = BaselineFile + ".generation";
+        File.WriteAllText(receipt, damaged);
+
+        var reopened = new StorageStore(_paths, Account, TestCatalogue, () => generation);
+        Assert.Equal(StorageStep.Welcome, reopened.Load().Step);
+        Assert.True(reopened.LoadFailed);
+        Assert.False(reopened.Save(PreviewedSnapshot()));
+        Assert.Equal(original, File.ReadAllText(BaselineFile));
+        Assert.Equal(original, File.ReadAllText(ArchiveFile));
+        Assert.Equal(damaged, File.ReadAllText(receipt));
+    }
+
+    [Theory]
     [InlineData("1.2.0-beta.3", true)]
     [InlineData("1.2.0-beta.3+df919d", true)]
     [InlineData("1.2.0", false)]
@@ -140,8 +167,8 @@ public sealed class StorageStoreTests : IDisposable
     {
         const string identity = "1234567890abcdef1234567890abcdef1234567890abcdef";
         const string stamp = "20261214010203004";
-        var generation = Guid.Parse("6f606d219f504d58927d3b42dd401c81d");
-        string marker = $"6f606d219f504d58927d3b42dd401c81d\n1.2.0-beta.3\n{identity}\n{stamp}";
+        var generation = Guid.Parse("6f606d21-9f50-4d58-927d-3b42dd401c81");
+        string marker = $"{generation:N}\n1.2.0-beta.3\n{identity}\n{stamp}";
         Assert.Equal(activates ? generation : (Guid?)null,
             BetaInstallGeneration.Activated(marker, "1.2.0-beta.3", deferred: true,
                 stage => stage == stamp && stageRemains,

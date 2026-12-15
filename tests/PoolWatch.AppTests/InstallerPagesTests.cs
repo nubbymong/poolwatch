@@ -65,12 +65,16 @@ public sealed class InstallerPagesTests
     [Fact]
     public void TheBetaWarningAppearsBeforeInstallOnBothPages()
     {
-        Assert.Contains("reinstalling this beta", Entry("CustomMessages", "BetaResetWarning"));
-        Assert.Contains("each Windows account", Entry("CustomMessages", "BetaResetWarning"));
-        Assert.Contains("Memory Watch settings and reports stay as they are", Entry("CustomMessages", "BetaResetWarning"));
+        string warning = Entry("CustomMessages", "BetaResetWarning");
+        Assert.Contains("reinstalling this beta", warning);
+        Assert.Contains("investigation progress and diagnostic logs", warning);
+        Assert.Contains("each Windows account", warning);
+        Assert.Contains("AI Dev Companion starts, even in the background, or when Storage Watch next opens", warning);
+        Assert.Contains("Memory Watch settings and reports stay as they are", warning);
         foreach (string routine in new[] { "LayOutWelcomePage", "CreateReadyPage" })
             Assert.Contains("CustomMessage('BetaResetWarning')", Body(routine));
-        Assert.Contains("next time each Windows account opens Storage Watch", Entry("CustomMessages", "BetaResetFinished"));
+        Assert.Contains("AI Dev Companion starts, even in the background, or when Storage Watch next opens",
+            Entry("CustomMessages", "BetaResetFinished"));
         Assert.Equal("AI-Dev-Companion-v{#AppVersion}-setup-win-x64", Entry("Setup", "OutputBaseFilename"));
     }
 
@@ -168,6 +172,8 @@ public sealed class InstallerPagesTests
         Assert.Empty(BlocksAround("CreateReadyPage", "SafeTitle := NewLabel(SafePanel, TextLeft, ScaleY(12), PageWidth - TextLeft - ScaleX(14), " +
             "CustomMessage('ReadySafeTitle'), True, SafeColor); " +
             "SafeText := NewLabel(SafePanel, TextLeft, 0, SafeTitle.Width, CustomMessage('ReadySafeText'), False, InkColor); " +
+            "if IsBetaBuild then begin SafeTitle.Caption := CustomMessage('BetaResetTitle'); SafeTitle.AdjustHeight; " +
+            "SafeText.Caption := CustomMessage('BetaResetWarning'); end; " +
             "SafeTitle.Color := SafeBackColor; SafeText.Color := SafeBackColor;"));
         Assert.Empty(BlocksAround("CreateReadyPage", "SafePanel.Color := SafeBackColor;"));
     }

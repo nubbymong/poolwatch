@@ -3,7 +3,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using PoolWatch.Core.Changes;
+using PoolWatch.Core.Storage;
 using PoolWatch.Engine.Changes;
+using PoolWatch.Engine.Storage;
 
 namespace PoolWatch.AppTests;
 
@@ -2347,12 +2349,13 @@ public sealed class UninstallerTests
                 Log('Put back ' + Target + '.');
                 Exit;
               end;
-              if FileCopy(Aside, Target, True) then
-                How := ' as a copy: '
-              else if CreateHardLinkW(Target, Aside, 0) then
-                How := ' under a second name of the same file: '
-              else
-                How := '';
+              How := '';
+              if CompareText(Target, ExpandConstant('{app}') + '\app\' + PoolWatchName) <> 0 then
+                if FileCopy(Aside, Target, True) then
+                  How := ' as a copy: ';
+              if How = '' then
+                if CreateHardLinkW(Target, Aside, 0) then
+                  How := ' under a second name of the same file: ';
               if How <> '' then
               begin
                 Log('Put back ' + Target + How + Aside + ' is in use' + HoldersOf(Aside) + '.');
@@ -4579,8 +4582,9 @@ public sealed class UninstallerTests
         string back = Whole("PutBack");
         Assert.Contains("Result := True; if FileExists(Target) or not FileExists(Aside) then Exit; if RenameFile(Aside, Target) then begin " +
                         "Log('Put back ' + Target + '.'); Exit; end;", back);
-        Assert.Contains("if FileCopy(Aside, Target, True) then How := ' as a copy: ' else if CreateHardLinkW(Target, Aside, 0) then " +
-                        "How := ' under a second name of the same file: ' else How := '';", back);
+        Assert.Contains("How := ''; if CompareText(Target, ExpandConstant('{app}') + '\\app\\' + PoolWatchName) <> 0 then " +
+                        "if FileCopy(Aside, Target, True) then How := ' as a copy: '; if How = '' then " +
+                        "if CreateHardLinkW(Target, Aside, 0) then How := ' under a second name of the same file: ';", back);
         Assert.Contains("if How <> '' then begin Log('Put back ' + Target + How + Aside + ' is in use' + HoldersOf(Aside) + '.'); try RestartReplace(Aside, '');", back);
         Assert.Contains("else begin Result := False; try RestartReplace(Aside, Target);", back);
         Assert.Contains("if FileCopy(Link, ExpandConstant('{tmp}\\PoolWatch.lnk'), False) then LinkBefore := ExpandConstant('{tmp}\\PoolWatch.lnk')",
@@ -4657,7 +4661,7 @@ public sealed class UninstallerTests
         // PutBack says when a file is not back now: only its last branch, which leaves it to the restart.
         string back = Whole("PutBack");
         Assert.Single(Regex.Matches(back, @"Result := False;"));
-        Assert.True(back.IndexOf("Result := False;", StringComparison.Ordinal) > back.IndexOf("else if CreateHardLinkW(Target, Aside, 0) then", StringComparison.Ordinal), back);
+        Assert.True(back.IndexOf("Result := False;", StringComparison.Ordinal) > back.IndexOf("if CreateHardLinkW(Target, Aside, 0) then", StringComparison.Ordinal), back);
         // The two callers: the setup that stops setting aside (nothing new written yet), and the one that did not finish,
         // which sends every old file to the restart when any new file could not be taken back (TakeBack).
         Assert.Contains("PutAllBack(False);", Whole("SetAllAside"));
@@ -4698,6 +4702,55 @@ public sealed class UninstallerTests
     private static extern bool CreateHardLinkW(string fileName, string existingFileName, IntPtr reserved);
 
     [Fact]
+    public void AReadableHeldProgramRestoresTheGenerationAnAccountHasYetToApply()
+    {
+        // Windows allows a copy of this held file, but it would discard the file identity in the existing marker.
+        string dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "pw-generation-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            string aside = Path.Combine(dir, "PoolWatch.exe.1.old"), program = Path.Combine(dir, "PoolWatch.exe");
+            File.WriteAllText(aside, "synthetic old executable");
+            string originalIdentity = Identity(aside);
+            var generation = Guid.NewGuid();
+            const string version = "1.2.0-beta.3";
+            string marker = $"{generation:N}\n{version}\n{originalIdentity}\n-";
+            var paths = new Engine.AppPaths(Path.Combine(dir, "data"), outDir: null, secure: false);
+            const string account = "Example account awaiting a beta reset";
+            StorageStore beforeInstall = new(paths, account);
+            Assert.True(beforeInstall.Save(new StorageBaseline { Step = StorageStep.Purpose }));
+            string checkpoint = Assert.IsType<string>(beforeInstall.FilePath);
+            File.Copy(checkpoint, checkpoint + ".previous");
+
+            using (File.Open(aside, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.Throws<IOException>(() => File.Move(aside, program));
+                Assert.True(CreateHardLinkW(program, aside, IntPtr.Zero), $"error {Marshal.GetLastWin32Error()}");
+            }
+            File.Delete(aside);
+            var afterRollback = new StorageStore(paths, account, readGeneration: () =>
+                BetaInstallGeneration.Activated(marker, version, deferred: false, _ => false, () => Identity(program)));
+
+            Assert.Equal(StorageStep.Welcome, afterRollback.Load().Step);
+            Assert.False(afterRollback.LoadFailed);
+            Assert.False(File.Exists(checkpoint));
+            Assert.False(File.Exists(checkpoint + ".previous"));
+            Assert.Equal(generation.ToString("N"), File.ReadAllText(checkpoint + ".generation"));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+
+        static string Identity(string file)
+        {
+            using var handle = Engine.NoFollow.Open(file, dir: false, Engine.NoFollow.FILE_READ_ATTRIBUTES, Engine.NoFollow.ShareAll);
+            Assert.False(handle.IsInvalid);
+            var id = Engine.NoFollow.Query(handle).Id;
+            return string.Concat(new[] { id.Volume, id.Low, id.High }.Select(part => $"{(uint)part:x8}{part >> 32:x8}"));
+        }
+    }
+
+    [Fact]
     public void AnOldFileAnotherProgramSharesWithNoOneGoesBackUnderASecondName()
     {
         // PutBack, for an old file another program opened under the name it was set aside under: the rename back fails
@@ -4724,13 +4777,14 @@ public sealed class UninstallerTests
         {
             Directory.Delete(dir, true);
         }
-        // The script's order: renamed back, else copied, else given a second name; only then left for the restart.
+        // The script tries a rename, a copy where file identity is immaterial, a hard link, then a restart move.
         string back = Whole("PutBack");
         int rename = back.IndexOf("if RenameFile(Aside, Target) then", StringComparison.Ordinal);
+        int copyGuard = back.IndexOf("if CompareText(Target, ExpandConstant('{app}') + '\\app\\' + PoolWatchName) <> 0 then", StringComparison.Ordinal);
         int copy = back.IndexOf("if FileCopy(Aside, Target, True) then", StringComparison.Ordinal);
-        int link = back.IndexOf("else if CreateHardLinkW(Target, Aside, 0) then", StringComparison.Ordinal);
+        int link = back.IndexOf("if CreateHardLinkW(Target, Aside, 0) then", StringComparison.Ordinal);
         int late = back.IndexOf("RestartReplace(Aside, Target);", StringComparison.Ordinal);
-        Assert.True(rename > 0 && copy > rename && link > copy && late > link, back);
+        Assert.True(rename > 0 && copyGuard > rename && copy > copyGuard && link > copy && late > link, back);
         Assert.Equal("function CreateHardLinkW(FileName, ExistingFileName: String; Reserved: THandle): BOOL; external 'CreateHardLinkW@kernel32.dll stdcall';",
             Whole("CreateHardLinkW"));
     }
@@ -7052,7 +7106,7 @@ public sealed class UninstallerTests
         Assert.Contains(" came into use while Setup was setting the old files aside", Code());
         InE2e("' \\(in use by [^\\r\\n]*came into use while Setup was setting the old files aside'");
         Assert.Contains("Log('Put back ' + Target + How + Aside + ' is in use' + HoldersOf(Aside) + '.');", Code());
-        Assert.Contains("else if CreateHardLinkW(Target, Aside, 0) then How := ' under a second name of the same file: '", Code());
+        Assert.Contains("if How = '' then if CreateHardLinkW(Target, Aside, 0) then How := ' under a second name of the same file: '", Whole("PutBack"));
         InE2e("[regex]::Escape(\"Put back $original under a second name of the same file: $watched is in use\")");
         // The watcher: it opens the file for reading and shares it only as the step says (Read: no rename or delete), woken
         // by an oplock on the install folder, which Windows breaks as an entry there is renamed (a loop that sleeps

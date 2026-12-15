@@ -179,8 +179,8 @@ ReadySafeTitle=You stay in control
 ReadySafeText=You choose which fixes to apply. Uninstalling restores recorded changes or explains what could not be restored.
 BetaBuildVersion={#AppVersion}
 BetaResetTitle=This beta resets Storage Watch
-BetaResetWarning=Installing or reinstalling this beta clears saved Storage Watch setup, including your inventory, usage answers and agent reviews. The next time each Windows account opens Storage Watch, it starts setup again. Memory Watch settings and reports stay as they are.
-BetaResetFinished=Storage Watch starts setup again the next time each Windows account opens Storage Watch. Memory Watch settings and reports stay as they are.
+BetaResetWarning=Installing or reinstalling this beta clears Storage Watch setup, inventory, usage answers, agent reviews, investigation progress and diagnostic logs. The reset runs for each Windows account when AI Dev Companion starts, even in the background, or when Storage Watch next opens. Memory Watch settings and reports stay as they are.
+BetaResetFinished=For each Windows account, Storage Watch resets when AI Dev Companion starts, even in the background, or when Storage Watch next opens. Memory Watch settings and reports stay as they are.
 BetaResetFailed=Setup could not record the Storage Watch reset. Run this setup again before opening AI Dev Companion.
 
 [Files]
@@ -1573,9 +1573,10 @@ begin
 end;
 
 { Puts the old file Aside back in its place Target, when that is empty. One that cannot be renamed back (another program
-  opened it under its new name, without letting it be renamed) is copied back instead, or, when it cannot be read
-  either, given its name back as a second name of the same file (CreateHardLinkW, which another program's sharing does
-  not stop); either way Windows is given the name it was set aside under to delete at the next restart. Only when that
+  opened it under its new name, without letting it be renamed) is copied back when it can be read, except for the inner
+  executable, whose file identity the Storage Watch installation record needs. A file that cannot be copied gets a
+  second name (CreateHardLinkW, which another program's sharing does not stop). In either case Windows is given
+  the name it was set aside under to delete at the next restart. Only when that
   fails too is Windows given it to move back at that restart; when Windows will not take that either, it stays set aside
   and is counted (Refused). Each step is logged. False when the file is not back in its place now, so that the caller
   leaves the files that start PoolWatch for that restart too (PutAllBack). }
@@ -1591,12 +1592,13 @@ begin
     Log('Put back ' + Target + '.');
     Exit;
   end;
-  if FileCopy(Aside, Target, True) then
-    How := ' as a copy: '
-  else if CreateHardLinkW(Target, Aside, 0) then
-    How := ' under a second name of the same file: '
-  else
-    How := '';
+  How := '';
+  if CompareText(Target, ExpandConstant('{app}') + '\app\' + PoolWatchName) <> 0 then
+    if FileCopy(Aside, Target, True) then
+      How := ' as a copy: ';
+  if How = '' then
+    if CreateHardLinkW(Target, Aside, 0) then
+      How := ' under a second name of the same file: ';
   if How <> '' then
   begin
     Log('Put back ' + Target + How + Aside + ' is in use' + HoldersOf(Aside) + '.');
