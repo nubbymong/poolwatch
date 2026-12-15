@@ -39,7 +39,7 @@ public sealed class PreparationVerificationTests
     }
 
     [Fact]
-    public void C3UsesTheCommittedSizesOfExpectedRootsOverMetadataPresence()
+    public void UnknownSizeUsesCommittedMeasurementsInsteadOfMarkerPresence()
     {
         var fixture = Run();
         var plan = fixture.Plan[0] with { HarnessId = HarnessId };

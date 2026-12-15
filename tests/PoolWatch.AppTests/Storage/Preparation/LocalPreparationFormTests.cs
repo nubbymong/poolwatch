@@ -17,9 +17,9 @@ public sealed class LocalPreparationFormTests
         public void Pause() => Calls++;
         public void Cancel() => Calls++;
         public void Defer() => Calls++;
-        public void Set(PreparationRun run)
+        public void Set(PreparationRun run, bool draining = false)
         {
-            Snapshot = new(run, PreparationProblem.None, run.Status == PreparationStatus.Running);
+            Snapshot = new(run, PreparationProblem.None, run.Status == PreparationStatus.Running, draining);
             Changed?.Invoke();
         }
     }
@@ -80,6 +80,9 @@ public sealed class LocalPreparationFormTests
         Assert.Contains(All(form), c => c.Text == "Pause");
         Assert.Contains(All(form), c => c.Text == "Cancel");
         Assert.Contains(All(form), c => c is ProgressBar { Style: ProgressBarStyle.Marquee });
+        session.Set(run with { Status = PreparationStatus.Paused, Pause = PreparationPause.User }, draining: true);
+        Assert.DoesNotContain(All(form), c => c.Text is "Resume" or "Start");
+        Assert.Contains(All(form), c => c.Text == "Finishing the current read");
         session.Set(run with { Status = PreparationStatus.Paused, Pause = PreparationPause.User });
         Assert.Contains(All(form), c => c.Text == "Resume");
         Assert.DoesNotContain(All(form), c => c is ProgressBar { MarqueeAnimationSpeed: > 0 });

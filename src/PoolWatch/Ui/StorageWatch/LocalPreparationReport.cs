@@ -54,7 +54,8 @@ internal sealed partial class LocalPreparationForm
         ActionButton("Coverage", () => { _coveragePage = 0; Detail("coverage"); });
         ActionButton("Check results", () => { if (_session.RecordCheck()) Detail("check"); });
         ActionButton("Feedback", () => Detail("feedback"));
-        ActionButton("New check", ExplainAgain);
+        if (!_session.Snapshot.Draining) ActionButton("New check", ExplainAgain);
+        else Add("Windows is finishing a read. Late results won’t change this report.", _fonts.Small);
     }
 
     private void Pair(Control left, Control right)

@@ -61,13 +61,13 @@ internal sealed class PreparationTray : IDisposable
             ? LivePicture.Conservative : saturated ? LivePicture.Busy : LivePicture.Ready;
 
     internal static bool Recover(PreparationSnapshot snapshot, LivePicture picture) =>
-        picture != LivePicture.Busy && snapshot is { Working: false, Problem: PreparationProblem.None,
+        picture != LivePicture.Busy && snapshot is { Working: false, Draining: false, Problem: PreparationProblem.None,
             Run: { Status: PreparationStatus.Paused, Pause: PreparationPause.Pressure or PreparationPause.Sleep } };
 
     public string? Tick(bool reportOpen, bool allowUpdates)
     {
         var state = _runner.Snapshot;
-        _knowledge.Tick(allowUpdates && !reportOpen && !_sleeping && !state.Working &&
+        _knowledge.Tick(allowUpdates && !reportOpen && !_sleeping && !state.Working && !state.Draining &&
             state.Run?.Status is not (PreparationStatus.Running or PreparationStatus.Paused));
         if (_sleeping || state.Working || state.Problem != PreparationProblem.None || state.Run is not { } run) return null;
         if (run.Status == PreparationStatus.Paused && Recover(state, _pressure()))
@@ -94,7 +94,7 @@ internal sealed class PreparationTray : IDisposable
             open.Visible = state.Problem != PreparationProblem.Loading;
             pause.Visible = state is { Problem: PreparationProblem.None, Run.Status: PreparationStatus.Running }
                 or { Problem: PreparationProblem.None, Run.Pause: PreparationPause.Pressure };
-            resume.Visible = state is { Problem: PreparationProblem.None, Run.Pause: PreparationPause.User };
+            resume.Visible = state is { Problem: PreparationProblem.None, Draining: false, Run.Pause: PreparationPause.User };
         };
     }
 

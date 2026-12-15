@@ -105,7 +105,7 @@ internal sealed partial class LocalPreparationForm : WizardWindow
     {
         var state = _session.Snapshot;
         var run = state.Run;
-        if (state.Working) _refresh.Start(); else _refresh.Stop();
+        if (state.Working || state.Draining) _refresh.Start(); else _refresh.Stop();
         if (_displayedRun != run?.RunId)
         {
             _detail = null;
@@ -115,7 +115,7 @@ internal sealed partial class LocalPreparationForm : WizardWindow
             _displayedRun = run?.RunId;
         }
         string status = PreparationProgress.Describe(state);
-        string key = $"{_displayedRun} {status} {state.Working} {_detail} {_forceStart}";
+        string key = $"{_displayedRun} {status} {state.Working} {state.Draining} {_detail} {_forceStart}";
         if (!force && key == _lastView) return;
         _lastView = key;
 
@@ -130,7 +130,15 @@ internal sealed partial class LocalPreparationForm : WizardWindow
         header.Controls.Add(new BrandBanner(S(146), lockup: true));
         header.Controls.Add(Line("Storage Watch    /    Local Preparation", _fonts.Bold, SetupTheme.Accent));
         _body.Controls.Add(header);
-        if (state.Problem != PreparationProblem.None && !_forceStart)
+        if (state.Draining && run?.Finished != true)
+        {
+            Title("Finishing the current read");
+            Add(status);
+            Add("No new work will start while Windows finishes the last request. You can close this window.");
+            if (run?.Status == PreparationStatus.Paused) ActionButton("Cancel", _session.Cancel);
+            ActionButton("Close", Close);
+        }
+        else if (state.Problem != PreparationProblem.None && !_forceStart)
         {
             Title("Local Preparation");
             Add(status);

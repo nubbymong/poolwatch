@@ -12,7 +12,7 @@ internal sealed partial class LocalPreparationForm
         Title("What we checked");
         Add("Each number identifies a location in this check. The results use directory entries, without reading file contents.");
         Add("Windows Update downloads, Delivery Optimization and $WinREAgent are excluded to protect system and recovery files. Links and offline files are skipped.", _fonts.Small);
-        Add("Depth starts at each approved folder. A limited check follows at most five selected children. Largest seen only covers entries reached.", _fonts.Small);
+        Add("Depth starts at each approved folder. This beta stops after the first level of children. Largest seen only covers entries reached.", _fonts.Small);
         Add("Observed sizes are not an estimate of what you can safely delete.", _fonts.Bold);
 
         var results = run.Results.ToDictionary(r => r.Id, StringComparer.Ordinal);

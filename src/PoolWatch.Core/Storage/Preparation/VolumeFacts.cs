@@ -31,7 +31,10 @@ public sealed record PreparationVolumeFact(
     long? ClusterBytes,
     char? DiskGroup,
     bool? IsDevDrive,
-    bool? DevDriveTrusted);
+    bool? DevDriveTrusted)
+{
+    public bool WindowsSystem { get; init; }
+}
 
 /// <summary>The machine observation contains at most 26 unique drive letters, in order.</summary>
 public sealed record PreparationMachineFacts(IReadOnlyList<PreparationVolumeFact> Volumes, bool VolumeListUnavailable);

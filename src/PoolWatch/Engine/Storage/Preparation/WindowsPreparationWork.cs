@@ -72,12 +72,16 @@ internal sealed partial class WindowsPreparationWork(
         }
     }
 
+    // Keep the production walk at the direct tier until deeper reads have passed
+    // the busy-machine performance gate. Catalogue updates cannot raise this ceiling.
+    private const int ApprovedDepth = 1;
+
     private static RootPlan Plan(PreparationRoot rule) => new(rule.Id, rule.Purpose switch
     {
         PreparationPurpose.WindowsTemporary or PreparationPurpose.ToolTemporary => PreparationPhase.Temporary,
         PreparationPurpose.Repository => PreparationPhase.Markers,
         _ => PreparationPhase.Caches
-    }, rule.MaxDepth, rule.Purpose.ToString())
+    }, Math.Min(ApprovedDepth, rule.MaxDepth), rule.Purpose.ToString())
     {
         HarnessId = rule.HarnessId,
         SharedStore = rule.SharedStore,
@@ -110,7 +114,11 @@ internal sealed partial class WindowsPreparationWork(
         if (cached is not null && (cached.ScannedUtc > now || now - cached.ScannedUtc > EnvironmentProbe.StaleAfter ||
             !cached.Build.AsSpan().StartsWith(Environment.OSVersion.Version.Build.ToString() + ".", StringComparison.Ordinal)))
             cached = null;
-        return new MachineFacts(volumes).Read(cached, stop);
+        var measured = new MachineFacts(volumes).Read(cached, stop);
+        if (Volatile.Read(ref pinned)?.Bases.GetValueOrDefault(PreparationBase.SystemRoot) is not { } windows)
+            return measured;
+        return measured with { Volumes = measured.Volumes.Select(volume =>
+            volume with { WindowsSystem = volume.DriveLetter == Drive(windows) }).ToArray() };
     }
 
     public HarnessFact[] Harnesses(Budget budget, CancellationToken stop)

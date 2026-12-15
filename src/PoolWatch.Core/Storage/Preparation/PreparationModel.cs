@@ -68,7 +68,8 @@ public static class PreparationModel
         string source = capacity is null ? "Volume capacity unavailable from Windows." : "Windows volume capacity and free space.";
         string caveat = VolumeCaveat(volume);
         if (composition.ExceedsCapacity) caveat += " Observed file lengths exceed the reported capacity.";
-        return new(volume.DriveLetter, DriveLabel(volume.DriveLetter), value, coverage, source, caveat, Bar(volume, composition));
+        string label = DriveLabel(volume.DriveLetter) + (volume.WindowsSystem ? "   Windows system" : "");
+        return new(volume.DriveLetter, label, value, coverage, source, caveat, Bar(volume, composition));
     }
 
     private static PreparationBar? Bar(PreparationVolumeFact volume, PreparationDriveComposition composition)
@@ -98,7 +99,8 @@ public static class PreparationModel
         int verified = items.Count(harness => harness.Evidence == HarnessEvidence.Verified);
         int traces = items.Count(harness => harness.Evidence is HarnessEvidence.Trace or HarnessEvidence.RecentWrite);
         var rows = items.Select(harness => new PreparationHarnessRow(harness.Id, HarnessValue(harness.Evidence),
-            harness.Evidence == HarnessEvidence.Unknown ? "Unknown" : "Checked locations", "Known tool markers and installation evidence."))
+            harness.EvidenceGap ? "Some locations were unreadable" :
+                harness.Evidence == HarnessEvidence.Unknown ? "Unknown" : "Checked locations", "Known tool markers and installation evidence."))
             .ToArray();
         string summary = items.Length == 0 || items.All(h => h.Evidence == HarnessEvidence.Unknown)
             ? Missing : $"{Number(verified)} verified, {Number(traces)} possible traces.";

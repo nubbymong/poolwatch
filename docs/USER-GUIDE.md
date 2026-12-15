@@ -30,7 +30,8 @@ change records and files you exported yourself stay in place.
 
 Choose **Start** to use the app's existing administrator rights for a read-only check. The check uses
 local drive information, evidence of coding tools, and directory entries in approved locations.
-It skips links, network drives and offline files. It never reads project contents, starts a guest,
+This beta reads each approved folder and at most one level of children. It skips links, network
+drives and offline files. It never reads project contents, starts a guest,
 pauses a service or removes anything. Windows must be able to verify the installation and the
 signed-in user. A different administrator account cannot start a check on your behalf.
 

@@ -16,6 +16,7 @@ public sealed class WindowsPreparationWorkTests : IDisposable
         string profile = Path.Combine(scratch, "profile");
         string local = Path.Combine(profile, "AppData", "Local");
         Put(Path.Combine(local, "Temp", "one.bin"), 7);
+        Put(Path.Combine(local, "Temp", "one", "two", "deeper.bin"), 113);
         Put(Path.Combine(local, "Docker", "wsl", "disk", "docker_data.vhdx"), 11);
         Put(Path.Combine(local, "Docker", "wsl", "disk", "not-selected.vhdx"), 101);
         Put(Path.Combine(local, "Packages", "distribution", "LocalState", "ext4.vhdx"), 13);
@@ -44,6 +45,9 @@ public sealed class WindowsPreparationWorkTests : IDisposable
         Assert.Equal(24, run.Results.Where(result => run.Plan.Single(p => p.Id == result.Id).Purpose == "DiskImage")
             .Sum(result => result.Bytes.GetValueOrDefault()));
         Assert.Equal(7, Assert.Single(run.Results, result => result.Id == "user-temp").Bytes);
+        Assert.All(run.Plan, root => Assert.InRange(root.Depth, 0, 1));
+        Assert.True(Assert.Single(run.Machine!.Volumes).WindowsSystem);
+        Assert.Contains("Windows system", Assert.Single(PreparationModel.Build(run).Drives.Rows).Label);
         Assert.Contains(run.Results, result => result.Bytes == 17);
         Assert.Contains(run.Results, result => result.Markers == 1);
         Assert.Contains(work.HarnessDisplay(run), tool => tool.Id == "codex" && tool.DisplayName == "Codex" &&
